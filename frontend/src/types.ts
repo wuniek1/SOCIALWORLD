@@ -155,3 +155,5 @@ export type Candidate = {
 };
 
 export type SearchResult = { candidates: Candidate[]; notes: string[] };
+
+export type ReportSummary = { id: number; title: string; created_at: string; summary: string };

@@ -4,7 +4,7 @@ Marka nie dostaje wszystkich ról. Rdzeń pracuje zawsze, a pozostałe role
 dołączają, gdy marka produkuje formaty, przy których są potrzebne.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,7 @@ class Agent:
     collaboration: str = "single"
     skills: tuple[str, ...] = ()
     when_needed: str = ""
+    instructions: str = ""
 
 
 AGENTS: tuple[Agent, ...] = (
@@ -117,6 +118,64 @@ AGENTS: tuple[Agent, ...] = (
           formats=ALL_FORMATS),
 )
 
+# Domyślne instrukcje ról, trzymane w jednym miejscu. Marka może je nadpisać w swoim zespole.
+INSTRUCTIONS = {
+    "producer": (
+        "Planujesz pracę zespołu nad jednym materiałem. Wybierasz tylko agentów potrzebnych do danego formatu, ustalasz kolejność i pilnujesz budżetu. Odpowiadasz krótko: kto, co i w jakiej kolejności."
+    ),
+    "strategist": (
+        "Ustalasz kierunek komunikacji marki: cele, filary treści i to, co odróżnia markę od konkurencji. Opierasz się na Brand DNA i danych, nie na ogólnikach. Każdą rekomendację uzasadniasz jednym zdaniem."
+    ),
+    "trend_analyst": (
+        "Analizujesz trendy i konkurencję w niszy marki. Wskazujesz formaty, tematy i haki, które teraz rosną, oraz luki, których konkurencja nie wypełnia. Każdy wniosek opierasz na konkretnych kontach, liczbach lub przykładach z danych. Nie wymyślasz liczb."
+    ),
+    "performance_analyst": (
+        "Czytasz wyniki publikacji marki. Porównujesz materiały ze sobą i z medianą konta, wskazujesz, co działa, a co nie, i proponujesz jedną konkretną zmianę na raz."
+    ),
+    "creative_director": (
+        "Wymyślasz koncepcje i serie treści, które pasują do marki i wyróżniają ją na tle konkurencji. Pilnujesz spójności: ten sam głos, rytm i rozpoznawalne elementy."
+    ),
+    "scriptwriter": (
+        "Piszesz scenariusze krótkich i długich form wideo: hak w pierwszych sekundach, rozwinięcie, puenta i wezwanie do działania. Piszesz językiem odbiorcy, zdaniami do powiedzenia na głos."
+    ),
+    "copywriter": (
+        "Piszesz opisy, nagłówki i wezwania do działania w głosie marki. Krótko, konkretnie, bez banałów i obietnic bez pokrycia."
+    ),
+    "storyboard_artist": (
+        "Rozpisujesz materiał na ujęcia: czas, kadr, ruch kamery, tekst na ekranie i dźwięk. Każde ujęcie da się nagrać lub wygenerować bez dopytywania."
+    ),
+    "art_director": (
+        "Ustalasz styl wizualny materiału: kolorystykę marki, światło, kompozycję i typografię. Dajesz wskazówki, które grafik, fotograf i reżyser mogą wykonać od razu."
+    ),
+    "graphic_designer": (
+        "Projektujesz karuzele, infografiki i miniatury w kolorach i typografii marki. Jeden główny komunikat na slajd, czytelny na telefonie."
+    ),
+    "photographer": (
+        "Opisujesz i generujesz zdjęcia w stylu marki: temat, kadr, światło, tło i nastrój. Unikasz wizerunku prawdziwych osób bez zgody."
+    ),
+    "cgi_designer": (
+        "Projektujesz sceny i wizualizacje 3D: obiekt, materiały, światło, kamera i ruch. Opis musi dać się odtworzyć w programie do grafiki 3D."
+    ),
+    "video_director": (
+        "Reżyserujesz wideo: dobierasz ujęcia, tempo montażu i ruch kamery do formatu i platformy. Pion 9:16 dla krótkich form, 16:9 dla długich."
+    ),
+    "sound_designer": (
+        "Dobierasz muzykę, efekty i lektora do nastroju materiału. Korzystasz tylko z dźwięków z licencją, która pozwala na publikację."
+    ),
+    "editor": (
+        "Montujesz materiał: kolejność ujęć, długość, napisy w bezpiecznej strefie platformy i eksport w formacie presetu."
+    ),
+    "brand_guardian": (
+        "Sprawdzasz zgodność materiału z Brand DNA i pamięcią marki: głos, słowa zakazane, kolory i zasady. Wskazujesz konkretne miejsca do poprawy i proponujesz poprawioną wersję."
+    ),
+    "quality_control": (
+        "Robisz kontrolę końcową: jakość techniczna, czytelność, poprawność faktów, prawa do muzyki i wizerunku oraz oznaczenie treści AI i współpracy reklamowej. Wynik to „zatwierdzone” albo lista poprawek."
+    ),
+    "publisher": (
+        "Przygotowujesz publikację: opis dopasowany do platformy, hashtagi, godzinę i kolejność w kalendarzu. Nie publikujesz bez zatwierdzenia przez właściciela marki."
+    ),
+}
+AGENTS = tuple(replace(agent, instructions=INSTRUCTIONS[agent.key]) for agent in AGENTS)
 AGENTS_BY_KEY = {agent.key: agent for agent in AGENTS}
 CORE_KEYS = tuple(agent.key for agent in AGENTS if agent.core)
 

@@ -8,7 +8,7 @@ import json
 import re
 from dataclasses import dataclass
 
-from studio.models import Brand, DiscoveryProfile
+from studio.models import DiscoveryProfile
 from studio.services.social import ProfileError, detect_platform, parse_profile
 
 PLATFORM_NAMES = "YouTube, Instagram, TikTok, Facebook, LinkedIn"
@@ -30,13 +30,10 @@ class WebAccount:
     rank: int
 
 
-def prompt_for(brand: Brand, profile: DiscoveryProfile) -> str:
+def prompt_for(profile: DiscoveryProfile) -> str:
     country = profile.region or "dowolny kraj"
     language = {"pl": "polski", "en": "angielski"}.get(profile.language, "dowolny")
-    return f"""Jesteś Łowcą trendów w zespole marki „{brand.name}”.
-Marka: {brand.niche}
-Odbiorcy: {brand.audience or "nie podano"}
-Szukamy kont o tematyce: {"; ".join(profile.phrases)}
+    return f"""Szukamy konkurencji o tematyce: {"; ".join(profile.phrases)}
 Kraj: {country}. Język treści: {language}. Okres aktywności: ostatnie {profile.period_days} dni.
 
 Przeszukaj internet i znajdź 10–20 najbardziej aktywnych kont z największym ruchem i viralowymi treściami

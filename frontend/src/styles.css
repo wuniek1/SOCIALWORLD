@@ -295,3 +295,8 @@ td a { font-weight: 600; }
 .account-slot .channel { border: 0; padding: 0; margin: 0; }
 .account-slot .channel h3 .badge { display: none; }
 .publish-status { display: flex; flex-direction: column; gap: 0.15rem; border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 0.75rem; }
+
+.reports { margin-top: 1.5rem; }
+.report-list { list-style: none; padding: 0; margin: 0; }
+.report-list li { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: center; padding: 0.9rem 0; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .report-list li { grid-template-columns: 1fr; } }

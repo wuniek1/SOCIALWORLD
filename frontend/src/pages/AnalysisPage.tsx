@@ -1,6 +1,7 @@
 import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../api";
 import { CompetitorSearch } from "../components/CompetitorSearch";
+import { ReportsPanel } from "../components/ReportsPanel";
 import type { BrandContext } from "../components/Layout";
 import { ErrorNotice, Loading, PageHeader } from "../components/ui";
 import { WatchedAccounts } from "../components/WatchedAccounts";
@@ -24,7 +25,7 @@ export function AnalysisPage() {
   return (
     <>
       <PageHeader title="Analiza"
-        lead="Znajdź konkurencję w całym internecie i miej ją na oku. Raport PDF z wnioskami dojdzie w kolejnej wersji." />
+        lead="Znajdź konkurencję w całym internecie, miej ją na oku i zamów raport z trendami i pomysłami." />
       {!connected("anthropic") && !connected("youtube") ? (
         <p className="notice notice-warn">
           Żeby wyszukiwać konkurencję, podłącz Claude (cały internet) i YouTube (liczby kanałów)
@@ -33,6 +34,7 @@ export function AnalysisPage() {
       ) : (
         <CompetitorSearch brandId={brand.id} onObserved={added} />
       )}
+      <ReportsPanel brandId={brand.id} canWrite={connected("anthropic")} />
       <WatchedAccounts brandId={brand.id} channels={channels} youtubeConnected={connected("youtube")}
         onAdded={added}
         onChange={(channel) => setChannels(channels.map((c) => (c.id === channel.id ? channel : c)))}

@@ -1,5 +1,7 @@
 """Klient API Claude z wyszukiwaniem w sieci (narzędzie serwerowe web_search)."""
 
+from dataclasses import dataclass
+
 import httpx
 
 API = "https://api.anthropic.com/v1/messages"
@@ -9,6 +11,15 @@ MAX_CONTINUATIONS = 3
 
 class ClaudeError(Exception):
     """Błąd z komunikatem, który można pokazać użytkownikowi."""
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    web_searches: int
 
 
 def _explain(response: httpx.Response) -> str:
@@ -27,18 +38,32 @@ class ClaudeClient:
         self._http = http
         self._model = model
 
-    def research(self, prompt: str, max_searches: int = 5, country: str = "") -> str:
-        """Zadanie z wyszukiwaniem w sieci. Zwraca końcowy tekst odpowiedzi."""
-        tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": max_searches}
-        if country:
-            tool["user_location"] = {"type": "approximate", "country": country}
-        messages = [{"role": "user", "content": prompt}]
+    @property
+    def model(self) -> str:
+        return self._model
+
+    def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion:
+        """Zadanie dla agenta, opcjonalnie z wyszukiwaniem w sieci. Zwraca tekst i zużycie."""
+        payload = {"model": self._model, "max_tokens": 8000, "system": system,
+                   "messages": [{"role": "user", "content": prompt}]}
+        if max_searches:
+            tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": max_searches}
+            if country:
+                tool["user_location"] = {"type": "approximate", "country": country}
+            payload["tools"] = [tool]
+
+        input_tokens = output_tokens = searches = 0
         for _ in range(MAX_CONTINUATIONS):
-            body = self._send({"model": self._model, "max_tokens": 8000, "messages": messages, "tools": [tool]})
+            body = self._send(payload)
+            usage = body.get("usage", {})
+            input_tokens += usage.get("input_tokens", 0)
+            output_tokens += usage.get("output_tokens", 0)
+            searches += usage.get("server_tool_use", {}).get("web_search_requests", 0)
             if body.get("stop_reason") != "pause_turn":
-                return "".join(block.get("text", "") for block in body["content"] if block["type"] == "text")
-            messages = [*messages, {"role": "assistant", "content": body["content"]}]
-        raise ClaudeError("Wyszukiwanie trwało zbyt długo. Spróbuj z mniejszą liczbą fraz.")
+                text = "".join(block.get("text", "") for block in body["content"] if block["type"] == "text")
+                return Completion(text, self._model, input_tokens, output_tokens, searches)
+            payload = {**payload, "messages": [*payload["messages"], {"role": "assistant", "content": body["content"]}]}
+        raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
 
     def _send(self, payload: dict) -> dict:
         try:

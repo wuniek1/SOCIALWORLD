@@ -17,12 +17,46 @@ ACCOUNTS = [
     {"platform": "instagram", "name": "Duplikat", "url": "instagram.com/kawa.mistrz", "reason": "x"},
 ]
 REPLY = "Oto wyniki:\n```json\n" + json.dumps(ACCOUNTS, ensure_ascii=False) + "\n```"
+REPORT = {
+    "summary": "Konkurencja wygrywa krótkimi rolkami z latte art. Marka powinna postawić na serię porad w 20 sekund.",
+    "trend_of_day": "Świąteczne prezenty kawowe mają teraz najwięcej zapytań. To dobry moment na poradnik zakupowy.",
+    "topics": [
+        {"title": "Raport branży kawowej 2026", "facts": "Polacy piją średnio 3 kawy dziennie, o 12% więcej niż rok temu.",
+         "source": "Portal Kawowy", "url": "https://example.pl/raport-kawa", "date": "15 grudnia",
+         "reach": "brak danych", "idea": "Grafika z jedną liczbą: 3 kawy dziennie."},
+        {"title": "Bez linku", "facts": "x", "source": "x", "url": "http://bez-https.pl", "date": "1 grudnia",
+         "idea": "x"},
+    ],
+    "reminders": ["Przy temacie kofeiny w ciąży odsyłaj do lekarza."],
+    "findings": [{"title": "Krótkie formy rosną najszybciej", "detail": "Mały Kanał ma film z wynikiem 40× obserwujących."}],
+    "trends": [{
+        "name": "Latte art w zwolnionym tempie", "description": "Krótkie ujęcia nalewania mleka w slow motion.",
+        "momentum": "rośnie", "evidence": ["Kawa Mistrz: rolki powyżej miliona wyświetleń"],
+        "links": ["https://www.instagram.com/reel/abc/", "javascript:alert(1)"], "fit": 87,
+        "how_to_use": "Seria 10-sekundowych ujęć z palarni.",
+    }],
+    "competitors": [{"name": "Gigant", "platform": "YouTube", "strength": "Regularność", "lesson": "Stały dzień publikacji"}],
+    "gaps": ["Nikt nie tłumaczy parzenia kawy w ekspresie przelewowym"],
+    "formats": [{"format": "Rolka 20 s", "why": "Najwyższe zaangażowanie w niszy"}],
+    "ideas": [{"title": "Espresso w 3 krokach", "hook": "Robisz espresso codziennie i robisz je źle", "format": "rolka",
+               "platform": "Instagram"}],
+    "next_steps": ["Nagraj 3 rolki z serii porad", "Obserwuj @kawa.mistrz", "Sprawdź wyniki po tygodniu"],
+}
+REPORT_REPLY = json.dumps(REPORT, ensure_ascii=False)
+broken_report = False
 
 
 def handler(request: httpx.Request) -> httpx.Response:
     if request.headers.get("x-api-key") != "sk-ant-good":
         return httpx.Response(401, json={"error": {"type": "authentication_error"}})
-    return httpx.Response(200, json={"stop_reason": "end_turn", "content": [
-        {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "kawa"}},
-        {"type": "text", "text": REPLY},
-    ]})
+    body = json.loads(request.content)
+    is_report = "Przygotuj wnioski do raportu" in body["messages"][0]["content"]
+    text = ("{\"summary\": \"za krótko\"}" if broken_report else REPORT_REPLY) if is_report else REPLY
+    return httpx.Response(200, json={
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": 1200, "output_tokens": 800, "server_tool_use": {"web_search_requests": 2}},
+        "content": [
+            {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "kawa"}},
+            {"type": "text", "text": text},
+        ],
+    })

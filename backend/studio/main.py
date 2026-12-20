@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from studio import __version__
-from studio.api import brands, catalog, channels, discovery, integrations, memory, team
+from studio.api import brands, catalog, channels, discovery, integrations, memory, reports, team
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
 from studio.services.secrets import SecretBox
@@ -16,13 +16,15 @@ from studio.services.secrets import SecretBox
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(title="AI Brand Studio", version=__version__)
+    app.state.settings = settings
     engine = make_engine(settings.database_url)
+    app.state.engine = engine
     app.state.get_session = session_factory(engine)
     app.state.secret_box = SecretBox(settings.secret_key_file)
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    for module in (catalog, brands, team, memory, integrations, channels, discovery):
+    for module in (catalog, brands, team, memory, integrations, channels, discovery, reports):
         app.include_router(module.router)
 
     @app.get("/api/health")

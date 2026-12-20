@@ -42,6 +42,7 @@ class TeamMember(SQLModel, table=True):
     model: str = "auto"
     collaboration: str = "single"
     skills: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    instructions: str | None = None
     origin: str = "starter"
     updated_at: datetime = Field(default_factory=now)
 
@@ -183,3 +184,28 @@ class DismissedChannel(SQLModel, table=True):
 class AppliedMigration(SQLModel, table=True):
     id: str = Field(primary_key=True)
     applied_at: datetime = Field(default_factory=now)
+
+
+class Usage(SQLModel, table=True):
+    """Jedno wywołanie modelu AI: kto, czym, ile tokenów i wyszukiwań."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    agent_key: str
+    provider: str
+    model: str
+    purpose: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    web_searches: int = 0
+    created_at: datetime = Field(default_factory=now)
+
+
+class Report(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    kind: str = "analysis"
+    title: str
+    content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    pdf_file: str = ""
+    created_at: datetime = Field(default_factory=now)

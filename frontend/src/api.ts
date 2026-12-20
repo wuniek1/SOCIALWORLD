@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, ReportSummary, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, VideoRow,
 } from "./types";
 
@@ -81,6 +81,11 @@ export const api = {
   discoveryResults: (id: string) => request<Candidate[]>(`/api/brands/${id}/discovery/results`),
   dismissCandidate: (id: string, platform: string, channel: string) =>
     request<void>(`/api/brands/${id}/discovery/dismiss/${platform}/${encodeURIComponent(channel)}`, json("POST")),
+
+  reports: (id: string) => request<ReportSummary[]>(`/api/brands/${id}/reports`),
+  createReport: (id: string) => request<ReportSummary>(`/api/brands/${id}/reports`, json("POST")),
+  deleteReport: (id: string, report: number) => request<void>(`/api/brands/${id}/reports/${report}`, json("DELETE")),
+  reportPdfUrl: (id: string, report: number) => `/api/brands/${id}/reports/${report}/pdf`,
 
   integrations: () => request<IntegrationStatus[]>("/api/integrations"),
   saveKey: (provider: string, secret: string) =>

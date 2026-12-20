@@ -1,4 +1,4 @@
-# AI Brand Studio 0.8.5
+# AI Brand Studio 0.8.6
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.8.5
+## Co działa w 0.8.6
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
@@ -26,6 +26,12 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   YouTube API dokłada liczby i ocenę viralowości kanałów. Wyniki i obserwowane konta filtrujesz listą „Serwis”.
   Przyciski „Obserwuj” i „Pomiń”; pominięte konta nie wracają. Ręczne dodanie: link, serwis rozpoznaje się sam.
   Analiza dotyczy tylko konkurencji; krok jest zaliczony, gdy obserwujesz co najmniej jedno konto.
+- Raport z analizy (PDF): Łowca trendów przegląda sieć i obserwowaną konkurencję. Raport zawiera podsumowanie,
+  Trend dnia, Tematy i wydarzenia (fakty, źródło z linkiem, data, zasięg, pomysł na materiał), Analizę trendów
+  (kierunek, dowody, dopasowanie do marki), wnioski, konkurencję w liczbach, luki, formaty, pomysły, następne kroki
+  i przypomnienia o odpowiedzialnej komunikacji. Liczby pochodzą z danych aplikacji; tematy bez źródła https są pomijane.
+- Agenci pracują na instrukcjach zapisanych jako dane: Brand DNA + pamięć marki + instrukcja roli + włączone skille.
+  Każde wywołanie modelu zapisuje zużycie tokenów i wyszukiwań.
 - Szczegóły YouTube: własne kanały i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
   (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
 - Kroki Tematy, Produkcja i Publikacja pokazują, co i w której wersji się pojawi.
@@ -40,6 +46,7 @@ backend/            FastAPI + SQLite (SQLModel)
   studio/api/       endpointy /api/...
   tests/            pytest
 frontend/           React + TypeScript (Vite)
+backend/studio/assets/fonts  DM Sans (SIL Open Font License) do raportów PDF
   src/pages/        ekrany
   src/components/   układ, sekcje marki, elementy interfejsu
 START.cmd           uruchomienie na Windows

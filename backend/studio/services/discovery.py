@@ -14,7 +14,8 @@ from datetime import timedelta
 from sqlmodel import Session, delete, select
 
 from studio.models import Brand, Channel, CompetitorCandidate, DiscoveryProfile, DismissedChannel, now
-from studio.services import web_discovery
+from studio.services import usage, web_discovery
+from studio.services.prompts import system_prompt
 from studio.services.claude import ClaudeClient, ClaudeError
 from studio.services.youtube import VideoInfo, YouTubeClient, YouTubeError
 
@@ -66,8 +67,10 @@ def run(session: Session, brand: Brand, profile: DiscoveryProfile,
 
     if claude:
         try:
-            text = claude.research(web_discovery.prompt_for(brand, profile), country=profile.region)
-            from_web = [_from_web(brand.id, account) for account in web_discovery.parse_accounts(text)]
+            completion = claude.complete(system_prompt(session, brand, "trend_analyst"),
+                                         web_discovery.prompt_for(profile), max_searches=5, country=profile.region)
+            usage.record(session, brand.id, "trend_analyst", "discovery", completion)
+            from_web = [_from_web(brand.id, account) for account in web_discovery.parse_accounts(completion.text)]
         except ClaudeError as error:
             result.notes.append(f"Wyszukiwanie w sieci: {error}")
     else:
