@@ -1,0 +1,67 @@
+import type { Brand, BrandInput, Catalog, IntegrationStatus, MemoryEntry, TeamMember } from "./types";
+
+export class ApiError extends Error {}
+
+function describe(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => String(item?.msg ?? "").replace(/^Value error, /, ""))
+      .filter(Boolean)
+      .join(" ");
+  }
+  return "Coś poszło nie tak. Spróbuj ponownie.";
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch {
+    throw new ApiError("Brak połączenia ze Studio. Sprawdź, czy okno programu jest otwarte.");
+  }
+  if (response.status === 204) return undefined as T;
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(describe(body.detail));
+  return body as T;
+}
+
+const json = (method: string, data?: unknown): RequestInit => ({
+  method,
+  body: data === undefined ? undefined : JSON.stringify(data),
+});
+
+export const api = {
+  catalog: () => request<Catalog>("/api/catalog"),
+  starterTeam: (formats: string[]) =>
+    request<string[]>(`/api/catalog/starter-team?formats=${encodeURIComponent(formats.join(","))}`),
+
+  brands: () => request<Brand[]>("/api/brands"),
+  brand: (id: string) => request<Brand>(`/api/brands/${id}`),
+  createBrand: (data: BrandInput) => request<Brand>("/api/brands", json("POST", data)),
+  updateBrand: (id: string, data: BrandInput) => request<Brand>(`/api/brands/${id}`, json("PUT", data)),
+
+  team: (id: string) => request<TeamMember[]>(`/api/brands/${id}/team`),
+  addAgent: (id: string, agent: string) => request<TeamMember>(`/api/brands/${id}/team/${agent}`, json("POST")),
+  updateAgent: (id: string, agent: string, change: Partial<TeamMember>) =>
+    request<TeamMember>(`/api/brands/${id}/team/${agent}`, json("PATCH", change)),
+  resetAgent: (id: string, agent: string) =>
+    request<TeamMember>(`/api/brands/${id}/team/${agent}/reset`, json("POST")),
+
+  memory: (id: string) => request<MemoryEntry[]>(`/api/brands/${id}/memory`),
+  addMemory: (id: string, kind: string, text: string) =>
+    request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text })),
+  setMemory: (id: string, entry: number, status: "active" | "off") =>
+    request<MemoryEntry>(`/api/brands/${id}/memory/${entry}`, json("PATCH", { status })),
+  deleteMemory: (id: string, entry: number) =>
+    request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
+
+  integrations: () => request<IntegrationStatus[]>("/api/integrations"),
+  saveKey: (provider: string, secret: string) =>
+    request<IntegrationStatus>(`/api/integrations/${provider}`, json("PUT", { secret })),
+  checkKey: (provider: string) => request<IntegrationStatus>(`/api/integrations/${provider}/check`, json("POST")),
+  disconnect: (provider: string) => request<void>(`/api/integrations/${provider}`, json("DELETE")),
+};

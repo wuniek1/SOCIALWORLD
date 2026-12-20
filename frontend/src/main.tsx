@@ -1,0 +1,40 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { CatalogProvider } from "./catalog";
+import { BrandLayout, PlainLayout } from "./components/Layout";
+import { BrandPage } from "./pages/BrandPage";
+import { BrandWizard } from "./pages/BrandWizard";
+import { Home } from "./pages/Home";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
+import { MemoryPage } from "./pages/MemoryPage";
+import { PlannedStep } from "./pages/PlannedStep";
+import { TeamPage } from "./pages/TeamPage";
+import "./styles.css";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <CatalogProvider>
+        <Routes>
+          <Route element={<PlainLayout />}>
+            <Route index element={<Home />} />
+            <Route path="nowa-marka" element={<BrandWizard />} />
+            <Route path="ustawienia" element={<IntegrationsPage />} />
+          </Route>
+          <Route path="marka/:brandId" element={<BrandLayout />}>
+            <Route index element={<Navigate to="marka" replace />} />
+            <Route path="marka" element={<BrandPage />} />
+            <Route path="analiza" element={<PlannedStep stepKey="analysis" />} />
+            <Route path="tematy" element={<PlannedStep stepKey="topics" />} />
+            <Route path="produkcja" element={<PlannedStep stepKey="production" />} />
+            <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
+            <Route path="zespol" element={<TeamPage />} />
+            <Route path="pamiec" element={<MemoryPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </CatalogProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);
