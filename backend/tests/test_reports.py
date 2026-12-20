@@ -47,17 +47,20 @@ def test_report_pdf_has_findings_and_real_numbers(connect, url, brand, tmp_path)
     assert listed[0]["summary"].startswith("Konkurencja wygrywa")
 
 
-def test_broken_answer_is_rejected_but_usage_is_recorded(connect, url, brand, monkeypatch):
+def test_broken_answer_is_rejected_logged_and_usage_is_recorded(connect, url, brand, monkeypatch):
     client = connect("anthropic")
     client.post(f"/api/brands/{brand['id']}/channels",
                 json={"address": "https://www.instagram.com/kawa.mistrz/", "role": "competitor"})
     monkeypatch.setattr(fake_claude, "broken_report", True)
     response = client.post(url)
     assert response.status_code == 422
+    assert "data/logs" in response.json()["detail"]
     assert client.get(url).json() == []
+    logs = list((client.app.state.settings.data_dir / "logs").glob("raport-*.txt"))
+    assert len(logs) == 1 and "za krótko" in logs[0].read_text(encoding="utf-8")
     with Session(client.app.state.engine) as session:
         usage = session.exec(select(Usage)).all()
-    assert [(u.purpose, u.input_tokens, u.web_searches) for u in usage] == [("analysis_report", 1200, 2)]
+    assert [(u.purpose, u.web_searches) for u in usage] == [("analysis_research", 2), ("analysis_report", 0)]
 
 
 def test_delete_report_removes_file(connect, url, brand, client):

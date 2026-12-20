@@ -37,7 +37,8 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request, box: S
         raise HTTPException(409, "Podłącz Claude w Integracjach, żeby Łowca trendów mógł przygotować raport.")
     try:
         with request.app.state.http() as http:
-            content, data = analysis_report.write(session, brand, ClaudeClient(key, http))
+            content, data = analysis_report.write(session, brand, ClaudeClient(key, http),
+                                                  request.app.state.settings.data_dir / "logs")
     except (analysis_report.ReportError, ClaudeError) as error:
         session.commit()
         raise HTTPException(422, str(error)) from error

@@ -5,7 +5,8 @@ Od modelu bierzemy tylko wnioski i pomysły, w ściśle sprawdzanym formacie JSO
 """
 
 import json
-import re
+from datetime import datetime
+from pathlib import Path
 
 from typing import Literal
 
@@ -16,11 +17,10 @@ from studio.catalog.process import PLATFORMS
 from studio.models import Brand, Channel, CompetitorCandidate
 from studio.services import usage
 from studio.services.channels import video_rows
-from studio.services.claude import ClaudeClient
+from studio.services.claude import ClaudeClient, StructuredError
 from studio.services.prompts import system_prompt
 
 PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
-JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
 
 
 class ReportError(Exception):
@@ -148,55 +148,81 @@ def collect(session: Session, brand: Brand) -> dict:
     }
 
 
-def prompt_for(data: dict) -> str:
-    return f"""Przygotuj wnioski do raportu z analizy konkurencji marki.
+def research_prompt(data: dict) -> str:
+    return f"""Przygotuj materiał do raportu z analizy rynku i konkurencji marki.
 Dane z aplikacji (JSON):
 {json.dumps(data, ensure_ascii=False, default=str, indent=1)}
 
-Przeszukaj sieć (newsy, serwisy społecznościowe, podcasty, blogi) i znajdź:
-1. Tematy i wydarzenia z ostatnich 14 dni, ważne dla odbiorców marki: badania, kampanie, decyzje,
+Przeszukaj sieć (newsy, serwisy społecznościowe, podcasty, blogi) i zanotuj:
+1. Tematy i wydarzenia z ostatnich 14 dni ważne dla odbiorców marki: badania, kampanie, decyzje,
    wypowiedzi znanych osób, nowe formaty u twórców. Najpierw rynek marki, potem świat.
-   Do każdego tematu: fakty z liczbami, nazwa źródła, link, data, zasięg (jeśli go znasz, inaczej „brak danych”)
-   i konkretny pomysł na materiał dla marki (format, tytuł lub hasło, gdzie opublikować).
-2. Trendy w formie treści: formaty, haki, dźwięki i style montażu, które teraz rosną w serwisach społecznościowych.
-Podawaj tylko informacje i linki, które znalazłeś. Liczby o kontach podawaj tylko z danych powyżej.
-Przy trudnych tematach (np. samobójstwa, przemoc, zdrowie psychiczne) dodaj przypomnienie o odpowiedzialnej
-komunikacji: numery pomocowe, brak opisów metod, ostrożny język. Przy polityce: neutralny, niepartyjny ton.
-Odpowiedz wyłącznie obiektem JSON w tym formacie:
-{{"summary": "3–4 zdania: najważniejszy wniosek i co marka ma zrobić",
- "trend_of_day": "2–3 zdania: najważniejszy temat teraz i jak marka ma się wobec niego ustawić",
- "topics": [{{"title": "kto i co, np. instytucja i nazwa kampanii", "facts": "2–3 zdania z liczbami",
-   "source": "nazwa serwisu", "url": "https://…", "date": "np. 9 grudnia", "reach": "brak danych",
-   "idea": "konkretny pomysł na materiał"}}],
- "findings": [{{"title": "krótki tytuł", "detail": "2–3 zdania z odwołaniem do konkretnych kont lub liczb"}}],
- "trends": [{{"name": "nazwa trendu", "description": "na czym polega, 2 zdania",
-   "momentum": "rośnie | szczyt | słabnie", "evidence": ["konkretny dowód: konto, liczba, przykład"],
-   "links": ["https://… przykład"], "fit": 0-100, "how_to_use": "jak marka może to wykorzystać"}}],
- "competitors": [{{"name": "konto", "platform": "serwis", "strength": "co robi dobrze", "lesson": "czego się nauczyć"}}],
- "gaps": ["temat lub format, którego konkurencja nie wykorzystuje"],
- "formats": [{{"format": "np. rolka 20 s", "why": "dlaczego działa w tej niszy"}}],
- "ideas": [{{"title": "temat", "hook": "pierwsze zdanie", "format": "format", "platform": "serwis"}}],
- "next_steps": ["konkretny krok na najbliższy tydzień"],
- "reminders": ["zasada odpowiedzialnej komunikacji, jeśli dotyczy"]}}
-Tematy: 5–7, od najważniejszego. Wnioski: 3–5. Trendy: 4–6, od najlepiej dopasowanego. Pomysły: 5.
-Następne kroki: 3. Przypomnienia tylko wtedy, gdy są potrzebne."""
+   Przy każdym: fakty z liczbami, nazwa źródła, pełny link https, data, zasięg (jeśli znany).
+2. Trendy w formie treści: formaty, haki, dźwięki i style montażu, które teraz rosną. Przy każdym dowody i linki.
+3. Obserwacje o koncie konkurencji z danych powyżej: co robi dobrze, czego brakuje.
+Zapisz notatki w punktach. Podawaj tylko to, co znalazłeś, z linkami. Liczby o kontach tylko z danych powyżej."""
 
 
-def parse(text: str) -> ReportContent:
-    match = JSON_OBJECT.search(text)
-    if not match:
-        raise ReportError("Łowca trendów nie zwrócił raportu w oczekiwanym formacie. Spróbuj ponownie.")
-    try:
-        return ReportContent.model_validate(json.loads(match.group(0)))
-    except (json.JSONDecodeError, ValidationError) as error:
-        raise ReportError("Odpowiedź Łowcy trendów była niekompletna. Spróbuj ponownie.") from error
+def report_prompt(data: dict, notes: str) -> str:
+    return f"""Na podstawie notatek z researchu i danych z aplikacji wypełnij formularz raportu.
+
+Notatki z researchu:
+{notes}
+
+Dane z aplikacji (JSON):
+{json.dumps(data, ensure_ascii=False, default=str, indent=1)}
+
+Zasady:
+- Tematy: 5–7, od najważniejszego, każdy z linkiem https z notatek i konkretnym pomysłem na materiał
+  (format, tytuł lub hasło, gdzie opublikować). Gdy nie znasz zasięgu, wpisz „brak danych”.
+- Trendy: 4–6, od najlepiej dopasowanego do marki. Wnioski: 3–5. Pomysły: 5. Następne kroki: 3.
+- Liczby o kontach tylko z danych z aplikacji. Nie wymyślaj linków.
+- Przy trudnych tematach (np. samobójstwa, przemoc, zdrowie psychiczne) dodaj przypomnienie o odpowiedzialnej
+  komunikacji: numery pomocowe, brak opisów metod, ostrożny język. Przy polityce: neutralny, niepartyjny ton."""
 
 
-def write(session: Session, brand: Brand, claude: ClaudeClient) -> tuple[ReportContent, dict]:
+def _inline_refs(schema: dict) -> dict:
+    """Schemat bez odwołań $ref: wklejamy definicje w miejsca użycia."""
+    definitions = schema.get("$defs", {})
+
+    def resolve(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return resolve(definitions[node["$ref"].rsplit("/", 1)[-1]])
+            return {key: resolve(value) for key, value in node.items() if key != "$defs"}
+        if isinstance(node, list):
+            return [resolve(item) for item in node]
+        return node
+
+    return resolve(schema)
+
+
+REPORT_SCHEMA = _inline_refs(ReportContent.model_json_schema())
+
+
+def _save_failure(log_dir: Path, raw: str) -> None:
+    log_dir.mkdir(parents=True, exist_ok=True)
+    (log_dir / f"raport-{datetime.now():%Y%m%d-%H%M%S}.txt").write_text(raw, encoding="utf-8")
+
+
+def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -> tuple[ReportContent, dict]:
     data = collect(session, brand)
     if not data["konkurencja"] and not data["ostatnie wyszukiwanie"]:
         raise ReportError("Najpierw znajdź albo dodaj konkurencję. Raport potrzebuje danych do analizy.")
-    completion = claude.complete(system_prompt(session, brand, "trend_analyst"), prompt_for(data), max_searches=8,
-                                 country="PL" if brand.market.lower() == "polska" else "")
+    system = system_prompt(session, brand, "trend_analyst")
+    research = claude.complete(system, research_prompt(data), max_searches=8,
+                               country="PL" if brand.market.lower() == "polska" else "")
+    usage.record(session, brand.id, "trend_analyst", "analysis_research", research)
+
+    try:
+        content, completion = claude.structured(system, report_prompt(data, research.text), "zapisz_raport",
+                                                "Zapisuje gotowy raport z analizy.", REPORT_SCHEMA)
+    except StructuredError as error:
+        usage.record(session, brand.id, "trend_analyst", "analysis_report", error.completion)
+        _save_failure(log_dir, error.completion.text)
+        raise ReportError(f"{error} Spróbuj ponownie.") from error
     usage.record(session, brand.id, "trend_analyst", "analysis_report", completion)
-    return parse(completion.text), data
+    try:
+        return ReportContent.model_validate(content), data
+    except ValidationError as error:
+        _save_failure(log_dir, json.dumps(content, ensure_ascii=False, indent=1) + "\n\n" + str(error))
+        raise ReportError("Raport był niekompletny. Spróbuj ponownie; szczegóły zapisano w folderze data/logs.") from error

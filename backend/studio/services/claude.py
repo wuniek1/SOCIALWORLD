@@ -1,5 +1,6 @@
 """Klient API Claude z wyszukiwaniem w sieci (narzędzie serwerowe web_search)."""
 
+import json
 from dataclasses import dataclass
 
 import httpx
@@ -11,6 +12,14 @@ MAX_CONTINUATIONS = 3
 
 class ClaudeError(Exception):
     """Błąd z komunikatem, który można pokazać użytkownikowi."""
+
+
+class StructuredError(ClaudeError):
+    """Odpowiedź bez wypełnionego formularza; zawiera zużycie i surową odpowiedź do diagnozy."""
+
+    def __init__(self, message: str, completion: "Completion"):
+        super().__init__(message)
+        self.completion = completion
 
 
 @dataclass(frozen=True)
@@ -64,6 +73,25 @@ class ClaudeClient:
                 return Completion(text, self._model, input_tokens, output_tokens, searches)
             payload = {**payload, "messages": [*payload["messages"], {"role": "assistant", "content": body["content"]}]}
         raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
+
+    def structured(self, system: str, prompt: str, tool_name: str, description: str,
+                   schema: dict) -> tuple[dict, Completion]:
+        """Odpowiedź wymuszona jako wywołanie narzędzia ze schematem JSON: zawsze poprawna struktura."""
+        body = self._send({
+            "model": self._model, "max_tokens": 16000, "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+            "tools": [{"name": tool_name, "description": description, "input_schema": schema}],
+            "tool_choice": {"type": "tool", "name": tool_name},
+        })
+        usage = body.get("usage", {})
+        completion = Completion(json.dumps(body.get("content", []), ensure_ascii=False), self._model,
+                                usage.get("input_tokens", 0), usage.get("output_tokens", 0), 0)
+        if body.get("stop_reason") == "max_tokens":
+            raise StructuredError("Odpowiedź była za długa i została ucięta.", completion)
+        for block in body.get("content", []):
+            if block.get("type") == "tool_use" and block.get("name") == tool_name:
+                return block["input"], completion
+        raise StructuredError("Model nie wypełnił formularza raportu.", completion)
 
     def _send(self, payload: dict) -> dict:
         try:

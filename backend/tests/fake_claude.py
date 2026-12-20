@@ -42,7 +42,6 @@ REPORT = {
                "platform": "Instagram"}],
     "next_steps": ["Nagraj 3 rolki z serii porad", "Obserwuj @kawa.mistrz", "Sprawdź wyniki po tygodniu"],
 }
-REPORT_REPLY = json.dumps(REPORT, ensure_ascii=False)
 broken_report = False
 
 
@@ -50,11 +49,17 @@ def handler(request: httpx.Request) -> httpx.Response:
     if request.headers.get("x-api-key") != "sk-ant-good":
         return httpx.Response(401, json={"error": {"type": "authentication_error"}})
     body = json.loads(request.content)
-    is_report = "Przygotuj wnioski do raportu" in body["messages"][0]["content"]
-    text = ("{\"summary\": \"za krótko\"}" if broken_report else REPORT_REPLY) if is_report else REPLY
+    usage = {"input_tokens": 1200, "output_tokens": 800, "server_tool_use": {"web_search_requests": 2}}
+    if "tool_choice" in body:
+        tool = body["tool_choice"]["name"]
+        report = {"summary": "za krótko"} if broken_report else REPORT
+        return httpx.Response(200, json={"stop_reason": "tool_use", "usage": usage, "content": [
+            {"type": "tool_use", "id": "t1", "name": tool, "input": report}]})
+    is_research = "Przygotuj materiał do raportu" in body["messages"][0]["content"]
+    text = "Notatki: 1. Raport branży kawowej, https://example.pl/raport-kawa" if is_research else REPLY
     return httpx.Response(200, json={
         "stop_reason": "end_turn",
-        "usage": {"input_tokens": 1200, "output_tokens": 800, "server_tool_use": {"web_search_requests": 2}},
+        "usage": usage,
         "content": [
             {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "kawa"}},
             {"type": "text", "text": text},

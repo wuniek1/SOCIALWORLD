@@ -28,7 +28,7 @@ export function PlannedStep({ stepKey }: { stepKey: string }) {
     <>
       <PageHeader title={step.name} lead={step.summary} />
       <div className="card planned">
-        <p className="planned-tag">W budowie · wersja {step.planned_in}</p>
+        <p className="planned-tag">W budowie · {step.planned_in}</p>
         <h2>Co tu będzie</h2>
         <ul className="checklist">
           {WHAT_COMES[stepKey].map((item) => <li key={item}>{item}</li>)}
