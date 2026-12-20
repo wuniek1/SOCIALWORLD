@@ -1,7 +1,9 @@
-"""Rozpoznawanie profili na Instagramie, TikToku, Facebooku i LinkedInie z linku albo @nazwy."""
+"""Rozpoznawanie profili w każdym serwisie z linku albo @nazwy, bez łączenia z internetem."""
 
 import re
 from dataclasses import dataclass
+
+from studio.services.youtube import YouTubeError, parse_channel
 
 
 class ProfileError(Exception):
@@ -35,7 +37,19 @@ PATTERNS = {
 RESERVED = {"p", "reel", "reels", "explore", "stories", "watch", "groups", "share", "video"}
 
 
+def _youtube(text: str) -> Profile:
+    try:
+        ref = parse_channel(text)
+    except YouTubeError as error:
+        raise ProfileError(str(error)) from error
+    if ref.kind == "id":
+        return Profile(ref.value, "", f"https://www.youtube.com/channel/{ref.value}")
+    return Profile(ref.value.lower(), f"@{ref.value}", f"https://www.youtube.com/@{ref.value}")
+
+
 def parse_profile(platform: str, text: str) -> Profile:
+    if platform == "youtube":
+        return _youtube(text)
     pattern = PATTERNS[platform]
     text = text.strip().rstrip("/")
     match = pattern.link.search(text) or pattern.name.match(text)

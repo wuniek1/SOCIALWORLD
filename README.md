@@ -1,4 +1,4 @@
-# AI Brand Studio 0.8.4
+# AI Brand Studio 0.8.5
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,9 +12,11 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.8.4
+## Co działa w 0.8.5
 
-- Kreator marki w 6 krokach i edycja Brand DNA.
+- Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
+- Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
+  Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).
 - Ustawienia agenta: włączenie, model, sposób pracy, skille, przywrócenie domyślnych.
 - Pamięć marki: zasady z Brand DNA i dodane ręcznie, z włączaniem i wyłączaniem.
@@ -23,6 +25,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   znajduje najaktywniejsze konta na YouTube, Instagramie, TikToku, Facebooku i LinkedInie, z uzasadnieniem.
   YouTube API dokłada liczby i ocenę viralowości kanałów. Wyniki i obserwowane konta filtrujesz listą „Serwis”.
   Przyciski „Obserwuj” i „Pomiń”; pominięte konta nie wracają. Ręczne dodanie: link, serwis rozpoznaje się sam.
+  Analiza dotyczy tylko konkurencji; krok jest zaliczony, gdy obserwujesz co najmniej jedno konto.
 - Szczegóły YouTube: własne kanały i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
   (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
 - Kroki Tematy, Produkcja i Publikacja pokazują, co i w której wersji się pojawi.

@@ -9,6 +9,7 @@ import { BrandWizard } from "./pages/BrandWizard";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { MemoryPage } from "./pages/MemoryPage";
+import { MyAccountsPage } from "./pages/MyAccountsPage";
 import { PlannedStep } from "./pages/PlannedStep";
 import { TeamPage } from "./pages/TeamPage";
 import "./styles.css";
@@ -30,6 +31,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="tematy" element={<PlannedStep stepKey="topics" />} />
             <Route path="produkcja" element={<PlannedStep stepKey="production" />} />
             <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
+            <Route path="konta" element={<MyAccountsPage />} />
             <Route path="zespol" element={<TeamPage />} />
             <Route path="pamiec" element={<MemoryPage />} />
           </Route>

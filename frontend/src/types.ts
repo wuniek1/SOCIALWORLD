@@ -62,6 +62,8 @@ export type BrandInput = {
   formats: string[];
 };
 
+export type AccountInput = { platform: string; address: string };
+
 export type StepProgress = Step & { state: "done" | "todo" | "planned"; planned_in: string | null };
 
 export type Brand = BrandInput & { id: string; progress: StepProgress[] };

@@ -70,6 +70,24 @@ class BrandIn(BaseModel):
         return _only_known(value, FORMAT_KEYS, "formaty")
 
 
+class AccountIn(BaseModel):
+    platform: str
+    address: str = Field(min_length=2, max_length=300)
+
+    @field_validator("platform")
+    @classmethod
+    def _platform(cls, value: str) -> str:
+        if value not in PLATFORM_KEYS:
+            raise ValueError("Nieznany serwis")
+        return value
+
+
+class NewBrandIn(BrandIn):
+    """Marka z kreatora: opcjonalnie od razu z linkami do własnych kont."""
+
+    accounts: list[AccountIn] = Field(default_factory=list, max_length=10)
+
+
 class TeamMemberUpdate(BaseModel):
     enabled: bool | None = None
     model: str | None = None

@@ -1,23 +1,27 @@
 """Marki: tworzenie z kreatora, odczyt, edycja Brand DNA i postęp."""
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 from sqlmodel import Session, select
 
 from studio.api.deps import BrandDep, SessionDep
 from studio.models import Brand, ChangeLog, Channel, now
-from studio.schemas import BrandIn
+from studio.catalog.process import PLATFORMS
+from studio.schemas import BrandIn, NewBrandIn
+from studio.services.channels import add_profile
+from studio.services.social import ProfileError
 from studio.services.memory import sync_brand_dna
 from studio.services.progress import progress_of
 from studio.services.team import create_starter_team
 
 router = APIRouter(prefix="/api/brands", tags=["brands"])
+PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 
 
 def _view(session: Session, brand: Brand) -> dict:
-    own = session.exec(
-        select(Channel.id).where(Channel.brand_id == brand.id, Channel.role == "own")
+    competitor = session.exec(
+        select(Channel.id).where(Channel.brand_id == brand.id, Channel.role == "competitor")
     ).first()
-    return {**brand.model_dump(), "progress": progress_of(brand, own is not None)}
+    return {**brand.model_dump(), "progress": progress_of(brand, competitor is not None)}
 
 
 @router.get("")
@@ -27,12 +31,18 @@ def list_brands(session: SessionDep) -> list[dict]:
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_brand(data: BrandIn, session: SessionDep) -> dict:
-    brand = Brand(**data.model_dump())
+def create_brand(data: NewBrandIn, session: SessionDep) -> dict:
+    brand = Brand(**data.model_dump(exclude={"accounts"}))
     session.add(brand)
     session.flush()
     create_starter_team(session, brand)
     sync_brand_dna(session, brand)
+    for account in data.accounts:
+        try:
+            add_profile(session, brand, account.platform, account.address, "own")
+        except ProfileError as error:
+            session.rollback()
+            raise HTTPException(422, f"{PLATFORM_NAMES[account.platform]}: {error}") from error
     session.commit()
     session.refresh(brand)
     return _view(session, brand)

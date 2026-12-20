@@ -38,20 +38,32 @@ def test_parse_duration():
     assert parse_duration("") == 0
 
 
-def test_channels_require_connected_youtube(client, brand):
-    response = client.post(f"/api/brands/{brand['id']}/channels", json={"address": "@kawatestowa", "role": "own", "platform": "youtube"})
-    assert response.status_code == 409
+def test_youtube_without_key_is_saved_and_synced_later(client, brand, monkeypatch):
+    url = f"/api/brands/{brand['id']}/channels"
+    saved = client.post(url, json={"address": "https://www.youtube.com/@kawatestowa", "role": "own"}).json()
+    assert (saved["platform"], saved["external_id"], saved["synced_at"]) == ("youtube", "kawatestowa", None)
+    assert client.post(f"{url}/{saved['id']}/sync").status_code == 409
+
+    monkeypatch.setattr(connections, "check", lambda provider, secret: connections.CheckResult(True, "ok"))
+    client.put("/api/integrations/youtube", json={"secret": "AIza-good"})
+    fake_youtube.install(client.app)
+    synced = client.post(f"{url}/{saved['id']}/sync").json()
+    assert synced["external_id"] == "UCaaaaaaaaaaaaaaaaaaaaaa"
+    assert synced["title"] == "Kawa Testowa"
 
 
-def test_add_own_channel_syncs_and_completes_analysis_step(youtube, brand):
+def test_add_channel_syncs_and_competitor_completes_analysis_step(youtube, brand):
     url = f"/api/brands/{brand['id']}/channels"
     channel = youtube.post(url, json={"address": "https://www.youtube.com/@kawatestowa", "role": "own"}).json()
     assert channel["title"] == "Kawa Testowa"
     assert channel["subscribers"] == 1200
     assert channel["synced_at"]
 
-    states = {s["key"]: s["state"] for s in youtube.get(f"/api/brands/{brand['id']}").json()["progress"]}
-    assert states["analysis"] == "done"
+    progress = lambda: {s["key"]: s["state"] for s in youtube.get(f"/api/brands/{brand['id']}").json()["progress"]}
+    assert progress()["analysis"] == "todo"
+    youtube.post(url, json={"address": "@konkurencja", "role": "competitor", "platform": "youtube"})
+    assert progress()["analysis"] == "done"
+    assert [c["title"] for c in youtube.get(f"{url}?role=own").json()] == ["Kawa Testowa"]
 
     assert youtube.post(url, json={"address": "@kawatestowa", "role": "competitor", "platform": "youtube"}).status_code == 422
 

@@ -289,3 +289,9 @@ td a { font-weight: 600; }
 .add-account form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; margin-top: 0.5rem; }
 @media (max-width: 900px) { .search-row { flex-direction: column; align-items: stretch; } }
 .watched { margin-top: 2.5rem; }
+
+.account-slot-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.account-slot-head h2 { margin: 0; }
+.account-slot .channel { border: 0; padding: 0; margin: 0; }
+.account-slot .channel h3 .badge { display: none; }
+.publish-status { display: flex; flex-direction: column; gap: 0.15rem; border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 0.75rem; }

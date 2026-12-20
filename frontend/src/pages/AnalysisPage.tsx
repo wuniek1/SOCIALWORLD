@@ -10,7 +10,7 @@ import type { Channel } from "../types";
 export function AnalysisPage() {
   const { brand, reload: reloadBrand } = useOutletContext<BrandContext>();
   const { data, setData, error } = useLoad(
-    () => Promise.all([api.channels(brand.id), api.integrations()]),
+    () => Promise.all([api.channels(brand.id, "competitor"), api.integrations()]),
     [brand.id],
   );
 
@@ -24,7 +24,7 @@ export function AnalysisPage() {
   return (
     <>
       <PageHeader title="Analiza"
-        lead="Znajdź konkurencję w całym internecie i miej ją na oku. Raport PDF z wnioskami pojawi się w wersji 0.8.5." />
+        lead="Znajdź konkurencję w całym internecie i miej ją na oku. Raport PDF z wnioskami dojdzie w kolejnej wersji." />
       {!connected("anthropic") && !connected("youtube") ? (
         <p className="notice notice-warn">
           Żeby wyszukiwać konkurencję, podłącz Claude (cały internet) i YouTube (liczby kanałów)

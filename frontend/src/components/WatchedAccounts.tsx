@@ -5,12 +5,8 @@ import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } 
 import { useLoad } from "../useLoad";
 import type { Channel, VideoRow } from "../types";
 import { countBy, PlatformFilter } from "./PlatformFilter";
-import { Badge, Button, ChoiceGrid, ErrorNotice, Field, PageHeader, Loading } from "./ui";
+import { Badge, Button, ErrorNotice, Field, PageHeader, Loading } from "./ui";
 
-const ROLES = [
-  { key: "own", name: "Moje konto", hint: "Konto tej marki" },
-  { key: "competitor", name: "Konkurencja", hint: "Konto, które chcesz mieć na oku" },
-];
 const STANDOUT = 3;
 const PROFILE_URL: Record<string, (id: string) => string> = {
   youtube: (id) => `https://www.youtube.com/channel/${id}`,
@@ -19,6 +15,11 @@ const PROFILE_URL: Record<string, (id: string) => string> = {
   facebook: (id) => `https://www.facebook.com/${id}`,
   linkedin: (id) => `https://www.linkedin.com/company/${id}/`,
 };
+
+const profileUrl = (channel: Channel) =>
+  channel.platform === "youtube" && !channel.external_id.startsWith("UC")
+    ? `https://www.youtube.com/@${channel.external_id}`
+    : PROFILE_URL[channel.platform](channel.external_id);
 
 type WatchedProps = {
   brandId: string;
@@ -53,7 +54,7 @@ export function WatchedAccounts({ brandId, channels, youtubeConnected, onAdded, 
 
   return (
     <section className="watched">
-      <PageHeader title="Obserwowane konta" lead="Twoje konta i konkurencja, którą masz na oku."
+      <PageHeader title="Obserwowana konkurencja" lead="Konta, które masz na oku. Swoje konta znajdziesz w zakładce „Moje konta”."
         action={youtubeConnected && hasYouTube && (
           <Button variant="secondary" onClick={syncAll} disabled={syncing}>
             {syncing ? "Odświeżam…" : "Odśwież dane YouTube"}
@@ -66,20 +67,11 @@ export function WatchedAccounts({ brandId, channels, youtubeConnected, onAdded, 
       </div>
       {note && <p className="notice notice-info">{note}</p>}
       {shown.length === 0 && <p className="muted">Brak kont. Znajdź je wyszukiwarką powyżej albo dodaj link ręcznie.</p>}
-      {ROLES.map((role) => {
-        const list = shown.filter((channel) => channel.role === role.key);
-        if (list.length === 0) return null;
-        return (
-          <div key={role.key}>
-            <h3 className="section-title">{role.key === "own" ? "Moje konta" : "Konkurencja"} · {list.length}</h3>
-            {list.map((channel) => (
-              <ChannelCard key={channel.id} brandId={brandId} channel={channel}
-                canSync={channel.platform === "youtube" && youtubeConnected}
-                onChange={onChange} onRemoved={() => onRemoved(channel.id)} />
-            ))}
-          </div>
-        );
-      })}
+      {shown.map((channel) => (
+        <ChannelCard key={channel.id} brandId={brandId} channel={channel}
+          canSync={channel.platform === "youtube" && youtubeConnected}
+          onChange={onChange} onRemoved={() => onRemoved(channel.id)} />
+      ))}
     </section>
   );
 }
@@ -92,7 +84,6 @@ const PLATFORM_CHOICES: [string, string][] = [
 function AddAccount({ brandId, onAdded }: { brandId: string; onAdded: (c: Channel) => void }) {
   const [address, setAddress] = useState("");
   const [platform, setPlatform] = useState("");
-  const [role, setRole] = useState("competitor");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -102,9 +93,8 @@ function AddAccount({ brandId, onAdded }: { brandId: string; onAdded: (c: Channe
     setBusy(true);
     setError("");
     try {
-      onAdded(await api.addChannel(brandId, address, role, platform));
+      onAdded(await api.addChannel(brandId, address, "competitor", platform));
       setAddress("");
-      setRole("competitor");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -116,7 +106,6 @@ function AddAccount({ brandId, onAdded }: { brandId: string; onAdded: (c: Channe
     <details className="add-account">
       <summary>Dodaj konto ręcznie</summary>
       <form onSubmit={submit} noValidate>
-        <ChoiceGrid options={ROLES} selected={[role]} multiple={false} onToggle={setRole} />
         <Field label="Link do profilu" value={address} onChange={setAddress} maxLength={300}
           placeholder="np. https://www.instagram.com/nazwa/" />
         <label className="field">
@@ -140,7 +129,7 @@ type CardProps = {
   onRemoved: () => void;
 };
 
-function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: CardProps) {
+export function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: CardProps) {
   const { platforms } = useCatalog();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -168,11 +157,11 @@ function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: CardPro
         )}
         <div className="channel-name">
           <h3><Badge>{nameOf(platforms, channel.platform)}</Badge> {channel.title}</h3>
-          <a href={PROFILE_URL[channel.platform](channel.external_id)} target="_blank" rel="noreferrer">
-            {channel.platform === "youtube" ? channel.handle || channel.external_id : "Otwórz profil"}
+          <a href={profileUrl(channel)} target="_blank" rel="noreferrer">
+            {channel.synced_at ? channel.handle || channel.external_id : "Otwórz profil"}
           </a>
         </div>
-        {channel.platform === "youtube" && <dl className="channel-stats">
+        {channel.synced_at && <dl className="channel-stats">
           <div><dt>Subskrypcje</dt><dd>{formatCompact(channel.subscribers)}</dd></div>
           <div><dt>Wyświetlenia</dt><dd>{formatCompact(channel.views)}</dd></div>
           <div><dt>Filmy</dt><dd>{formatNumber(channel.video_count)}</dd></div>
@@ -183,7 +172,7 @@ function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: CardPro
       {error && <ErrorNotice message={error} />}
 
       <div className="row channel-actions">
-        {channel.platform === "youtube" && (
+        {channel.synced_at && (
           <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? "Ukryj filmy" : "Pokaż filmy"}
           </Button>

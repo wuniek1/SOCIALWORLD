@@ -21,7 +21,7 @@ def channels_of(session: Session, brand_id: str, platform: str | None = None) ->
 
 
 def add_profile(session: Session, brand: Brand, platform: str, text: str, role: str) -> Channel:
-    """Profil spoza YouTube: zapisany do obserwacji, bez automatycznych danych."""
+    """Profil zapisany bez pobierania danych: inne serwisy albo YouTube bez podłączonego klucza."""
     profile = parse_profile(platform, text)
     duplicate = session.exec(select(Channel).where(
         Channel.brand_id == brand.id, Channel.platform == platform, Channel.external_id == profile.external_id)).first()
@@ -59,6 +59,16 @@ def sync_channel(session: Session, channel: Channel, client: YouTubeClient, info
         session.flush()
         return channel
 
+    if channel.external_id != info.external_id:
+        duplicate = session.exec(select(Channel).where(
+            Channel.brand_id == channel.brand_id, Channel.platform == "youtube",
+            Channel.external_id == info.external_id)).first()
+        if duplicate:
+            channel.error = f"Kanał „{info.title}” jest już na liście. Usuń ten wpis."
+            session.add(channel)
+            session.flush()
+            return channel
+        channel.external_id = info.external_id
     for field in ("handle", "title", "thumbnail_url", "uploads_playlist", "subscribers", "views", "video_count"):
         setattr(channel, field, getattr(info, field))
     channel.synced_at = now()

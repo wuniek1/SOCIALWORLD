@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, YouTubeDep, youtube_client
+from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, YouTubeDep, connected_secret, youtube_client
 from studio.catalog.process import PLATFORM_DATA
 from studio.models import Channel
 from studio.services import channels as service
@@ -28,8 +28,9 @@ def _channel(session: SessionDep, brand_id: str, channel_id: int) -> Channel:
 
 
 @router.get("")
-def list_channels(brand: BrandDep, session: SessionDep, platform: str | None = None) -> list[Channel]:
-    return service.channels_of(session, brand.id, platform)
+def list_channels(brand: BrandDep, session: SessionDep, platform: str | None = None,
+                  role: str | None = None) -> list[Channel]:
+    return [c for c in service.channels_of(session, brand.id, platform) if role is None or c.role == role]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -38,7 +39,7 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
     if platform is None:
         raise HTTPException(422, "Nie rozpoznaję serwisu. Wklej pełny link do profilu albo wybierz serwis.")
     try:
-        if platform == "youtube":
+        if platform == "youtube" and connected_secret(session, box, "youtube"):
             with youtube_client(request, session, box) as youtube:
                 channel = service.add_channel(session, brand, data.address, data.role, youtube)
         else:

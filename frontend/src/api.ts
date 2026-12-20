@@ -1,5 +1,5 @@
 import type {
-  Brand, BrandInput, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, VideoRow,
 } from "./types";
 
@@ -44,7 +44,8 @@ export const api = {
 
   brands: () => request<Brand[]>("/api/brands"),
   brand: (id: string) => request<Brand>(`/api/brands/${id}`),
-  createBrand: (data: BrandInput) => request<Brand>("/api/brands", json("POST", data)),
+  createBrand: (data: BrandInput, accounts: AccountInput[]) =>
+    request<Brand>("/api/brands", json("POST", { ...data, accounts })),
   updateBrand: (id: string, data: BrandInput) => request<Brand>(`/api/brands/${id}`, json("PUT", data)),
 
   team: (id: string) => request<TeamMember[]>(`/api/brands/${id}/team`),
@@ -62,7 +63,8 @@ export const api = {
   deleteMemory: (id: string, entry: number) =>
     request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
 
-  channels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels`),
+  channels: (id: string, role?: "own" | "competitor") =>
+    request<Channel[]>(`/api/brands/${id}/channels${role ? `?role=${role}` : ""}`),
   addChannel: (id: string, address: string, role: string, platform?: string) =>
     request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role, platform: platform || null })),
   syncChannels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels/sync`, json("POST")),

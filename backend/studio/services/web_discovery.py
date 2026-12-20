@@ -10,7 +10,6 @@ from dataclasses import dataclass
 
 from studio.models import Brand, DiscoveryProfile
 from studio.services.social import ProfileError, detect_platform, parse_profile
-from studio.services.youtube import YouTubeError, parse_channel
 
 PLATFORM_NAMES = "YouTube, Instagram, TikTok, Facebook, LinkedIn"
 CONTENT_TYPES = {"shorts", "rolki", "wideo", "grafiki", "karuzele", "zdjęcia", "posty", "live"}
@@ -65,15 +64,10 @@ def _account(item: dict, rank: int) -> WebAccount | None:
     if platform is None:
         return None
     try:
-        if platform == "youtube":
-            ref = parse_channel(url)
-            external_id = ref.value if ref.kind == "id" else ref.value.lower()
-            handle = "" if ref.kind == "id" else f"@{ref.value}"
-        else:
-            profile = parse_profile(platform, url)
-            external_id, handle, url = profile.external_id, profile.handle, profile.url
-    except (YouTubeError, ProfileError):
+        profile = parse_profile(platform, url)
+    except ProfileError:
         return None
+    external_id, handle, url = profile.external_id, profile.handle, profile.url
     best = str(item.get("best_content_url", "")).strip()
     return WebAccount(
         platform=platform,

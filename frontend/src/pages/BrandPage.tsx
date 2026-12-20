@@ -23,8 +23,8 @@ export function BrandPage() {
     <>
       {params.get("nowa") && (
         <p className="notice notice-ok">
-          Marka gotowa, a zespół startowy czeka. Następny krok, Analiza, pojawi się w wersji 0.8.3.
-          Teraz możesz podłączyć konta w <Link to="/ustawienia">Integracjach</Link>.
+          Marka gotowa, a zespół startowy czeka. Następny krok to <Link to="../analiza">Analiza</Link>: znajdź
+          konkurencję i miej ją na oku. Swoje konta dodasz lub uzupełnisz w <Link to="../konta">Moich kontach</Link>.
         </p>
       )}
       {editing
