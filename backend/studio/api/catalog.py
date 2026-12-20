@@ -8,7 +8,7 @@ from studio import __version__
 
 from studio.catalog.agents import AGENTS, COLLABORATION, GROUPS, MODEL_CHOICES
 from studio.catalog.integrations import CATEGORIES, PROVIDERS
-from studio.catalog.process import FORMATS, LANGUAGES, PLATFORMS, STEPS, TONES
+from studio.catalog.process import FORMATS, LANGUAGES, PLATFORM_DATA, PLATFORMS, STEPS, TONES
 from studio.catalog.skills import SKILLS
 from studio.services.team import starter_agents
 
@@ -27,6 +27,7 @@ def catalog() -> dict:
         "version": __version__,
         "steps": [asdict(step) for step in STEPS],
         "platforms": [asdict(option) for option in PLATFORMS],
+        "platform_data": [asdict(item) for item in PLATFORM_DATA],
         "formats": [asdict(option) for option in FORMATS],
         "languages": [asdict(option) for option in LANGUAGES],
         "tones": [asdict(option) for option in TONES],

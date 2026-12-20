@@ -1,5 +1,7 @@
 """Zależności wstrzykiwane do endpointów."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
@@ -32,12 +34,18 @@ def get_brand(brand_id: str, session: SessionDep) -> Brand:
 BrandDep = Annotated[Brand, Depends(get_brand)]
 
 
-def get_youtube(request: Request, session: SessionDep, box: SecretBoxDep):
+@contextmanager
+def youtube_client(request: Request, session: Session, box: SecretBox) -> Iterator[YouTubeClient]:
     credential = session.get(Credential, "youtube")
     if credential is None or credential.status != "connected":
         raise HTTPException(409, "Podłącz YouTube w Integracjach, żeby pobierać dane kanałów.")
     with request.app.state.http() as http:
         yield YouTubeClient(box.open(credential.secret), http)
+
+
+def get_youtube(request: Request, session: SessionDep, box: SecretBoxDep):
+    with youtube_client(request, session, box) as client:
+        yield client
 
 
 YouTubeDep = Annotated[YouTubeClient, Depends(get_youtube)]

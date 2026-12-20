@@ -6,22 +6,39 @@ from statistics import median
 from sqlmodel import Session, delete, select
 
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
+from studio.services.social import ProfileError, parse_profile
 from studio.services.youtube import ChannelInfo, VideoInfo, YouTubeClient, YouTubeError, parse_channel
 
 ROLES = {"own": "Twój kanał", "competitor": "Konkurencja"}
 SHORT_MAX_SECONDS = 180
 
 
-def channels_of(session: Session, brand_id: str) -> list[Channel]:
-    query = select(Channel).where(Channel.brand_id == brand_id).order_by(Channel.role.desc(), Channel.created_at)
-    return list(session.exec(query).all())
+def channels_of(session: Session, brand_id: str, platform: str | None = None) -> list[Channel]:
+    query = select(Channel).where(Channel.brand_id == brand_id)
+    if platform:
+        query = query.where(Channel.platform == platform)
+    return list(session.exec(query.order_by(Channel.role.desc(), Channel.created_at)).all())
+
+
+def add_profile(session: Session, brand: Brand, platform: str, text: str, role: str) -> Channel:
+    """Profil spoza YouTube: zapisany do obserwacji, bez automatycznych danych."""
+    profile = parse_profile(platform, text)
+    duplicate = session.exec(select(Channel).where(
+        Channel.brand_id == brand.id, Channel.platform == platform, Channel.external_id == profile.external_id)).first()
+    if duplicate:
+        raise ProfileError(f"Profil {profile.handle} jest już na liście.")
+    channel = Channel(brand_id=brand.id, platform=platform, role=role, external_id=profile.external_id,
+                      handle=profile.handle, title=profile.handle)
+    session.add(channel)
+    session.add(ChangeLog(brand_id=brand.id, area="channels", summary=f"Dodano profil {platform}: {profile.handle}"))
+    session.flush()
+    return channel
 
 
 def add_channel(session: Session, brand: Brand, text: str, role: str, client: YouTubeClient) -> Channel:
     info = client.channel(parse_channel(text))
-    duplicate = session.exec(
-        select(Channel).where(Channel.brand_id == brand.id, Channel.external_id == info.external_id)
-    ).first()
+    duplicate = session.exec(select(Channel).where(
+        Channel.brand_id == brand.id, Channel.platform == "youtube", Channel.external_id == info.external_id)).first()
     if duplicate:
         raise YouTubeError(f"Kanał „{info.title}” jest już na liście.")
     channel = Channel(brand_id=brand.id, role=role, external_id=info.external_id)

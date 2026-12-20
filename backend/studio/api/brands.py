@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/brands", tags=["brands"])
 
 def _view(session: Session, brand: Brand) -> dict:
     own = session.exec(
-        select(Channel.id).where(Channel.brand_id == brand.id, Channel.role == "own", Channel.synced_at.is_not(None))
+        select(Channel.id).where(Channel.brand_id == brand.id, Channel.role == "own")
     ).first()
     return {**brand.model_dump(), "progress": progress_of(brand, own is not None)}
 

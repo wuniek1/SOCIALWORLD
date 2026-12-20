@@ -5,6 +5,8 @@ import httpx
 CHANNELS = {
     "UCaaaaaaaaaaaaaaaaaaaaaa": {"handle": "@kawatestowa", "title": "Kawa Testowa", "subs": "1200"},
     "UCbbbbbbbbbbbbbbbbbbbbbb": {"handle": "@konkurencja", "title": "Konkurencja", "subs": None},
+    "UCcccccccccccccccccccccc": {"handle": "@malykanal", "title": "Mały Kanał", "subs": "500"},
+    "UCdddddddddddddddddddddd": {"handle": "@gigant", "title": "Gigant", "subs": "2000000"},
 }
 VIDEOS = {
     "UUaaaaaaaaaaaaaaaaaaaaaa": [
@@ -14,7 +16,13 @@ VIDEOS = {
         ("v4", "Poradnik drip", "PT12M3S", "5000", "2026-12-01T10:00:00Z"),
     ],
     "UUbbbbbbbbbbbbbbbbbbbbbb": [],
+    "UUcccccccccccccccccccccc": [("c1", "Viral espresso", "PT40S", "20000", "2026-12-19T10:00:00Z")],
+    "UUdddddddddddddddddddddd": [
+        ("d1", "Duży film", "PT15M", "300000", "2026-12-17T10:00:00Z"),
+        ("d2", "Duży short", "PT20S", "100000", "2026-12-16T10:00:00Z"),
+    ],
 }
+SEARCH = {"espresso": ["v1", "c1", "d1", "d2"], "mleko": ["v2", "c1"]}
 
 
 def _channel(channel_id: str) -> dict:
@@ -39,7 +47,7 @@ def handler(request: httpx.Request) -> httpx.Response:
     resource = request.url.path.rsplit("/", 1)[-1]
     if resource == "channels":
         if "id" in params:
-            found = [params["id"]] if params["id"] in CHANNELS else []
+            found = [cid for cid in params["id"].split(",") if cid in CHANNELS]
         else:
             handle = "@" + params.get("forHandle", "").lstrip("@")
             found = [cid for cid, data in CHANNELS.items() if data["handle"] == handle]
@@ -50,11 +58,14 @@ def handler(request: httpx.Request) -> httpx.Response:
     if resource == "videos":
         wanted = params["id"].split(",")
         items = [
-            {"id": vid, "snippet": {"title": title, "publishedAt": published, "thumbnails": {}},
+            {"id": vid, "snippet": {"title": title, "publishedAt": published, "thumbnails": {}, "channelId": "UC" + playlist[2:]},
              "contentDetails": {"duration": duration}, "statistics": {"viewCount": views, "likeCount": "10", "commentCount": "2"}}
-            for videos in VIDEOS.values() for vid, title, duration, views, published in videos if vid in wanted
+            for playlist, videos in VIDEOS.items() for vid, title, duration, views, published in videos if vid in wanted
         ]
         return httpx.Response(200, json={"items": items})
+    if resource == "search":
+        ids = SEARCH.get(params["q"], [])
+        return httpx.Response(200, json={"items": [{"id": {"kind": "youtube#video", "videoId": vid}} for vid in ids]})
     return httpx.Response(404)
 
 

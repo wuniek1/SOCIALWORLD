@@ -73,7 +73,7 @@ class Credential(SQLModel, table=True):
 
 
 class Channel(SQLModel, table=True):
-    """Kanał marki albo konkurencji na platformie wideo."""
+    """Kanał albo profil marki lub konkurencji w jednym serwisie (YouTube, Instagram, TikTok…)."""
 
     __table_args__ = (UniqueConstraint("brand_id", "platform", "external_id"),)
 
@@ -128,3 +128,49 @@ class VideoSnapshot(SQLModel, table=True):
     views: int = 0
     likes: int | None = None
     comments: int | None = None
+
+
+class DiscoveryProfile(SQLModel, table=True):
+    """Kierunek wyszukiwania konkurencji, zapisany osobno dla każdej marki."""
+
+    brand_id: str = Field(foreign_key="brand.id", primary_key=True)
+    phrases: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    region: str = "PL"
+    language: str = "pl"
+    period_days: int = 30
+    video_format: str = "any"
+    min_subscribers: int = 0
+    max_subscribers: int = 0
+    last_run_at: datetime | None = None
+    updated_at: datetime = Field(default_factory=now)
+
+
+class DiscoveryCandidate(SQLModel, table=True):
+    """Kanał znaleziony w ostatnim wyszukiwaniu."""
+
+    __table_args__ = (UniqueConstraint("brand_id", "external_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    platform: str = "youtube"
+    external_id: str
+    title: str
+    handle: str = ""
+    thumbnail_url: str = ""
+    subscribers: int | None = None
+    matched_videos: int = 0
+    matched_views: int = 0
+    best_video_id: str = ""
+    best_video_title: str = ""
+    best_video_views: int = 0
+    reach_ratio: float | None = None
+    phrases: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+
+
+class DismissedChannel(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("brand_id", "external_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    external_id: str
+    created_at: datetime = Field(default_factory=now)

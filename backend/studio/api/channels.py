@@ -1,19 +1,23 @@
-"""Kanały YouTube marki i konkurencji: dodawanie, odświeżanie, lista filmów."""
+"""Kanały i profile marki oraz konkurencji, pogrupowane według serwisów."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from studio.api.deps import BrandDep, SessionDep, YouTubeDep
+from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, YouTubeDep, youtube_client
+from studio.catalog.process import PLATFORM_DATA
 from studio.models import Channel
 from studio.services import channels as service
+from studio.services.social import ProfileError
 from studio.services.youtube import YouTubeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/channels", tags=["channels"])
+NOTES = {item.key: item.note for item in PLATFORM_DATA}
 
 
 class ChannelIn(BaseModel):
     address: str = Field(min_length=2, max_length=300)
     role: str = Field(pattern="^(own|competitor)$")
+    platform: str = Field(default="youtube", pattern="^(youtube|instagram|tiktok|facebook|linkedin)$")
 
 
 def _channel(session: SessionDep, brand_id: str, channel_id: int) -> Channel:
@@ -24,15 +28,19 @@ def _channel(session: SessionDep, brand_id: str, channel_id: int) -> Channel:
 
 
 @router.get("")
-def list_channels(brand: BrandDep, session: SessionDep) -> list[Channel]:
-    return service.channels_of(session, brand.id)
+def list_channels(brand: BrandDep, session: SessionDep, platform: str | None = None) -> list[Channel]:
+    return service.channels_of(session, brand.id, platform)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, youtube: YouTubeDep) -> Channel:
+def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> Channel:
     try:
-        channel = service.add_channel(session, brand, data.address, data.role, youtube)
-    except YouTubeError as error:
+        if data.platform == "youtube":
+            with youtube_client(request, session, box) as youtube:
+                channel = service.add_channel(session, brand, data.address, data.role, youtube)
+        else:
+            channel = service.add_profile(session, brand, data.platform, data.address, data.role)
+    except (YouTubeError, ProfileError) as error:
         raise HTTPException(422, str(error)) from error
     session.commit()
     session.refresh(channel)
@@ -41,16 +49,19 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, youtube: 
 
 @router.post("/sync")
 def sync_all(brand: BrandDep, session: SessionDep, youtube: YouTubeDep) -> list[Channel]:
-    channels = service.channels_of(session, brand.id)
-    for channel in channels:
+    for channel in service.channels_of(session, brand.id, "youtube"):
         service.sync_channel(session, channel, youtube)
     session.commit()
     return service.channels_of(session, brand.id)
 
 
 @router.post("/{channel_id}/sync")
-def sync_one(channel_id: int, brand: BrandDep, session: SessionDep, youtube: YouTubeDep) -> Channel:
-    channel = service.sync_channel(session, _channel(session, brand.id, channel_id), youtube)
+def sync_one(channel_id: int, brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> Channel:
+    channel = _channel(session, brand.id, channel_id)
+    if channel.platform != "youtube":
+        raise HTTPException(409, NOTES[channel.platform])
+    with youtube_client(request, session, box) as youtube:
+        service.sync_channel(session, channel, youtube)
     session.commit()
     session.refresh(channel)
     return channel

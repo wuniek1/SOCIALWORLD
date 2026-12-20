@@ -29,8 +29,11 @@ export type Provider = {
   available: boolean;
 };
 
+export type PlatformData = { key: string; source: string; automatic: boolean; note: string };
+
 export type Catalog = {
   version: string;
+  platform_data: PlatformData[];
   steps: Step[];
   platforms: Option[];
   formats: Option[];
@@ -91,6 +94,7 @@ export type IntegrationStatus = {
 
 export type Channel = {
   id: number;
+  platform: string;
   role: "own" | "competitor";
   external_id: string;
   handle: string;
@@ -117,4 +121,31 @@ export type VideoRow = {
   views_per_day: number;
   engagement: number | null;
   vs_median: number | null;
+};
+
+export type DiscoveryProfile = {
+  phrases: string[];
+  region: string;
+  language: string;
+  period_days: number;
+  video_format: "any" | "short" | "long";
+  min_subscribers: number;
+  max_subscribers: number;
+  last_run_at: string | null;
+  estimated_cost: number;
+};
+
+export type Candidate = {
+  external_id: string;
+  title: string;
+  handle: string;
+  thumbnail_url: string;
+  subscribers: number | null;
+  matched_videos: number;
+  matched_views: number;
+  best_video_id: string;
+  best_video_title: string;
+  best_video_views: number;
+  reach_ratio: number | null;
+  phrases: string[];
 };

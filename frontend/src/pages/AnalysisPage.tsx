@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { nameOf, useCatalog } from "../catalog";
+import { Discovery } from "../components/Discovery";
 import type { BrandContext } from "../components/Layout";
 import { Badge, Button, ChoiceGrid, ErrorNotice, Field, Loading, PageHeader } from "../components/ui";
 import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } from "../format";
@@ -8,35 +10,101 @@ import { useLoad } from "../useLoad";
 import type { Channel, VideoRow } from "../types";
 
 const ROLES = [
-  { key: "own", name: "Mój kanał", hint: "Kanał tej marki" },
-  { key: "competitor", name: "Konkurencja", hint: "Kanał, z którym się porównujesz" },
+  { key: "own", name: "Moje konto", hint: "Konto tej marki" },
+  { key: "competitor", name: "Konkurencja", hint: "Konto, z którym się porównujesz" },
 ];
 const STANDOUT = 3;
+const PLACEHOLDERS: Record<string, string> = {
+  youtube: "np. https://www.youtube.com/@nazwakanalu",
+  instagram: "np. https://www.instagram.com/nazwa/",
+  tiktok: "np. https://www.tiktok.com/@nazwa",
+  facebook: "np. https://www.facebook.com/nazwastrony",
+  linkedin: "np. https://www.linkedin.com/company/nazwa/",
+};
+
+const PROFILE_URL: Record<string, (id: string) => string> = {
+  youtube: (id) => `https://www.youtube.com/channel/${id}`,
+  instagram: (id) => `https://www.instagram.com/${id}/`,
+  tiktok: (id) => `https://www.tiktok.com/@${id}`,
+  facebook: (id) => `https://www.facebook.com/${id}`,
+  linkedin: (id) => `https://www.linkedin.com/company/${id}/`,
+};
 
 export function AnalysisPage() {
   const { brand, reload: reloadBrand } = useOutletContext<BrandContext>();
+  const { platforms } = useCatalog();
+  const [params, setParams] = useSearchParams();
   const { data, setData, error } = useLoad(
     () => Promise.all([api.channels(brand.id), api.integrations()]),
     [brand.id],
   );
-  const [actionError, setActionError] = useState("");
-  const [syncing, setSyncing] = useState(false);
 
   if (error) return <ErrorNotice message={error} />;
   if (!data) return <Loading />;
   const [channels, integrations] = data;
-  const connected = integrations.find((item) => item.provider === "youtube")?.status === "connected";
+  const youtubeConnected = integrations.find((item) => item.provider === "youtube")?.status === "connected";
 
+  const ordered = [...platforms].sort((a, b) =>
+    Number(!brand.platforms.includes(a.key)) - Number(!brand.platforms.includes(b.key)));
+  const active = params.get("serwis") ?? ordered[0].key;
   const setChannels = (next: Channel[]) => setData([next, integrations]);
-  const replace = (channel: Channel) => setChannels(channels.map((c) => (c.id === channel.id ? channel : c)));
+
+  return (
+    <>
+      <PageHeader title="Analiza"
+        lead="Twoje kanały i konkurencja w każdym serwisie osobno. Raport PDF z wnioskami pojawi się w wersji 0.8.4." />
+
+      <div className="tabs" role="tablist" aria-label="Serwisy">
+        {ordered.map((platform) => {
+          const count = channels.filter((c) => c.platform === platform.key).length;
+          return (
+            <button key={platform.key} role="tab" aria-selected={active === platform.key}
+              className={`tab ${active === platform.key ? "tab-active" : ""}`}
+              onClick={() => setParams({ serwis: platform.key })}>
+              {platform.name}
+              {count > 0 && <span className="tab-count">{count}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <PlatformPanel key={active} platform={active} brandId={brand.id} youtubeConnected={youtubeConnected}
+        channels={channels.filter((c) => c.platform === active)}
+        onAdded={async (channel) => { setChannels([...channels, channel]); await reloadBrand(); }}
+        onChange={(channel) => setChannels(channels.map((c) => (c.id === channel.id ? channel : c)))}
+        onReplaceAll={(next) => setChannels([...channels.filter((c) => c.platform !== active), ...next])}
+        onRemoved={async (id) => { setChannels(channels.filter((c) => c.id !== id)); await reloadBrand(); }} />
+    </>
+  );
+}
+
+type PanelProps = {
+  platform: string;
+  brandId: string;
+  youtubeConnected: boolean;
+  channels: Channel[];
+  onAdded: (channel: Channel) => void;
+  onChange: (channel: Channel) => void;
+  onReplaceAll: (channels: Channel[]) => void;
+  onRemoved: (id: number) => void;
+};
+
+function PlatformPanel({ platform, brandId, youtubeConnected, channels, onAdded, onChange, onReplaceAll, onRemoved }: PanelProps) {
+  const { platforms, platform_data } = useCatalog();
+  const data = platform_data.find((item) => item.key === platform)!;
+  const name = nameOf(platforms, platform);
+  const isYouTube = platform === "youtube";
+  const canAdd = !isYouTube || youtubeConnected;
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState("");
 
   async function syncAll() {
     setSyncing(true);
-    setActionError("");
+    setError("");
     try {
-      setChannels(await api.syncChannels(brand.id));
+      onReplaceAll((await api.syncChannels(brandId)).filter((c) => c.platform === platform));
     } catch (e) {
-      setActionError((e as Error).message);
+      setError((e as Error).message);
     } finally {
       setSyncing(false);
     }
@@ -44,23 +112,17 @@ export function AnalysisPage() {
 
   return (
     <>
-      <PageHeader title="Analiza" lead="Twoje kanały i konkurencja w liczbach. Raport PDF z wnioskami pojawi się w wersji 0.8.3."
-        action={channels.length > 0 && connected && (
-          <Button variant="secondary" onClick={syncAll} disabled={syncing}>
-            {syncing ? "Odświeżam…" : "Odśwież wszystkie"}
-          </Button>
-        )} />
-
-      {!connected && (
+      {isYouTube && !youtubeConnected && (
         <p className="notice notice-warn">
-          Żeby pobierać dane, podłącz YouTube w <Link to="/ustawienia">Integracjach</Link>.
+          Żeby pobierać dane z YouTube, podłącz klucz w <Link to="/ustawienia">Integracjach</Link>.
         </p>
       )}
-      {actionError && <ErrorNotice message={actionError} />}
+      {data.note && <p className="notice notice-info">{data.note}</p>}
+      {error && <ErrorNotice message={error} />}
 
-      {connected && (
-        <AddChannel brandId={brand.id} hasOwn={channels.some((c) => c.role === "own")}
-          onAdded={async (channel) => { setChannels([...channels, channel]); await reloadBrand(); }} />
+      {canAdd && (
+        <AddChannel brandId={brandId} platform={platform} platformName={name}
+          hasOwn={channels.some((c) => c.role === "own")} onAdded={onAdded} />
       )}
 
       {ROLES.map((role) => {
@@ -68,20 +130,30 @@ export function AnalysisPage() {
         if (list.length === 0) return null;
         return (
           <section key={role.key}>
-            <h2 className="section-title">{role.key === "own" ? "Twoje kanały" : "Konkurencja"}</h2>
+            <div className="section-head">
+              <h2 className="section-title">{role.key === "own" ? `Twoje konta · ${name}` : `Konkurencja · ${name}`}</h2>
+              {isYouTube && youtubeConnected && role.key === "own" && (
+                <Button variant="secondary" onClick={syncAll} disabled={syncing}>
+                  {syncing ? "Odświeżam…" : "Odśwież wszystkie"}
+                </Button>
+              )}
+            </div>
             {list.map((channel) => (
-              <ChannelCard key={channel.id} brandId={brand.id} channel={channel} canSync={connected}
-                onChange={replace}
-                onRemoved={async () => { setChannels(channels.filter((c) => c.id !== channel.id)); await reloadBrand(); }} />
+              <ChannelCard key={channel.id} brandId={brandId} channel={channel} canSync={isYouTube && youtubeConnected}
+                onChange={onChange} onRemoved={() => onRemoved(channel.id)} />
             ))}
           </section>
         );
       })}
+
+      {isYouTube && youtubeConnected && <Discovery brandId={brandId} onAdded={onAdded} />}
     </>
   );
 }
 
-function AddChannel({ brandId, hasOwn, onAdded }: { brandId: string; hasOwn: boolean; onAdded: (c: Channel) => void }) {
+type AddProps = { brandId: string; platform: string; platformName: string; hasOwn: boolean; onAdded: (c: Channel) => void };
+
+function AddChannel({ brandId, platform, platformName, hasOwn, onAdded }: AddProps) {
   const [address, setAddress] = useState("");
   const [role, setRole] = useState(hasOwn ? "competitor" : "own");
   const [busy, setBusy] = useState(false);
@@ -89,11 +161,11 @@ function AddChannel({ brandId, hasOwn, onAdded }: { brandId: string; hasOwn: boo
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (address.trim().length < 2) return setError("Wklej link do kanału albo @nazwę.");
+    if (address.trim().length < 2) return setError("Wklej link do profilu albo @nazwę.");
     setBusy(true);
     setError("");
     try {
-      onAdded(await api.addChannel(brandId, address, role));
+      onAdded(await api.addChannel(brandId, address, role, platform));
       setAddress("");
       setRole("competitor");
     } catch (e) {
@@ -105,12 +177,12 @@ function AddChannel({ brandId, hasOwn, onAdded }: { brandId: string; hasOwn: boo
 
   return (
     <form className="card" onSubmit={submit} noValidate>
-      <h2>Dodaj kanał YouTube</h2>
+      <h2>Dodaj konto · {platformName}</h2>
       <ChoiceGrid options={ROLES} selected={[role]} multiple={false} onToggle={setRole} />
-      <Field label="Link do kanału lub @nazwa" value={address} onChange={setAddress}
-        placeholder="np. https://www.youtube.com/@nazwakanalu" maxLength={300} />
+      <Field label="Link do profilu lub @nazwa" value={address} onChange={setAddress}
+        placeholder={PLACEHOLDERS[platform]} maxLength={300} />
       {error && <ErrorNotice message={error} />}
-      <Button type="submit" disabled={busy}>{busy ? "Pobieram dane…" : "Dodaj kanał"}</Button>
+      <Button type="submit" disabled={busy}>{busy ? "Dodaję…" : "Dodaj konto"}</Button>
     </form>
   );
 }
@@ -150,24 +222,26 @@ function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: CardPro
         )}
         <div className="channel-name">
           <h3>{channel.title}</h3>
-          <a href={`https://www.youtube.com/channel/${channel.external_id}`} target="_blank" rel="noreferrer">
-            {channel.handle || channel.external_id}
+          <a href={PROFILE_URL[channel.platform](channel.external_id)} target="_blank" rel="noreferrer">
+            {channel.platform === "youtube" ? channel.handle || channel.external_id : "Otwórz profil"}
           </a>
         </div>
-        <dl className="channel-stats">
+        {channel.platform === "youtube" && <dl className="channel-stats">
           <div><dt>Subskrypcje</dt><dd>{formatCompact(channel.subscribers)}</dd></div>
           <div><dt>Wyświetlenia</dt><dd>{formatCompact(channel.views)}</dd></div>
           <div><dt>Filmy</dt><dd>{formatNumber(channel.video_count)}</dd></div>
-        </dl>
+        </dl>}
       </header>
 
       {channel.error && <p className="notice notice-error">{channel.error}</p>}
       {error && <ErrorNotice message={error} />}
 
       <div className="row channel-actions">
-        <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "Ukryj filmy" : "Pokaż filmy"}
-        </Button>
+        {channel.platform === "youtube" && (
+          <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Ukryj filmy" : "Pokaż filmy"}
+          </Button>
+        )}
         {canSync && (
           <Button variant="quiet" disabled={busy}
             onClick={() => run(async () => onChange(await api.syncChannel(brandId, channel.id)))}>

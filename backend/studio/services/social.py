@@ -1,0 +1,46 @@
+"""Rozpoznawanie profili na Instagramie, TikToku, Facebooku i LinkedInie z linku albo @nazwy."""
+
+import re
+from dataclasses import dataclass
+
+
+class ProfileError(Exception):
+    """Błąd z komunikatem, który można pokazać użytkownikowi."""
+
+
+@dataclass(frozen=True)
+class Profile:
+    external_id: str
+    handle: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Pattern:
+    link: re.Pattern
+    name: re.Pattern
+    url: str
+
+
+PATTERNS = {
+    "instagram": Pattern(re.compile(r"instagram\.com/([A-Za-z0-9._]{1,30})", re.I),
+                         re.compile(r"^@?([A-Za-z0-9._]{1,30})$"), "https://www.instagram.com/{}/"),
+    "tiktok": Pattern(re.compile(r"tiktok\.com/@([A-Za-z0-9._]{2,24})", re.I),
+                      re.compile(r"^@?([A-Za-z0-9._]{2,24})$"), "https://www.tiktok.com/@{}"),
+    "facebook": Pattern(re.compile(r"facebook\.com/(?!profile\.php)([A-Za-z0-9.\-]{5,50})", re.I),
+                        re.compile(r"^@?([A-Za-z0-9.\-]{5,50})$"), "https://www.facebook.com/{}"),
+    "linkedin": Pattern(re.compile(r"linkedin\.com/(?:company|in)/([A-Za-z0-9\-_%]{2,100})", re.I),
+                        re.compile(r"^([A-Za-z0-9\-_]{2,100})$"), "https://www.linkedin.com/company/{}/"),
+}
+RESERVED = {"p", "reel", "reels", "explore", "stories", "watch", "groups", "share", "video"}
+
+
+def parse_profile(platform: str, text: str) -> Profile:
+    pattern = PATTERNS[platform]
+    text = text.strip().rstrip("/")
+    match = pattern.link.search(text) or pattern.name.match(text)
+    if not match or match.group(1).lower() in RESERVED:
+        raise ProfileError("Nie rozpoznaję profilu. Wklej link do profilu albo jego @nazwę.")
+    name = match.group(1)
+    url = text if platform == "linkedin" and "linkedin.com/in/" in text.lower() else pattern.url.format(name)
+    return Profile(external_id=name.lower(), handle=f"@{name}" if platform != "linkedin" else name, url=url)

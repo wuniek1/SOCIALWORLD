@@ -1,5 +1,6 @@
 import type {
-  Brand, BrandInput, Catalog, Channel, IntegrationStatus, MemoryEntry, TeamMember, VideoRow,
+  Brand, BrandInput, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, TeamMember,
+  VideoRow,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -62,14 +63,22 @@ export const api = {
     request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
 
   channels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels`),
-  addChannel: (id: string, address: string, role: string) =>
-    request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role })),
+  addChannel: (id: string, address: string, role: string, platform: string) =>
+    request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role, platform })),
   syncChannels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels/sync`, json("POST")),
   syncChannel: (id: string, channel: number) =>
     request<Channel>(`/api/brands/${id}/channels/${channel}/sync`, json("POST")),
   removeChannel: (id: string, channel: number) =>
     request<void>(`/api/brands/${id}/channels/${channel}`, json("DELETE")),
   videos: (id: string, channel: number) => request<VideoRow[]>(`/api/brands/${id}/channels/${channel}/videos`),
+
+  discovery: (id: string) => request<DiscoveryProfile>(`/api/brands/${id}/discovery`),
+  saveDiscovery: (id: string, profile: Omit<DiscoveryProfile, "last_run_at" | "estimated_cost">) =>
+    request<DiscoveryProfile>(`/api/brands/${id}/discovery`, json("PUT", profile)),
+  runDiscovery: (id: string) => request<Candidate[]>(`/api/brands/${id}/discovery/run`, json("POST")),
+  discoveryResults: (id: string) => request<Candidate[]>(`/api/brands/${id}/discovery/results`),
+  dismissCandidate: (id: string, channel: string) =>
+    request<void>(`/api/brands/${id}/discovery/dismiss/${channel}`, json("POST")),
 
   integrations: () => request<IntegrationStatus[]>("/api/integrations"),
   saveKey: (provider: string, secret: string) =>

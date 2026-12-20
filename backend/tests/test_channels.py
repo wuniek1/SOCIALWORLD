@@ -93,3 +93,25 @@ def test_delete_channel_removes_videos(youtube, brand):
 
 def test_unknown_host_is_rejected(client):
     assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 400
+
+
+@pytest.mark.parametrize("platform, text, handle", [
+    ("instagram", "https://www.instagram.com/kawa.testowa/", "@kawa.testowa"),
+    ("tiktok", "https://www.tiktok.com/@kawatestowa?lang=pl", "@kawatestowa"),
+    ("tiktok", "@kawatestowa", "@kawatestowa"),
+    ("facebook", "facebook.com/KawaTestowa", "@KawaTestowa"),
+    ("linkedin", "https://www.linkedin.com/company/kawa-testowa/", "kawa-testowa"),
+])
+def test_add_profiles_from_other_platforms_without_youtube_key(client, brand, platform, text, handle):
+    url = f"/api/brands/{brand['id']}/channels"
+    profile = client.post(url, json={"address": text, "role": "competitor", "platform": platform}).json()
+    assert (profile["platform"], profile["handle"]) == (platform, handle)
+    assert client.post(url, json={"address": text, "role": "own", "platform": platform}).status_code == 422
+    assert [c["platform"] for c in client.get(f"{url}?platform={platform}").json()] == [platform]
+    assert client.post(f"{url}/{profile['id']}/sync").status_code == 409
+
+
+def test_rejects_instagram_post_link(client, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    response = client.post(url, json={"address": "https://www.instagram.com/p/abc123/", "role": "competitor", "platform": "instagram"})
+    assert response.status_code == 422

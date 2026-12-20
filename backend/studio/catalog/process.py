@@ -45,6 +45,23 @@ FORMATS: tuple[Option, ...] = (
 )
 
 PLATFORM_KEYS = {option.key for option in PLATFORMS}
+
+
+@dataclass(frozen=True)
+class PlatformData:
+    key: str
+    source: str
+    automatic: bool
+    note: str
+
+
+PLATFORM_DATA: tuple[PlatformData, ...] = (
+    PlatformData("youtube", "YouTube Data API", True, ""),
+    PlatformData("instagram", "Apify", False, "Automatyczne dane i wyszukiwanie przez Apify pojawią się w wersji 0.8.4."),
+    PlatformData("tiktok", "Apify", False, "Automatyczne dane i wyszukiwanie przez Apify pojawią się w wersji 0.8.4."),
+    PlatformData("facebook", "Apify", False, "Automatyczne dane przez Apify pojawią się w wersji 0.8.4."),
+    PlatformData("linkedin", "ręcznie", False, "LinkedIn nie udostępnia danych o cudzych profilach. Profile służą do obserwacji."),
+)
 FORMAT_KEYS = {option.key for option in FORMATS}
 
 LANGUAGES: tuple[Option, ...] = (

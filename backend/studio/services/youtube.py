@@ -117,7 +117,10 @@ class YouTubeClient:
         items = self._get("channels", part="snippet,statistics,contentDetails", **{lookup: ref.value})
         if not items:
             raise YouTubeError("Nie znaleziono takiego kanału na YouTube.")
-        item = items[0]
+        return self._channel(items[0])
+
+    @staticmethod
+    def _channel(item: dict) -> ChannelInfo:
         snippet, stats = item["snippet"], item.get("statistics", {})
         return ChannelInfo(
             external_id=item["id"],
@@ -130,13 +133,41 @@ class YouTubeClient:
             video_count=int(stats.get("videoCount", 0)),
         )
 
+    def search_videos(self, phrase: str, published_after: datetime, region: str, language: str,
+                      duration: str, limit: int = 50) -> list[str]:
+        """Identyfikatory najczęściej oglądanych filmów dla frazy. Koszt: 100 jednostek."""
+        params = {
+            "part": "id", "type": "video", "q": phrase, "order": "viewCount", "maxResults": limit,
+            "publishedAfter": published_after.strftime("%Y-%m-%dT%H:%M:%SZ"), "videoDuration": duration,
+        }
+        if region:
+            params["regionCode"] = region
+        if language:
+            params["relevanceLanguage"] = language
+        return [item["id"]["videoId"] for item in self._get("search", **params) if "videoId" in item.get("id", {})]
+
+    def videos(self, ids: list[str]) -> list[tuple[str, VideoInfo]]:
+        """Filmy z identyfikatorem kanału, w paczkach po 50. Koszt: 1 jednostka na paczkę."""
+        result = []
+        for start in range(0, len(ids), 50):
+            items = self._get("videos", part="snippet,statistics,contentDetails", id=",".join(ids[start:start + 50]))
+            result += [(item["snippet"]["channelId"], self._video(item)) for item in items]
+        return result
+
+    def channels(self, ids: list[str]) -> list[ChannelInfo]:
+        """Dane wielu kanałów, w paczkach po 50. Koszt: 1 jednostka na paczkę."""
+        result = []
+        for start in range(0, len(ids), 50):
+            items = self._get("channels", part="snippet,statistics,contentDetails", id=",".join(ids[start:start + 50]))
+            result += [self._channel(item) for item in items]
+        return result
+
     def recent_videos(self, uploads_playlist: str, limit: int = 50) -> list[VideoInfo]:
         entries = self._get("playlistItems", part="contentDetails", playlistId=uploads_playlist, maxResults=limit)
         ids = [entry["contentDetails"]["videoId"] for entry in entries]
         if not ids:
             return []
-        items = self._get("videos", part="snippet,statistics,contentDetails", id=",".join(ids))
-        return [self._video(item) for item in items]
+        return [video for _, video in self.videos(ids)]
 
     @staticmethod
     def _video(item: dict) -> VideoInfo:
