@@ -142,6 +142,7 @@ function Results({ brandId, candidates, lastRun, onObserved, onChange }: Results
   const [platform, setPlatform] = useState("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   if (!lastRun) return null;
   if (candidates.length === 0) {
@@ -171,7 +172,21 @@ function Results({ brandId, candidates, lastRun, onObserved, onChange }: Results
           <h3>Znalezione konta</h3>
           <p className="field-hint">Wyszukiwanie z {formatDateTime(lastRun)}. Najaktywniejsze konta są na górze.</p>
         </div>
-        <PlatformFilter value={platform} onChange={setPlatform} counts={countBy(candidates)} />
+        <div className="results-tools">
+          <PlatformFilter value={platform} onChange={setPlatform} counts={countBy(candidates)} />
+          {confirming ? (
+            <span className="row">
+              Wyczyścić listę?
+              <Button variant="quiet" onClick={async () => {
+                try { await api.clearDiscovery(brandId); onChange([]); } catch (e) { setError((e as Error).message); }
+                setConfirming(false);
+              }}>Tak</Button>
+              <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
+            </span>
+          ) : (
+            <Button variant="quiet" onClick={() => setConfirming(true)}>Wyczyść wyniki</Button>
+          )}
+        </div>
       </div>
       {error && <ErrorNotice message={error} />}
       <ul className="candidate-list">

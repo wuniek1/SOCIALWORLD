@@ -93,3 +93,13 @@ def test_dismiss_and_observe_hide_accounts(connect, url, brand):
     assert [c["title"] for c in client.get(f"{url}/results").json()] == ["Gigant"]
     again = [c["title"] for c in client.post(f"{url}/run").json()["candidates"]]
     assert again == ["Gigant"]
+
+
+def test_clear_results_keeps_dismissed(connect, url):
+    client = connect("anthropic")
+    client.post(f"{url}/run")
+    client.post(f"{url}/dismiss/tiktok/barista.ola")
+    assert client.delete(f"{url}/results").status_code == 204
+    assert client.get(f"{url}/results").json() == []
+    again = [c["title"] for c in client.post(f"{url}/run").json()["candidates"]]
+    assert "Barista Ola" not in again

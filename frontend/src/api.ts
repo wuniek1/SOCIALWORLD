@@ -79,6 +79,7 @@ export const api = {
   saveDiscovery: (id: string, profile: Omit<DiscoveryProfile, "last_run_at" | "youtube_cost">) =>
     request<DiscoveryProfile>(`/api/brands/${id}/discovery`, json("PUT", profile)),
   runDiscovery: (id: string) => request<SearchResult>(`/api/brands/${id}/discovery/run`, json("POST")),
+  clearDiscovery: (id: string) => request<void>(`/api/brands/${id}/discovery/results`, json("DELETE")),
   discoveryResults: (id: string) => request<Candidate[]>(`/api/brands/${id}/discovery/results`),
   dismissCandidate: (id: string, platform: string, channel: string) =>
     request<void>(`/api/brands/${id}/discovery/dismiss/${platform}/${encodeURIComponent(channel)}`, json("POST")),

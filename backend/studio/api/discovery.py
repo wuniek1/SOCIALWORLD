@@ -85,6 +85,12 @@ def results(brand: BrandDep, session: SessionDep) -> list[CompetitorCandidate]:
     return discovery.results(session, brand.id)
 
 
+@router.delete("/results", status_code=204)
+def clear_results(brand: BrandDep, session: SessionDep) -> None:
+    discovery.clear_results(session, brand.id)
+    session.commit()
+
+
 @router.post("/dismiss/{platform}/{external_id}", status_code=204)
 def dismiss(platform: str, external_id: str, brand: BrandDep, session: SessionDep) -> None:
     discovery.dismiss(session, brand.id, platform, external_id)

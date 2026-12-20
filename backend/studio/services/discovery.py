@@ -199,3 +199,8 @@ def dismiss(session: Session, brand_id: str, platform: str, external_id: str) ->
         DismissedChannel.brand_id == brand_id, DismissedChannel.external_id == key)).first()
     if not exists:
         session.add(DismissedChannel(brand_id=brand_id, external_id=key))
+
+
+def clear_results(session: Session, brand_id: str) -> None:
+    """Usuwa listę znalezionych kont. Pominięte konta zostają pominięte."""
+    session.exec(delete(CompetitorCandidate).where(CompetitorCandidate.brand_id == brand_id))

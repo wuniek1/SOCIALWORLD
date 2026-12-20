@@ -1,4 +1,4 @@
-# AI Brand Studio 0.8.7
+# AI Brand Studio 0.8.8
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.8.7
+## Co działa w 0.8.8
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
@@ -21,7 +21,9 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Ustawienia agenta: włączenie, model, sposób pracy, skille, przywrócenie domyślnych.
 - Pamięć marki: zasady z Brand DNA i dodane ręcznie, z włączaniem i wyłączaniem.
 - Integracje: klucze Claude, OpenAI, YouTube i Apify wpisywane w aplikacji, szyfrowane i sprawdzane u dostawcy.
-- Analiza: jedna wyszukiwarka konkurencji dla całego internetu. Łowca trendów (Claude z wyszukiwaniem w sieci)
+- Analiza w trzech zakładkach: Szukaj konkurencji, Obserwowane, Raporty. Wyniki wyszukiwania można wyczyścić
+  (pominięte konta zostają pominięte).
+- Szukaj konkurencji: jedna wyszukiwarka dla całego internetu. Łowca trendów (Claude z wyszukiwaniem w sieci)
   znajduje najaktywniejsze konta na YouTube, Instagramie, TikToku, Facebooku i LinkedInie, z uzasadnieniem.
   YouTube API dokłada liczby i ocenę viralowości kanałów. Wyniki i obserwowane konta filtrujesz listą „Serwis”.
   Przyciski „Obserwuj” i „Pomiń”; pominięte konta nie wracają. Ręczne dodanie: link, serwis rozpoznaje się sam.

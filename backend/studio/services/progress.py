@@ -4,7 +4,7 @@ from studio.catalog.process import STEPS
 from studio.models import Brand
 
 PLANNED_IN = {
-    "topics": "0.8.8",
+    "topics": "0.8.9",
     "production": "0.9.0",
     "publishing": "0.9.2",
 }

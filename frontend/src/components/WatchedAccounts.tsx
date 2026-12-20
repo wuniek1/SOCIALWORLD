@@ -5,7 +5,7 @@ import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } 
 import { useLoad } from "../useLoad";
 import type { Channel, DataSources, VideoRow } from "../types";
 import { countBy, PlatformFilter } from "./PlatformFilter";
-import { Badge, Button, ErrorNotice, Field, PageHeader, Loading } from "./ui";
+import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
 
 const STANDOUT = 3;
 const PROFILE_URL: Record<string, (id: string) => string> = {
@@ -68,12 +68,14 @@ export function WatchedAccounts({ brandId, channels, sources, onAdded, onChange,
 
   return (
     <section className="watched">
-      <PageHeader title="Obserwowana konkurencja" lead="Konta, które masz na oku. Swoje konta znajdziesz w zakładce „Moje konta”."
-        action={refreshable && (
+      <div className="section-head">
+        <p className="field-hint">Konta, które masz na oku. Swoje konta znajdziesz w zakładce „Moje konta”.</p>
+        {refreshable && (
           <Button variant="secondary" onClick={syncAll} disabled={syncing}>
             {syncing ? "Pobieram dane… to potrwa do kilku minut" : "Odśwież dane wszystkich kont"}
           </Button>
-        )} />
+        )}
+      </div>
       {error && <ErrorNotice message={error} />}
       {notes.map((note) => <p key={note} className="notice notice-info">{note}</p>)}
       {sources.apify && channels.some((c) => APIFY_PLATFORMS.has(c.platform)) && (
