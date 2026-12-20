@@ -13,7 +13,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Jeśli masz zainstalowany Node.js, `START.cmd` zbuduje interfejs sam, także z kodu pobranego z GitHuba.
 
-Nowa paczka powstaje automatycznie po wypchnięciu tagu wersji, np. `git tag v0.8.1 && git push origin v0.8.1`.
+Nowa paczka powstaje automatycznie po opublikowaniu wydania: Releases → Draft a new release → tag np. `v0.8.1` → Publish release. Po około 2 minutach ZIP pojawia się w wydaniu.
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
