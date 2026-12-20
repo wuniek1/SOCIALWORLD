@@ -199,7 +199,7 @@ def _inline_refs(schema: dict) -> dict:
 REPORT_SCHEMA = _inline_refs(ReportContent.model_json_schema())
 
 
-def _save_failure(log_dir: Path, raw: str) -> None:
+def save_failure(log_dir: Path, raw: str) -> None:
     log_dir.mkdir(parents=True, exist_ok=True)
     (log_dir / f"raport-{datetime.now():%Y%m%d-%H%M%S}.txt").write_text(raw, encoding="utf-8")
 
@@ -218,11 +218,11 @@ def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -
                                                 "Zapisuje gotowy raport z analizy.", REPORT_SCHEMA)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "analysis_report", error.completion)
-        _save_failure(log_dir, error.completion.text)
+        save_failure(log_dir, error.completion.text)
         raise ReportError(f"{error} Spróbuj ponownie.") from error
     usage.record(session, brand.id, "trend_analyst", "analysis_report", completion)
     try:
         return ReportContent.model_validate(content), data
     except ValidationError as error:
-        _save_failure(log_dir, json.dumps(content, ensure_ascii=False, indent=1) + "\n\n" + str(error))
+        save_failure(log_dir, json.dumps(content, ensure_ascii=False, indent=1) + "\n\n" + str(error))
         raise ReportError("Raport był niekompletny. Spróbuj ponownie; szczegóły zapisano w folderze data/logs.") from error

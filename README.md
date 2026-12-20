@@ -1,4 +1,4 @@
-# AI Brand Studio 0.8.9
+# AI Brand Studio 0.8.10
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.8.9
+## Co działa w 0.8.10
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
@@ -33,7 +33,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   (kierunek, dowody, dopasowanie do marki), wnioski, konkurencję w liczbach, luki, formaty, pomysły, następne kroki
   i przypomnienia o odpowiedzialnej komunikacji. Liczby pochodzą z danych aplikacji; tematy bez źródła https są pomijane.
   Raport powstaje w dwóch etapach: research z wyszukiwaniem w sieci (notatki), potem formularz wymuszony schematem
-  JSON (tool use), więc struktura jest zawsze poprawna. Nieudana próba zapisuje surową odpowiedź w data/logs.
+  JSON (tool use), więc struktura jest zawsze poprawna. Nieudana próba zapisuje surową odpowiedź w data/logs,
+  a błąd API pokazuje wyjaśnienie Claude i zapisuje diagnostykę (model, narzędzia, odpowiedź API; bez klucza).
 - Agenci pracują na instrukcjach zapisanych jako dane: Brand DNA + pamięć marki + instrukcja roli + włączone skille.
   Każde wywołanie modelu zapisuje zużycie tokenów i wyszukiwań.
 - Dane z Instagrama, TikToka i Facebooka przez Apify (token w Integracjach), jedno uruchomienie aktora na serwis

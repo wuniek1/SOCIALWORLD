@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from studio.services.claude import ClaudeClient, StructuredError
+from studio.services.claude import ClaudeClient, ClaudeError, StructuredError
 
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}}
 
@@ -37,3 +37,13 @@ def test_complete_joins_text_split_by_citations():
     completion = client_returning(body).complete("system", "prompt", max_searches=3)
     assert completion.text == "Pierwsza część i druga."
     assert completion.web_searches == 3
+
+
+def test_bad_request_shows_api_message_and_keeps_diagnostics_without_key():
+    error_body = {"type": "error", "error": {"type": "invalid_request_error", "message": "web search is not enabled"}}
+    claude = ClaudeClient("sk-ant-secret", httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(400, json=error_body))))
+    with pytest.raises(ClaudeError, match="kod 400\\): web search is not enabled") as error:
+        claude.complete("system", "prompt", max_searches=2)
+    assert "web_search_20250305" in error.value.diagnostics
+    assert "sk-ant-secret" not in error.value.diagnostics

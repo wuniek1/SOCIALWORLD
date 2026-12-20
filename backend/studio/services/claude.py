@@ -11,14 +11,18 @@ MAX_CONTINUATIONS = 3
 
 
 class ClaudeError(Exception):
-    """Błąd z komunikatem, który można pokazać użytkownikowi."""
+    """Błąd z komunikatem dla użytkownika i szczegółami do diagnozy (bez klucza API)."""
+
+    def __init__(self, message: str, diagnostics: str = ""):
+        super().__init__(message)
+        self.diagnostics = diagnostics
 
 
 class StructuredError(ClaudeError):
     """Odpowiedź bez wypełnionego formularza; zawiera zużycie i surową odpowiedź do diagnozy."""
 
     def __init__(self, message: str, completion: "Completion"):
-        super().__init__(message)
+        super().__init__(message, completion.text)
         self.completion = completion
 
 
@@ -31,6 +35,13 @@ class Completion:
     web_searches: int
 
 
+def _api_message(response: httpx.Response) -> str:
+    try:
+        return str(response.json().get("error", {}).get("message", "")).strip()
+    except ValueError:
+        return ""
+
+
 def _explain(response: httpx.Response) -> str:
     if response.status_code in (401, 403):
         return "Claude odrzucił klucz. Sprawdź go w Integracjach."
@@ -38,7 +49,22 @@ def _explain(response: httpx.Response) -> str:
         return "Claude chwilowo ogranicza zapytania. Spróbuj za kilka minut."
     if response.status_code == 529 or response.status_code >= 500:
         return "Claude jest chwilowo przeciążony. Spróbuj za chwilę."
-    return f"Claude odpowiedział błędem (kod {response.status_code})."
+    message = _api_message(response)
+    return f"Claude odrzucił zapytanie (kod {response.status_code}){': ' + message if message else '.'}"
+
+
+def _describe(payload: dict, response: httpx.Response) -> str:
+    """Opis zapytania i odpowiedzi do pliku diagnostycznego. Bez klucza i bez treści promptu."""
+    tools = [tool.get("type") or tool.get("name") for tool in payload.get("tools", [])]
+    return "\n".join([
+        f"model: {payload.get('model')}",
+        f"max_tokens: {payload.get('max_tokens')}",
+        f"narzędzia: {tools}",
+        f"wymuszone narzędzie: {payload.get('tool_choice')}",
+        f"rozmiar zapytania: {len(str(payload))} znaków",
+        f"status: {response.status_code}",
+        f"odpowiedź API: {response.text[:4000]}",
+    ])
 
 
 class ClaudeClient:
@@ -100,5 +126,5 @@ class ClaudeClient:
         except httpx.HTTPError as error:
             raise ClaudeError("Brak połączenia z Claude. Sprawdź internet.") from error
         if not response.is_success:
-            raise ClaudeError(_explain(response))
+            raise ClaudeError(_explain(response), _describe(payload, response))
         return response.json()

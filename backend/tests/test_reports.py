@@ -72,3 +72,18 @@ def test_delete_report_removes_file(connect, url, brand, client):
     assert path.exists()
     assert client.delete(f"{url}/{report['id']}").status_code == 204
     assert not path.exists()
+
+
+def test_api_error_is_explained_and_logged(connect, url, brand, client):
+    import httpx
+
+    connect("anthropic")
+    client.post(f"/api/brands/{brand['id']}/channels",
+                json={"address": "https://www.instagram.com/kawa.mistrz/", "role": "competitor"})
+    body = {"type": "error", "error": {"type": "invalid_request_error", "message": "tools.0: unknown tool type"}}
+    client.app.state.http = lambda: httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(400, json=body)))
+    response = client.post(url)
+    assert response.status_code == 422
+    assert "unknown tool type" in response.json()["detail"]
+    log = next((client.app.state.settings.data_dir / "logs").glob("raport-*.txt")).read_text(encoding="utf-8")
+    assert "status: 400" in log and "sk-ant" not in log

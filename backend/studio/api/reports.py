@@ -39,9 +39,13 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request, box: S
         with request.app.state.http() as http:
             content, data = analysis_report.write(session, brand, ClaudeClient(key, http),
                                                   request.app.state.settings.data_dir / "logs")
-    except (analysis_report.ReportError, ClaudeError) as error:
+    except analysis_report.ReportError as error:
         session.commit()
         raise HTTPException(422, str(error)) from error
+    except ClaudeError as error:
+        session.commit()
+        analysis_report.save_failure(request.app.state.settings.data_dir / "logs", error.diagnostics)
+        raise HTTPException(422, f"{error} Szczegóły zapisano w folderze data/logs.") from error
 
     created = now()
     local = created.astimezone()
