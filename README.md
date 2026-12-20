@@ -6,8 +6,14 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 ## Uruchomienie (Windows)
 
 1. Zainstaluj [Python 3.11+](https://www.python.org/downloads/) i zaznacz „Add Python to PATH”.
-2. Rozpakuj ZIP do zwykłego folderu, np. `Dokumenty\AI Brand Studio`.
-3. Kliknij dwukrotnie `START.cmd`. Przy pierwszym uruchomieniu program pobierze biblioteki.
+2. Pobierz `AI-Brand-Studio-*.zip` z [Releases](https://github.com/wuniek1/SOCIALWORLD/releases).
+   Przycisk „Code → Download ZIP” daje sam kod, bez zbudowanego interfejsu.
+3. Kliknij ZIP prawym przyciskiem → „Wyodrębnij wszystkie” do zwykłego folderu, np. `Dokumenty\AI Brand Studio`.
+4. Kliknij dwukrotnie `START.cmd`. Przy pierwszym uruchomieniu program pobierze biblioteki.
+
+Jeśli masz zainstalowany Node.js, `START.cmd` zbuduje interfejs sam, także z kodu pobranego z GitHuba.
+
+Nowa paczka powstaje automatycznie po wypchnięciu tagu wersji, np. `git tag v0.8.1 && git push origin v0.8.1`.
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 

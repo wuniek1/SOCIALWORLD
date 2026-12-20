@@ -1,0 +1,54 @@
+name: Paczka dla Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testy backendu
+        run: |
+          pip install -e "backend[dev]"
+          pytest backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Budowa interfejsu
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Paczka ZIP
+        run: |
+          name="AI-Brand-Studio-${GITHUB_REF_NAME#v}"
+          mkdir -p "out/$name"
+          git archive HEAD | tar -x -C "out/$name"
+          cp -r frontend/dist "out/$name/frontend/"
+          (cd out && zip -qr "$name.zip" "$name")
+          echo "ZIP=out/$name.zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paczka
+          path: ${{ env.ZIP }}
+
+      - name: Wydanie na GitHubie
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "AI Brand Studio $GITHUB_REF_NAME" --notes "Rozpakuj ZIP i uruchom START.cmd. Wymagany Python 3.11+."

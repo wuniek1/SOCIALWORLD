@@ -3,9 +3,24 @@ setlocal
 cd /d "%~dp0"
 title AI Brand Studio
 
-if not exist "frontend\dist\index.html" (
-  echo Brak zbudowanego interfejsu. Rozpakuj cale archiwum ZIP.
+echo "%~dp0" | find /i "\Temp\" >nul && (
+  echo Program jest uruchomiony z wnetrza archiwum ZIP.
+  echo Kliknij ZIP prawym przyciskiem, wybierz "Wyodrebnij wszystkie", a potem uruchom START.cmd z rozpakowanego folderu.
   goto fail
+)
+
+if not exist "frontend\dist\index.html" (
+  where npm >nul 2>nul || (
+    echo Brakuje gotowego interfejsu. Pobierz paczke AI-Brand-Studio-*.zip z zakladki Releases:
+    echo https://github.com/wuniek1/SOCIALWORLD/releases
+    echo Nie uzywaj przycisku "Code - Download ZIP", bo nie zawiera zbudowanego interfejsu.
+    goto fail
+  )
+  echo Buduje interfejs. To potrwa minute.
+  pushd frontend
+  call npm ci --no-audit --no-fund || (popd & goto fail)
+  call npm run build || (popd & goto fail)
+  popd
 )
 
 set "PY=py -3"
