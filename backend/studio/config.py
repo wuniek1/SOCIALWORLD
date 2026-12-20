@@ -1,0 +1,27 @@
+"""Ustawienia aplikacji czytane ze zmiennych środowiskowych."""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path
+    frontend_dir: Path
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{self.data_dir / 'studio.sqlite3'}"
+
+    @property
+    def secret_key_file(self) -> Path:
+        return self.data_dir / "secret.key"
+
+
+def load_settings() -> Settings:
+    root = Path(__file__).resolve().parents[2]
+    data_dir = Path(os.environ.get("STUDIO_DATA_DIR", root / "data"))
+    frontend_dir = Path(os.environ.get("STUDIO_FRONTEND_DIR", root / "frontend" / "dist"))
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return Settings(data_dir=data_dir, frontend_dir=frontend_dir)

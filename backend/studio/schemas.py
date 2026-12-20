@@ -1,0 +1,116 @@
+"""Dane przyjmowane przez API, sprawdzane zanim trafią do bazy."""
+
+import re
+
+from pydantic import BaseModel, Field, field_validator
+
+from studio.catalog.agents import COLLABORATION, MODEL_CHOICES
+from studio.catalog.process import FORMAT_KEYS, LANGUAGE_KEYS, PLATFORM_KEYS, TONE_KEYS
+from studio.catalog.skills import SKILLS_BY_KEY
+
+HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _only_known(values: list[str], known: set[str], label: str) -> list[str]:
+    unknown = [value for value in values if value not in known]
+    if unknown:
+        raise ValueError(f"Nieznane {label}: {', '.join(unknown)}")
+    return list(dict.fromkeys(values))
+
+
+class BrandIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    niche: str = Field(min_length=3, max_length=600)
+    audience: str = Field(default="", max_length=300)
+    market: str = Field(default="Polska", max_length=80)
+    language: str = "pl"
+    tone: str = "warm"
+    voice_do: str = Field(default="", max_length=1500)
+    voice_avoid: str = Field(default="", max_length=1500)
+    colors: dict[str, str] = Field(default_factory=dict)
+    platforms: list[str] = Field(min_length=1)
+    formats: list[str] = Field(min_length=1)
+
+    @field_validator("name", "niche", "audience", "market", "voice_do", "voice_avoid")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("language")
+    @classmethod
+    def _language(cls, value: str) -> str:
+        if value not in LANGUAGE_KEYS:
+            raise ValueError("Nieznany język")
+        return value
+
+    @field_validator("tone")
+    @classmethod
+    def _tone(cls, value: str) -> str:
+        if value not in TONE_KEYS:
+            raise ValueError("Nieznany ton")
+        return value
+
+    @field_validator("colors")
+    @classmethod
+    def _colors(cls, value: dict[str, str]) -> dict[str, str]:
+        allowed = {"primary", "secondary", "accent"}
+        for key, color in value.items():
+            if key not in allowed or not HEX_COLOR.match(color):
+                raise ValueError("Kolor musi mieć postać #RRGGBB")
+        return value
+
+    @field_validator("platforms")
+    @classmethod
+    def _platforms(cls, value: list[str]) -> list[str]:
+        return _only_known(value, PLATFORM_KEYS, "platformy")
+
+    @field_validator("formats")
+    @classmethod
+    def _formats(cls, value: list[str]) -> list[str]:
+        return _only_known(value, FORMAT_KEYS, "formaty")
+
+
+class TeamMemberUpdate(BaseModel):
+    enabled: bool | None = None
+    model: str | None = None
+    collaboration: str | None = None
+    skills: list[str] | None = None
+
+    @field_validator("model")
+    @classmethod
+    def _model(cls, value: str | None) -> str | None:
+        if value is not None and value not in MODEL_CHOICES:
+            raise ValueError("Nieznany model")
+        return value
+
+    @field_validator("collaboration")
+    @classmethod
+    def _collaboration(cls, value: str | None) -> str | None:
+        if value is not None and value not in COLLABORATION:
+            raise ValueError("Nieznany tryb współpracy")
+        return value
+
+    @field_validator("skills")
+    @classmethod
+    def _skills(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return _only_known(value, set(SKILLS_BY_KEY), "skille")
+
+
+class MemoryIn(BaseModel):
+    kind: str = Field(pattern="^(rule|example|insight)$")
+    text: str = Field(min_length=3, max_length=600)
+
+
+class MemoryUpdate(BaseModel):
+    status: str = Field(pattern="^(active|off)$")
+
+
+class CredentialIn(BaseModel):
+    secret: str = Field(min_length=8, max_length=500)
+
+    @field_validator("secret")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
