@@ -4,9 +4,9 @@ import { api } from "../api";
 import { useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
 import { Badge, Button, ErrorNotice, Field, Loading, PageHeader } from "../components/ui";
-import { ChannelCard } from "../components/WatchedAccounts";
+import { APIFY_COST_HINT, canRefresh, ChannelCard } from "../components/WatchedAccounts";
 import { useLoad } from "../useLoad";
-import type { Channel } from "../types";
+import type { Channel, DataSources } from "../types";
 
 export function MyAccountsPage() {
   const { brand } = useOutletContext<BrandContext>();
@@ -20,7 +20,8 @@ export function MyAccountsPage() {
   if (error) return <ErrorNotice message={error} />;
   if (!data) return <Loading />;
   const [accounts, integrations] = data;
-  const youtubeConnected = integrations.find((item) => item.provider === "youtube")?.status === "connected";
+  const connected = (provider: string) => integrations.find((item) => item.provider === provider)?.status === "connected";
+  const sources: DataSources = { youtube: connected("youtube"), apify: connected("apify") };
   const setAccounts = (next: Channel[]) => setData([next, integrations]);
 
   const used = new Set([...brand.platforms, ...accounts.map((a) => a.platform)]);
@@ -29,7 +30,7 @@ export function MyAccountsPage() {
 
   const slot = (platform: { key: string; name: string }) => (
     <PlatformSlot key={platform.key} brandId={brand.id} platform={platform.key} name={platform.name}
-      accounts={accounts.filter((a) => a.platform === platform.key)} youtubeConnected={youtubeConnected}
+      accounts={accounts.filter((a) => a.platform === platform.key)} sources={sources}
       onAdded={(account) => setAccounts([...accounts, account])}
       onChange={(account) => setAccounts(accounts.map((a) => (a.id === account.id ? account : a)))}
       onRemoved={(id) => setAccounts(accounts.filter((a) => a.id !== id))} />
@@ -54,13 +55,13 @@ type SlotProps = {
   platform: string;
   name: string;
   accounts: Channel[];
-  youtubeConnected: boolean;
+  sources: DataSources;
   onAdded: (account: Channel) => void;
   onChange: (account: Channel) => void;
   onRemoved: (id: number) => void;
 };
 
-function PlatformSlot({ brandId, platform, name, accounts, youtubeConnected, onAdded, onChange, onRemoved }: SlotProps) {
+function PlatformSlot({ brandId, platform, name, accounts, sources, onAdded, onChange, onRemoved }: SlotProps) {
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -89,7 +90,7 @@ function PlatformSlot({ brandId, platform, name, accounts, youtubeConnected, onA
 
       {accounts.map((account) => (
         <ChannelCard key={account.id} brandId={brandId} channel={account}
-          canSync={platform === "youtube" && youtubeConnected}
+          canSync={canRefresh(account, sources)}
           onChange={onChange} onRemoved={() => onRemoved(account.id)} />
       ))}
 
@@ -106,9 +107,13 @@ function PlatformSlot({ brandId, platform, name, accounts, youtubeConnected, onA
         <span className="field-label">Publikacja</span>
         <span className="muted">
           Połączenie konta do automatycznej publikacji pojawi się w wersji 0.9.2.
-          {platform === "youtube" && !youtubeConnected && (
+          {platform === "youtube" && !sources.youtube && (
             <> Statystyki kanału włączysz kluczem YouTube w <Link to="/ustawienia">Integracjach</Link>.</>
           )}
+          {["instagram", "tiktok", "facebook"].includes(platform) && !sources.apify && (
+            <> Statystyki konta włączysz tokenem Apify w <Link to="/ustawienia">Integracjach</Link>.</>
+          )}
+          {["instagram", "tiktok", "facebook"].includes(platform) && sources.apify && <> {APIFY_COST_HINT}</>}
         </span>
       </div>
     </section>

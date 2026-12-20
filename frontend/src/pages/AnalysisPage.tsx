@@ -35,7 +35,8 @@ export function AnalysisPage() {
         <CompetitorSearch brandId={brand.id} onObserved={added} />
       )}
       <ReportsPanel brandId={brand.id} canWrite={connected("anthropic")} />
-      <WatchedAccounts brandId={brand.id} channels={channels} youtubeConnected={connected("youtube")}
+      <WatchedAccounts brandId={brand.id} channels={channels}
+        sources={{ youtube: connected("youtube"), apify: connected("apify") }}
         onAdded={added}
         onChange={(channel) => setChannels(channels.map((c) => (c.id === channel.id ? channel : c)))}
         onReplace={(synced) => setChannels(synced)}

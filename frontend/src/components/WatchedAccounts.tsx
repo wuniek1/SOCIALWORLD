@@ -3,7 +3,7 @@ import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } from "../format";
 import { useLoad } from "../useLoad";
-import type { Channel, VideoRow } from "../types";
+import type { Channel, DataSources, VideoRow } from "../types";
 import { countBy, PlatformFilter } from "./PlatformFilter";
 import { Badge, Button, ErrorNotice, Field, PageHeader, Loading } from "./ui";
 
@@ -16,6 +16,17 @@ const PROFILE_URL: Record<string, (id: string) => string> = {
   linkedin: (id) => `https://www.linkedin.com/company/${id}/`,
 };
 
+const APIFY_PLATFORMS = new Set(["instagram", "tiktok", "facebook"]);
+const KIND_LABELS: Record<string, string> = {
+  short: "Short", reel: "Rolka", carousel: "Karuzela", image: "Zdjęcie", post: "Post", video: "Wideo",
+};
+export const APIFY_COST_HINT =
+  "Odświeżenie Instagrama, TikToka i Facebooka jest płatne w Apify: ok. 0,003 USD za profil Instagrama " +
+  "i ok. 0,10 USD za profil TikToka lub stronę Facebooka.";
+
+export const canRefresh = (channel: Channel, sources: DataSources) =>
+  (channel.platform === "youtube" && sources.youtube) || (APIFY_PLATFORMS.has(channel.platform) && sources.apify);
+
 const profileUrl = (channel: Channel) =>
   channel.platform === "youtube" && !channel.external_id.startsWith("UC")
     ? `https://www.youtube.com/@${channel.external_id}`
@@ -24,27 +35,30 @@ const profileUrl = (channel: Channel) =>
 type WatchedProps = {
   brandId: string;
   channels: Channel[];
-  youtubeConnected: boolean;
+  sources: DataSources;
   onAdded: (channel: Channel) => void;
   onChange: (channel: Channel) => void;
   onReplace: (channels: Channel[]) => void;
   onRemoved: (id: number) => void;
 };
 
-export function WatchedAccounts({ brandId, channels, youtubeConnected, onAdded, onChange, onReplace, onRemoved }: WatchedProps) {
+export function WatchedAccounts({ brandId, channels, sources, onAdded, onChange, onReplace, onRemoved }: WatchedProps) {
   const { platform_data } = useCatalog();
   const [platform, setPlatform] = useState("all");
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
   const shown = channels.filter((c) => platform === "all" || c.platform === platform);
   const note = platform_data.find((item) => item.key === platform)?.note;
-  const hasYouTube = channels.some((c) => c.platform === "youtube");
+  const refreshable = channels.some((c) => canRefresh(c, sources));
+  const [notes, setNotes] = useState<string[]>([]);
 
   async function syncAll() {
     setSyncing(true);
     setError("");
     try {
-      onReplace(await api.syncChannels(brandId));
+      const result = await api.syncChannels(brandId, "competitor");
+      onReplace(result.channels);
+      setNotes(result.notes);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -55,12 +69,16 @@ export function WatchedAccounts({ brandId, channels, youtubeConnected, onAdded, 
   return (
     <section className="watched">
       <PageHeader title="Obserwowana konkurencja" lead="Konta, które masz na oku. Swoje konta znajdziesz w zakładce „Moje konta”."
-        action={youtubeConnected && hasYouTube && (
+        action={refreshable && (
           <Button variant="secondary" onClick={syncAll} disabled={syncing}>
-            {syncing ? "Odświeżam…" : "Odśwież dane YouTube"}
+            {syncing ? "Pobieram dane… to potrwa do kilku minut" : "Odśwież dane wszystkich kont"}
           </Button>
         )} />
       {error && <ErrorNotice message={error} />}
+      {notes.map((note) => <p key={note} className="notice notice-info">{note}</p>)}
+      {sources.apify && channels.some((c) => APIFY_PLATFORMS.has(c.platform)) && (
+        <p className="field-hint">{APIFY_COST_HINT}</p>
+      )}
       <div className="watched-toolbar">
         <PlatformFilter value={platform} onChange={setPlatform} counts={countBy(channels)} />
         <AddAccount brandId={brandId} onAdded={onAdded} />
@@ -69,7 +87,7 @@ export function WatchedAccounts({ brandId, channels, youtubeConnected, onAdded, 
       {shown.length === 0 && <p className="muted">Brak kont. Znajdź je wyszukiwarką powyżej albo dodaj link ręcznie.</p>}
       {shown.map((channel) => (
         <ChannelCard key={channel.id} brandId={brandId} channel={channel}
-          canSync={channel.platform === "youtube" && youtubeConnected}
+          canSync={canRefresh(channel, sources)}
           onChange={onChange} onRemoved={() => onRemoved(channel.id)} />
       ))}
     </section>
@@ -162,9 +180,9 @@ export function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: 
           </a>
         </div>
         {channel.synced_at && <dl className="channel-stats">
-          <div><dt>Subskrypcje</dt><dd>{formatCompact(channel.subscribers)}</dd></div>
-          <div><dt>Wyświetlenia</dt><dd>{formatCompact(channel.views)}</dd></div>
-          <div><dt>Filmy</dt><dd>{formatNumber(channel.video_count)}</dd></div>
+          <div><dt>Obserwujący</dt><dd>{formatCompact(channel.subscribers)}</dd></div>
+          {channel.platform === "youtube" && <div><dt>Wyświetlenia</dt><dd>{formatCompact(channel.views)}</dd></div>}
+          <div><dt>{channel.platform === "youtube" ? "Filmy" : "Posty"}</dt><dd>{formatNumber(channel.video_count)}</dd></div>
         </dl>}
       </header>
 
@@ -174,7 +192,7 @@ export function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: 
       <div className="row channel-actions">
         {channel.synced_at && (
           <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? "Ukryj filmy" : "Pokaż filmy"}
+            {open ? "Ukryj materiały" : "Pokaż materiały"}
           </Button>
         )}
         {canSync && (
@@ -205,7 +223,7 @@ export function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: 
 const SORTS: Record<string, { label: string; compare: (a: VideoRow, b: VideoRow) => number }> = {
   newest: { label: "Najnowsze", compare: (a, b) => b.published_at.localeCompare(a.published_at) },
   standout: { label: "Najlepsze względem mediany", compare: (a, b) => (b.vs_median ?? 0) - (a.vs_median ?? 0) },
-  views: { label: "Najwięcej wyświetleń", compare: (a, b) => b.views - a.views },
+  views: { label: "Najwięcej wyświetleń", compare: (a, b) => (b.views ?? -1) - (a.views ?? -1) },
 };
 
 function VideoTable({ brandId, channel }: { brandId: string; channel: Channel }) {
@@ -222,8 +240,9 @@ function VideoTable({ brandId, channel }: { brandId: string; channel: Channel })
     <div className="videos">
       <div className="videos-toolbar">
         <p className="field-hint">
-          Ostatnie {videos.length} filmów. „Wynik” to wyświetlenia względem mediany kanału, liczone osobno
-          dla Shorts i dłuższych filmów. Od {STANDOUT}× film wyraźnie się wyróżnia.
+          Ostatnie materiały: {videos.length}. „Wynik” porównuje materiał z medianą konta, osobno krótkie formy
+          (shorts, rolki) i pozostałe. Liczymy go z wyświetleń, a gdy serwis ich nie podaje (Instagram), z reakcji.
+          Od {STANDOUT}× materiał wyraźnie się wyróżnia.
         </p>
         <label className="field sort">
           <span className="field-label">Kolejność</span>
@@ -236,11 +255,11 @@ function VideoTable({ brandId, channel }: { brandId: string; channel: Channel })
         <table>
           <thead>
             <tr>
-              <th>Film</th>
+              <th>Materiał</th>
               <th>Dodany</th>
               <th className="num">Wyświetlenia</th>
               <th className="num">Dziennie</th>
-              <th className="num">Reakcje</th>
+              <th className="num">Reakcje (zaangażowanie)</th>
               <th className="num">Wynik</th>
             </tr>
           </thead>
@@ -249,12 +268,15 @@ function VideoTable({ brandId, channel }: { brandId: string; channel: Channel })
               <tr key={video.id}>
                 <td>
                   <a href={video.url} target="_blank" rel="noreferrer">{video.title}</a>
-                  {video.is_short && <> <Badge>Short</Badge></>}
+                  {" "}<Badge>{KIND_LABELS[video.kind] ?? video.kind}</Badge>
                 </td>
                 <td>{formatDate(video.published_at)}</td>
                 <td className="num">{formatNumber(video.views)}</td>
                 <td className="num">{formatNumber(video.views_per_day)}</td>
-                <td className="num">{video.engagement == null ? "—" : `${video.engagement.toLocaleString("pl-PL")}%`}</td>
+                <td className="num">
+                  {formatNumber((video.likes ?? 0) + (video.comments ?? 0))}
+                  {video.engagement != null && <span className="muted"> ({video.engagement.toLocaleString("pl-PL")}%)</span>}
+                </td>
                 <td className="num">
                   {video.vs_median != null && video.vs_median >= STANDOUT
                     ? <Badge tone="ok">{formatRatio(video.vs_median)}</Badge>

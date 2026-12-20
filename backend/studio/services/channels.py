@@ -6,11 +6,12 @@ from statistics import median
 from sqlmodel import Session, delete, select
 
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
+from studio.services.apify import ApifyClient, ApifyError, PostInfo, ProfileData
 from studio.services.social import ProfileError, parse_profile
 from studio.services.youtube import ChannelInfo, VideoInfo, YouTubeClient, YouTubeError, parse_channel
 
-ROLES = {"own": "Twój kanał", "competitor": "Konkurencja"}
 SHORT_MAX_SECONDS = 180
+SHORT_KINDS = {"short", "reel"}
 
 
 def channels_of(session: Session, brand_id: str, platform: str | None = None) -> list[Channel]:
@@ -83,16 +84,67 @@ def sync_channel(session: Session, channel: Channel, client: YouTubeClient, info
 
 
 def _store_video(session: Session, channel_id: int, info: VideoInfo) -> None:
+    kind = "short" if info.duration_s <= SHORT_MAX_SECONDS else "video"
+    _store(session, channel_id, info.external_id, title=info.title, published_at=info.published_at,
+           url=f"https://www.youtube.com/watch?v={info.external_id}", kind=kind, duration_s=info.duration_s,
+           thumbnail_url=info.thumbnail_url, views=info.views, views_known=True, likes=info.likes,
+           comments=info.comments, shares=None)
+
+
+def _store_post(session: Session, channel_id: int, info: PostInfo) -> None:
+    _store(session, channel_id, info.external_id, title=info.title, published_at=info.published_at, url=info.url,
+           kind=info.kind, duration_s=0, thumbnail_url=info.thumbnail_url, views=info.views or 0,
+           views_known=info.views is not None, likes=info.likes, comments=info.comments, shares=info.shares)
+
+
+def _store(session: Session, channel_id: int, external_id: str, **values) -> None:
     video = session.exec(
-        select(Video).where(Video.channel_id == channel_id, Video.external_id == info.external_id)
-    ).first() or Video(channel_id=channel_id, external_id=info.external_id, title=info.title,
-                       published_at=info.published_at)
-    for field in ("title", "published_at", "duration_s", "thumbnail_url", "views", "likes", "comments"):
-        setattr(video, field, getattr(info, field))
+        select(Video).where(Video.channel_id == channel_id, Video.external_id == external_id)
+    ).first() or Video(channel_id=channel_id, external_id=external_id, title=values["title"],
+                       published_at=values["published_at"])
+    for name, value in values.items():
+        setattr(video, name, value)
     video.updated_at = now()
     session.add(video)
     session.flush()
-    session.add(VideoSnapshot(video_id=video.id, views=info.views, likes=info.likes, comments=info.comments))
+    session.add(VideoSnapshot(video_id=video.id, views=values["views"], likes=values["likes"],
+                              comments=values["comments"]))
+
+
+def sync_profiles(session: Session, channels: list[Channel], client: ApifyClient) -> None:
+    """Instagram, TikTok, Facebook: jedno uruchomienie aktora na serwis dla wszystkich profili."""
+    by_platform: dict[str, list[Channel]] = {}
+    for channel in channels:
+        by_platform.setdefault(channel.platform, []).append(channel)
+    for platform, group in by_platform.items():
+        try:
+            data = client.profiles(platform, {str(c.id): c.external_id for c in group})
+        except ApifyError as error:
+            for channel in group:
+                channel.error = str(error)
+                session.add(channel)
+            continue
+        for channel in group:
+            _apply_profile(session, channel, data[str(channel.id)])
+    session.flush()
+
+
+def _apply_profile(session: Session, channel: Channel, profile: ProfileData) -> None:
+    if profile.error:
+        channel.error = profile.error
+        session.add(channel)
+        return
+    channel.title = profile.title or channel.title
+    channel.subscribers = profile.followers
+    channel.video_count = profile.post_count
+    channel.thumbnail_url = profile.thumbnail_url
+    channel.synced_at = now()
+    channel.error = ""
+    session.add(channel)
+    session.flush()
+    session.add(ChannelSnapshot(channel_id=channel.id, subscribers=profile.followers, video_count=profile.post_count))
+    for post in profile.posts:
+        _store_post(session, channel.id, post)
 
 
 def remove_channel(session: Session, channel: Channel) -> None:
@@ -105,36 +157,44 @@ def remove_channel(session: Session, channel: Channel) -> None:
     session.delete(channel)
 
 
+def _reach(video: Video) -> int:
+    """Miara zasięgu: wyświetlenia, a gdy serwis ich nie podaje, polubienia z komentarzami."""
+    return video.views if video.views_known else (video.likes or 0) + (video.comments or 0)
+
+
 def video_rows(session: Session, channel: Channel, today: datetime | None = None) -> list[dict]:
-    """Filmy z wynikiem względem mediany kanału, osobno dla Shorts i dłuższych filmów."""
+    """Materiały z wynikiem względem mediany konta, osobno dla krótkich form i pozostałych."""
     today = today or datetime.now(timezone.utc)
     videos = session.exec(
         select(Video).where(Video.channel_id == channel.id).order_by(Video.published_at.desc())
     ).all()
     medians = {}
     for is_short in (True, False):
-        views = [video.views for video in videos if (video.duration_s <= SHORT_MAX_SECONDS) == is_short]
-        medians[is_short] = median(views) if views else 0
+        values = [_reach(video) for video in videos if (video.kind in SHORT_KINDS) == is_short]
+        medians[is_short] = median(values) if values else 0
 
     rows = []
     for video in videos:
-        is_short = video.duration_s <= SHORT_MAX_SECONDS
+        is_short = video.kind in SHORT_KINDS
         published = video.published_at if video.published_at.tzinfo else video.published_at.replace(tzinfo=timezone.utc)
         age_days = max((today - published).total_seconds() / 86400, 1 / 24)
         reactions = (video.likes or 0) + (video.comments or 0)
+        views = video.views if video.views_known else None
         rows.append({
             "id": video.external_id,
-            "title": video.title,
-            "url": f"https://www.youtube.com/watch?v={video.external_id}",
+            "title": video.title or "(bez opisu)",
+            "url": video.url or f"https://www.youtube.com/watch?v={video.external_id}",
             "thumbnail_url": video.thumbnail_url,
             "published_at": published,
+            "kind": video.kind,
             "is_short": is_short,
             "duration_s": video.duration_s,
-            "views": video.views,
+            "views": views,
             "likes": video.likes,
             "comments": video.comments,
-            "views_per_day": round(video.views / age_days),
-            "engagement": round(reactions / video.views * 100, 2) if video.views else None,
-            "vs_median": round(video.views / medians[is_short], 2) if medians[is_short] else None,
+            "shares": video.shares,
+            "views_per_day": round(views / age_days) if views is not None else None,
+            "engagement": round(reactions / views * 100, 2) if views else None,
+            "vs_median": round(_reach(video) / medians[is_short], 2) if medians[is_short] else None,
         })
     return rows

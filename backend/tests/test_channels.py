@@ -82,7 +82,8 @@ def test_hidden_subscribers_and_resync_keeps_history(youtube, brand):
     channel = youtube.post(url, json={"address": "@konkurencja", "role": "competitor", "platform": "youtube"}).json()
     assert channel["subscribers"] is None
     synced = youtube.post(f"{url}/sync").json()
-    assert len(synced) == 1 and synced[0]["error"] == ""
+    assert len(synced["channels"]) == 1 and synced["channels"][0]["error"] == ""
+    assert synced["notes"] == []
 
 
 def test_rejected_key_is_stored_as_channel_error(youtube, brand, monkeypatch):

@@ -118,13 +118,16 @@ def _account(session: Session, channel: Channel) -> dict:
         "konto": channel.handle,
         "obserwujący": channel.subscribers,
         "wyświetlenia łącznie": channel.views or None,
-        "liczba filmów": channel.video_count or None,
+        "liczba materiałów": channel.video_count or None,
     }
     if channel.synced_at:
         videos = sorted(video_rows(session, channel), key=lambda v: v["vs_median"] or 0, reverse=True)[:3]
-        row["najlepsze filmy"] = [
-            {"tytuł": v["title"], "wyświetlenia": v["views"], "wynik względem mediany": v["vs_median"],
-             "short": v["is_short"], "dodany": v["published_at"].date().isoformat()}
+        row["najlepsze materiały"] = [
+            {key: value for key, value in {
+                "opis": v["title"], "rodzaj": v["kind"], "link": v["url"], "wyświetlenia": v["views"],
+                "polubienia": v["likes"], "komentarze": v["comments"], "udostępnienia": v["shares"],
+                "wynik względem mediany konta": v["vs_median"], "dodany": v["published_at"].date().isoformat(),
+            }.items() if value is not None}
             for v in videos
         ]
     return {key: value for key, value in row.items() if value not in (None, "", [])}

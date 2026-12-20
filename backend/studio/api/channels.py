@@ -3,12 +3,14 @@
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, YouTubeDep, connected_secret, youtube_client
+from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret, youtube_client
 from studio.catalog.process import PLATFORM_DATA
 from studio.models import Channel
+from studio.services import apify
 from studio.services import channels as service
+from studio.services.apify import ApifyClient
 from studio.services.social import ProfileError, detect_platform
-from studio.services.youtube import YouTubeError
+from studio.services.youtube import YouTubeClient, YouTubeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/channels", tags=["channels"])
 NOTES = {item.key: item.note for item in PLATFORM_DATA}
@@ -51,21 +53,44 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
     return channel
 
 
+def _sync(session: SessionDep, request: Request, box: SecretBoxDep, channels: list[Channel]) -> list[str]:
+    """Odświeża kanały źródłami, które są podłączone. Zwraca uwagi o tych, których nie dało się odświeżyć."""
+    youtube_key = connected_secret(session, box, "youtube")
+    apify_key = connected_secret(session, box, "apify")
+    notes = set()
+    with request.app.state.http() as http:
+        youtube = YouTubeClient(youtube_key, http) if youtube_key else None
+        for channel in [c for c in channels if c.platform == "youtube"]:
+            if youtube:
+                service.sync_channel(session, channel, youtube)
+            else:
+                notes.add("Podłącz YouTube w Integracjach, żeby pobierać dane kanałów YouTube.")
+        profiles = [c for c in channels if c.platform in apify.SUPPORTED]
+        if profiles and apify_key:
+            service.sync_profiles(session, profiles, ApifyClient(apify_key, http))
+        elif profiles:
+            notes.add("Podłącz Apify w Integracjach, żeby pobierać dane z Instagrama, TikToka i Facebooka.")
+    return sorted(notes)
+
+
 @router.post("/sync")
-def sync_all(brand: BrandDep, session: SessionDep, youtube: YouTubeDep) -> list[Channel]:
-    for channel in service.channels_of(session, brand.id, "youtube"):
-        service.sync_channel(session, channel, youtube)
+def sync_all(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep,
+             role: str | None = None) -> dict:
+    channels = [c for c in service.channels_of(session, brand.id) if role is None or c.role == role]
+    notes = _sync(session, request, box, channels)
     session.commit()
-    return service.channels_of(session, brand.id)
+    return {"channels": [c for c in service.channels_of(session, brand.id) if role is None or c.role == role],
+            "notes": notes}
 
 
 @router.post("/{channel_id}/sync")
 def sync_one(channel_id: int, brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> Channel:
     channel = _channel(session, brand.id, channel_id)
-    if channel.platform != "youtube":
-        raise HTTPException(409, NOTES[channel.platform])
-    with youtube_client(request, session, box) as youtube:
-        service.sync_channel(session, channel, youtube)
+    if channel.platform == "linkedin":
+        raise HTTPException(409, NOTES["linkedin"])
+    notes = _sync(session, request, box, [channel])
+    if notes:
+        raise HTTPException(409, notes[0])
     session.commit()
     session.refresh(channel)
     return channel

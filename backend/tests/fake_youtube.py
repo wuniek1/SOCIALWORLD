@@ -72,8 +72,12 @@ def handler(request: httpx.Request) -> httpx.Response:
 def route(request: httpx.Request) -> httpx.Response:
     from tests import fake_claude
 
+    from tests import fake_apify
+
     if request.url.host == "api.anthropic.com":
         return fake_claude.handler(request)
+    if request.url.host == "api.apify.com":
+        return fake_apify.handler(request)
     return handler(request)
 
 

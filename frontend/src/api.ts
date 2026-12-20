@@ -67,7 +67,8 @@ export const api = {
     request<Channel[]>(`/api/brands/${id}/channels${role ? `?role=${role}` : ""}`),
   addChannel: (id: string, address: string, role: string, platform?: string) =>
     request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role, platform: platform || null })),
-  syncChannels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels/sync`, json("POST")),
+  syncChannels: (id: string, role: "own" | "competitor") =>
+    request<{ channels: Channel[]; notes: string[] }>(`/api/brands/${id}/channels/sync?role=${role}`, json("POST")),
   syncChannel: (id: string, channel: number) =>
     request<Channel>(`/api/brands/${id}/channels/${channel}/sync`, json("POST")),
   removeChannel: (id: string, channel: number) =>

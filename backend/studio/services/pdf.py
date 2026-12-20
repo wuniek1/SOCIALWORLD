@@ -127,12 +127,12 @@ def render(path: Path, brand: Brand, content: ReportContent, data: dict, created
     competitors = data["konkurencja"]
     if competitors:
         story.append(Paragraph("Konkurencja w liczbach", s["h2"]))
-        rows = [["Konto", "Serwis", "Obserwujący", "Wyświetlenia", "Filmy"]]
+        rows = [["Konto", "Serwis", "Obserwujący", "Wyświetlenia", "Materiały"]]
         rows += [[c.get("nazwa", ""), c.get("serwis", ""), _number(c.get("obserwujący")),
-                  _number(c.get("wyświetlenia łącznie")), _number(c.get("liczba filmów"))] for c in competitors]
+                  _number(c.get("wyświetlenia łącznie")), _number(c.get("liczba materiałów"))] for c in competitors]
         story.append(_table(rows, s, [width * 0.34, width * 0.16, width * 0.18, width * 0.18, width * 0.14]))
-        story.append(Paragraph("Liczby z YouTube Data API w chwili ostatniego odświeżenia. "
-                               "Kreska oznacza brak danych dla tego serwisu.", s["muted"]))
+        story.append(Paragraph("Liczby z YouTube Data API i Apify w chwili ostatniego odświeżenia. "
+                               "Kreska oznacza brak danych w tym serwisie.", s["muted"]))
 
     if content.competitors:
         story.append(Paragraph("Czego uczyć się od konkurencji", s["h2"]))

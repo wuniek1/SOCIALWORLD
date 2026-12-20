@@ -105,6 +105,8 @@ class ChannelSnapshot(SQLModel, table=True):
 
 
 class Video(SQLModel, table=True):
+    """Materiał konta w dowolnym serwisie: film, short, rolka, karuzela, zdjęcie albo post."""
+
     __table_args__ = (UniqueConstraint("channel_id", "external_id"),)
 
     id: int | None = Field(default=None, primary_key=True)
@@ -117,6 +119,10 @@ class Video(SQLModel, table=True):
     views: int = 0
     likes: int | None = None
     comments: int | None = None
+    shares: int | None = None
+    url: str = ""
+    kind: str = "video"
+    views_known: bool = True
     updated_at: datetime = Field(default_factory=now)
 
 

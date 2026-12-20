@@ -57,9 +57,9 @@ class PlatformData:
 
 PLATFORM_DATA: tuple[PlatformData, ...] = (
     PlatformData("youtube", "YouTube Data API", True, ""),
-    PlatformData("instagram", "Apify", False, "Konta znajdzie wyszukiwarka. Liczby obserwujących i statystyki postów (przez Apify) dojdą w kolejnej wersji."),
-    PlatformData("tiktok", "Apify", False, "Konta znajdzie wyszukiwarka. Liczby obserwujących i statystyki postów (przez Apify) dojdą w kolejnej wersji."),
-    PlatformData("facebook", "Apify", False, "Konta znajdzie wyszukiwarka. Statystyki stron (przez Apify) dojdą w kolejnej wersji."),
+    PlatformData("instagram", "Apify", True, "Dane z Instagrama pobiera Apify: obserwujący, ostatnie posty, polubienia i komentarze. Instagram nie pokazuje wyświetleń, więc wynik liczymy z reakcji."),
+    PlatformData("tiktok", "Apify", True, "Dane z TikToka pobiera Apify: obserwujący i 20 ostatnich filmów z wyświetleniami, polubieniami, komentarzami i udostępnieniami."),
+    PlatformData("facebook", "Apify", True, "Dane z Facebooka pobiera Apify: posty z ostatnich 60 dni z reakcjami. Facebook nie podaje liczby obserwujących strony."),
     PlatformData("linkedin", "ręcznie", False, "LinkedIn nie udostępnia statystyk cudzych profili. Konta służą do obserwacji."),
 )
 FORMAT_KEYS = {option.key for option in FORMATS}

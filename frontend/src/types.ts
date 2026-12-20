@@ -117,10 +117,12 @@ export type VideoRow = {
   published_at: string;
   is_short: boolean;
   duration_s: number;
-  views: number;
+  kind: string;
+  views: number | null;
   likes: number | null;
   comments: number | null;
-  views_per_day: number;
+  shares: number | null;
+  views_per_day: number | null;
   engagement: number | null;
   vs_median: number | null;
 };
@@ -157,3 +159,6 @@ export type Candidate = {
 export type SearchResult = { candidates: Candidate[]; notes: string[] };
 
 export type ReportSummary = { id: number; title: string; created_at: string; summary: string };
+
+/** Podłączone źródła danych: od nich zależy, które konta da się odświeżyć. */
+export type DataSources = { youtube: boolean; apify: boolean };

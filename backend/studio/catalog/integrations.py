@@ -34,7 +34,7 @@ PROVIDERS: tuple[Provider, ...] = (
              "Klucz YouTube Data API v3 z Google Cloud.",
              "https://console.cloud.google.com/apis/library/youtube.googleapis.com"),
     Provider("apify", "Apify", "data",
-             "Dane z Instagrama i TikToka przez gotowe aktory.",
+             "Dane kont z Instagrama, TikToka i Facebooka: obserwujący, posty i reakcje. Płatne w Apify za wynik.",
              "Token API z ustawień konta Apify.",
              "https://console.apify.com/settings/integrations"),
     Provider("vidiq", "vidIQ", "data",
