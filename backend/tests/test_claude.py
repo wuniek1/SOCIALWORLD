@@ -6,8 +6,14 @@ from studio.services.claude import ClaudeClient, ClaudeError, StructuredError
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}}
 
 
-def client_returning(body: dict) -> ClaudeClient:
-    return ClaudeClient("sk-ant-x", httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=body))))
+def client_returning(*bodies: dict) -> ClaudeClient:
+    """Klient, który na kolejne zapytania zwraca kolejne odpowiedzi (ostatnia się powtarza)."""
+    queue = list(bodies)
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=queue.pop(0) if len(queue) > 1 else queue[0])
+
+    return ClaudeClient("sk-ant-x", httpx.Client(transport=httpx.MockTransport(reply)))
 
 
 def test_structured_returns_tool_input_and_usage():
@@ -16,6 +22,21 @@ def test_structured_returns_tool_input_and_usage():
     data, completion = claude.structured("system", "prompt", "zapisz", "opis", SCHEMA)
     assert data == {"a": "b"}
     assert (completion.input_tokens, completion.output_tokens) == (10, 5)
+
+
+def test_structured_asks_again_when_model_answers_with_text():
+    text = {"stop_reason": "end_turn", "usage": {"input_tokens": 3}, "content": [{"type": "text", "text": "Oto raport."}]}
+    tool = {"stop_reason": "tool_use", "usage": {"input_tokens": 4},
+            "content": [{"type": "tool_use", "name": "zapisz", "input": {"a": "b"}}]}
+    data, completion = client_returning(text, tool).structured("system", "prompt", "zapisz", "opis", SCHEMA)
+    assert data == {"a": "b"}
+    assert completion.input_tokens == 7
+
+
+def test_structured_accepts_complete_json_in_text():
+    body = {"stop_reason": "end_turn", "content": [{"type": "text", "text": 'Raport: {"a": "b"} gotowe.'}]}
+    data, _ = client_returning(body).structured("system", "prompt", "zapisz", "opis", SCHEMA)
+    assert data == {"a": "b"}
 
 
 @pytest.mark.parametrize("body, message", [

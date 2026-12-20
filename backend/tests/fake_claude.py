@@ -50,8 +50,10 @@ def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, json={"error": {"type": "authentication_error"}})
     body = json.loads(request.content)
     usage = {"input_tokens": 1200, "output_tokens": 800, "server_tool_use": {"web_search_requests": 2}}
-    if "tool_choice" in body:
-        tool = body["tool_choice"]["name"]
+    tool_names = [tool.get("name") for tool in body.get("tools", []) if "input_schema" in tool]
+    if tool_names:
+        assert "tool_choice" not in body, "ten model nie obsługuje wymuszania narzędzia"
+        tool = tool_names[0]
         report = {"summary": "za krótko"} if broken_report else REPORT
         return httpx.Response(200, json={"stop_reason": "tool_use", "usage": usage, "content": [
             {"type": "tool_use", "id": "t1", "name": tool, "input": report}]})

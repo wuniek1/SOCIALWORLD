@@ -35,6 +35,19 @@ class Completion:
     web_searches: int
 
 
+def _json_object(text: str) -> dict | None:
+    """Pierwszy kompletny obiekt JSON w tekście albo None."""
+    decoder = json.JSONDecoder()
+    for start in (i for i, char in enumerate(text) if char == "{"):
+        try:
+            value, _ = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
+
+
 def _api_message(response: httpx.Response) -> str:
     try:
         return str(response.json().get("error", {}).get("message", "")).strip()
@@ -102,21 +115,35 @@ class ClaudeClient:
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str,
                    schema: dict) -> tuple[dict, Completion]:
-        """Odpowiedź wymuszona jako wywołanie narzędzia ze schematem JSON: zawsze poprawna struktura."""
-        body = self._send({
-            "model": self._model, "max_tokens": 16000, "system": system,
-            "messages": [{"role": "user", "content": prompt}],
-            "tools": [{"name": tool_name, "description": description, "input_schema": schema}],
-            "tool_choice": {"type": "tool", "name": tool_name},
-        })
-        usage = body.get("usage", {})
-        completion = Completion(json.dumps(body.get("content", []), ensure_ascii=False), self._model,
-                                usage.get("input_tokens", 0), usage.get("output_tokens", 0), 0)
-        if body.get("stop_reason") == "max_tokens":
-            raise StructuredError("Odpowiedź była za długa i została ucięta.", completion)
-        for block in body.get("content", []):
-            if block.get("type") == "tool_use" and block.get("name") == tool_name:
-                return block["input"], completion
+        """Odpowiedź jako wywołanie narzędzia ze schematem JSON.
+
+        Nie każdy model pozwala wymusić narzędzie (tool_choice), więc prosimy o nie w instrukcji.
+        Gdy model odpowie tekstem, prosimy raz ponownie; tekst z kompletnym JSON-em też przyjmujemy.
+        """
+        instruction = f"Odpowiedz wyłącznie wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu."
+        messages = [{"role": "user", "content": f"{prompt}\n\n{instruction}"}]
+        tools = [{"name": tool_name, "description": description, "input_schema": schema}]
+        input_tokens = output_tokens = 0
+        raw = []
+        for attempt in range(2):
+            body = self._send({"model": self._model, "max_tokens": 16000, "system": system,
+                               "messages": messages, "tools": tools})
+            usage = body.get("usage", {})
+            input_tokens += usage.get("input_tokens", 0)
+            output_tokens += usage.get("output_tokens", 0)
+            content = body.get("content", [])
+            raw.append(content)
+            completion = Completion(json.dumps(raw, ensure_ascii=False), self._model, input_tokens, output_tokens, 0)
+            if body.get("stop_reason") == "max_tokens":
+                raise StructuredError("Odpowiedź była za długa i została ucięta.", completion)
+            for block in content:
+                if block.get("type") == "tool_use" and block.get("name") == tool_name:
+                    return block["input"], completion
+            text = "".join(block.get("text", "") for block in content if block.get("type") == "text")
+            if (data := _json_object(text)) is not None:
+                return data, completion
+            messages = [*messages, {"role": "assistant", "content": content or [{"type": "text", "text": "…"}]},
+                        {"role": "user", "content": instruction}]
         raise StructuredError("Model nie wypełnił formularza raportu.", completion)
 
     def _send(self, payload: dict) -> dict:
