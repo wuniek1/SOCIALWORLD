@@ -3,11 +3,6 @@ import type { BrandContext } from "../components/Layout";
 import { PageHeader } from "../components/ui";
 
 const WHAT_COMES: Record<string, string[]> = {
-  analysis: [
-    "Statystyki Twoich kont pobierane automatycznie",
-    "Porównanie z wybraną konkurencją",
-    "Raport PDF: pozycja marki, luki tematyczne, formaty, które działają",
-  ],
   topics: [
     "Codzienna lista 10 tematów z wynikiem 0–100",
     "Przykłady i uzasadnienie, dlaczego temat rośnie teraz",

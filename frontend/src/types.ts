@@ -30,6 +30,7 @@ export type Provider = {
 };
 
 export type Catalog = {
+  version: string;
   steps: Step[];
   platforms: Option[];
   formats: Option[];
@@ -86,4 +87,34 @@ export type IntegrationStatus = {
   message: string;
   hint: string;
   checked_at: string | null;
+};
+
+export type Channel = {
+  id: number;
+  role: "own" | "competitor";
+  external_id: string;
+  handle: string;
+  title: string;
+  thumbnail_url: string;
+  subscribers: number | null;
+  views: number;
+  video_count: number;
+  synced_at: string | null;
+  error: string;
+};
+
+export type VideoRow = {
+  id: string;
+  title: string;
+  url: string;
+  thumbnail_url: string;
+  published_at: string;
+  is_short: boolean;
+  duration_s: number;
+  views: number;
+  likes: number | null;
+  comments: number | null;
+  views_per_day: number;
+  engagement: number | null;
+  vs_median: number | null;
 };

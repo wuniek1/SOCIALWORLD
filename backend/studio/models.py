@@ -70,3 +70,61 @@ class Credential(SQLModel, table=True):
     status: str = "unchecked"
     message: str = ""
     checked_at: datetime | None = None
+
+
+class Channel(SQLModel, table=True):
+    """Kanał marki albo konkurencji na platformie wideo."""
+
+    __table_args__ = (UniqueConstraint("brand_id", "platform", "external_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    platform: str = "youtube"
+    role: str
+    external_id: str
+    handle: str = ""
+    title: str = ""
+    thumbnail_url: str = ""
+    uploads_playlist: str = ""
+    subscribers: int | None = None
+    views: int = 0
+    video_count: int = 0
+    synced_at: datetime | None = None
+    error: str = ""
+    created_at: datetime = Field(default_factory=now)
+
+
+class ChannelSnapshot(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    channel_id: int = Field(foreign_key="channel.id", index=True)
+    taken_at: datetime = Field(default_factory=now)
+    subscribers: int | None = None
+    views: int = 0
+    video_count: int = 0
+
+
+class Video(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("channel_id", "external_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    channel_id: int = Field(foreign_key="channel.id", index=True)
+    external_id: str
+    title: str
+    published_at: datetime
+    duration_s: int = 0
+    thumbnail_url: str = ""
+    views: int = 0
+    likes: int | None = None
+    comments: int | None = None
+    updated_at: datetime = Field(default_factory=now)
+
+
+class VideoSnapshot(SQLModel, table=True):
+    """Kolejne pomiary filmu: z nich liczymy tempo wzrostu."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    taken_at: datetime = Field(default_factory=now)
+    views: int = 0
+    likes: int | None = None
+    comments: int | None = None

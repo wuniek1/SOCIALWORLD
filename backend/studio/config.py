@@ -5,10 +5,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path
     frontend_dir: Path
+    allowed_hosts: tuple[str, ...] = LOCAL_HOSTS
 
     @property
     def database_url(self) -> str:

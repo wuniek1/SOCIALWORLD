@@ -4,6 +4,8 @@ from dataclasses import asdict
 
 from fastapi import APIRouter
 
+from studio import __version__
+
 from studio.catalog.agents import AGENTS, COLLABORATION, GROUPS, MODEL_CHOICES
 from studio.catalog.integrations import CATEGORIES, PROVIDERS
 from studio.catalog.process import FORMATS, LANGUAGES, PLATFORMS, STEPS, TONES
@@ -22,6 +24,7 @@ def _agent(agent) -> dict:
 @router.get("")
 def catalog() -> dict:
     return {
+        "version": __version__,
         "steps": [asdict(step) for step in STEPS],
         "platforms": [asdict(option) for option in PLATFORMS],
         "formats": [asdict(option) for option in FORMATS],

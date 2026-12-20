@@ -1,0 +1,95 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from studio.services import connections
+from studio.services.youtube import YouTubeError, parse_channel, parse_duration
+from tests import fake_youtube
+
+
+@pytest.fixture
+def youtube(client, monkeypatch):
+    monkeypatch.setattr(connections, "check", lambda provider, secret: connections.CheckResult(True, "Połączono."))
+    client.put("/api/integrations/youtube", json={"secret": "AIza-good"})
+    fake_youtube.install(client.app)
+    return client
+
+
+@pytest.mark.parametrize("text, kind, value", [
+    ("https://www.youtube.com/@kawatestowa", "handle", "kawatestowa"),
+    ("@kawatestowa", "handle", "kawatestowa"),
+    ("https://youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa", "id", "UCaaaaaaaaaaaaaaaaaaaaaa"),
+    ("youtube.com/user/stary", "username", "stary"),
+])
+def test_parse_channel(text, kind, value):
+    ref = parse_channel(text)
+    assert (ref.kind, ref.value) == (kind, value)
+
+
+def test_parse_channel_rejects_legacy_and_garbage():
+    for text in ("https://youtube.com/c/cokolwiek", "to nie jest kanał"):
+        with pytest.raises(YouTubeError):
+            parse_channel(text)
+
+
+def test_parse_duration():
+    assert parse_duration("PT12M3S") == 723
+    assert parse_duration("PT1H") == 3600
+    assert parse_duration("") == 0
+
+
+def test_channels_require_connected_youtube(client, brand):
+    response = client.post(f"/api/brands/{brand['id']}/channels", json={"address": "@kawatestowa", "role": "own"})
+    assert response.status_code == 409
+
+
+def test_add_own_channel_syncs_and_completes_analysis_step(youtube, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    channel = youtube.post(url, json={"address": "https://www.youtube.com/@kawatestowa", "role": "own"}).json()
+    assert channel["title"] == "Kawa Testowa"
+    assert channel["subscribers"] == 1200
+    assert channel["synced_at"]
+
+    states = {s["key"]: s["state"] for s in youtube.get(f"/api/brands/{brand['id']}").json()["progress"]}
+    assert states["analysis"] == "done"
+
+    assert youtube.post(url, json={"address": "@kawatestowa", "role": "competitor"}).status_code == 422
+
+
+def test_video_scores_compare_shorts_with_shorts(youtube, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own"}).json()
+    rows = {row["id"]: row for row in youtube.get(f"{url}/{channel['id']}/videos").json()}
+    assert rows["v1"]["is_short"] and rows["v1"]["vs_median"] == 7.5
+    assert not rows["v4"]["is_short"] and rows["v4"]["vs_median"] == 1.0
+    assert rows["v1"]["engagement"] == round(12 / 9000 * 100, 2)
+
+
+def test_hidden_subscribers_and_resync_keeps_history(youtube, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    channel = youtube.post(url, json={"address": "@konkurencja", "role": "competitor"}).json()
+    assert channel["subscribers"] is None
+    synced = youtube.post(f"{url}/sync").json()
+    assert len(synced) == 1 and synced[0]["error"] == ""
+
+
+def test_rejected_key_is_stored_as_channel_error(youtube, brand, monkeypatch):
+    url = f"/api/brands/{brand['id']}/channels"
+    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own"}).json()
+    monkeypatch.setattr(fake_youtube, "handler", lambda request: fake_youtube.httpx.Response(403, json={}))
+    fake_youtube.install(youtube.app)
+    after = youtube.post(f"{url}/{channel['id']}/sync").json()
+    assert "odrzucił klucz" in after["error"]
+    assert after["title"] == "Kawa Testowa"
+
+
+def test_delete_channel_removes_videos(youtube, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own"}).json()
+    assert youtube.delete(f"{url}/{channel['id']}").status_code == 204
+    assert youtube.get(url).json() == []
+    assert youtube.get(f"{url}/{channel['id']}/videos").status_code == 404
+
+
+def test_unknown_host_is_rejected(client):
+    assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 400

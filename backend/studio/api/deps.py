@@ -5,8 +5,9 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlmodel import Session
 
-from studio.models import Brand
+from studio.models import Brand, Credential
 from studio.services.secrets import SecretBox
+from studio.services.youtube import YouTubeClient
 
 
 def get_session(request: Request):
@@ -29,3 +30,14 @@ def get_brand(brand_id: str, session: SessionDep) -> Brand:
 
 
 BrandDep = Annotated[Brand, Depends(get_brand)]
+
+
+def get_youtube(request: Request, session: SessionDep, box: SecretBoxDep):
+    credential = session.get(Credential, "youtube")
+    if credential is None or credential.status != "connected":
+        raise HTTPException(409, "Podłącz YouTube w Integracjach, żeby pobierać dane kanałów.")
+    with request.app.state.http() as http:
+        yield YouTubeClient(box.open(credential.secret), http)
+
+
+YouTubeDep = Annotated[YouTubeClient, Depends(get_youtube)]

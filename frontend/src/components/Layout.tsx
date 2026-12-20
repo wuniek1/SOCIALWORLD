@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useParams } from "react-router-dom";
 import { api } from "../api";
+import { useCatalog } from "../catalog";
 import { useLoad } from "../useLoad";
 import type { Brand } from "../types";
 import { ErrorNotice, Loading } from "./ui";
@@ -20,6 +21,7 @@ function StepMark({ state, index }: { state: string; index: number }) {
 
 export function BrandLayout() {
   const { brandId = "" } = useParams();
+  const { version } = useCatalog();
   const { data: brand, error, reload } = useLoad(() => api.brand(brandId), [brandId]);
 
   if (error) return <main className="page"><ErrorNotice message={error} /></main>;
@@ -53,7 +55,7 @@ export function BrandLayout() {
           <p className="nav-title">Studio</p>
           <NavLink to="/ustawienia" className="nav-link"><span className="nav-icon" aria-hidden>⚙</span>Integracje</NavLink>
         </nav>
-        <p className="version">Wersja 0.8.0</p>
+        <p className="version">Wersja {version}</p>
       </aside>
       <main className="page">
         <Outlet context={{ brand, reload } satisfies BrandContext} />

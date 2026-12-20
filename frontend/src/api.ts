@@ -1,4 +1,6 @@
-import type { Brand, BrandInput, Catalog, IntegrationStatus, MemoryEntry, TeamMember } from "./types";
+import type {
+  Brand, BrandInput, Catalog, Channel, IntegrationStatus, MemoryEntry, TeamMember, VideoRow,
+} from "./types";
 
 export class ApiError extends Error {}
 
@@ -58,6 +60,16 @@ export const api = {
     request<MemoryEntry>(`/api/brands/${id}/memory/${entry}`, json("PATCH", { status })),
   deleteMemory: (id: string, entry: number) =>
     request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
+
+  channels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels`),
+  addChannel: (id: string, address: string, role: string) =>
+    request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role })),
+  syncChannels: (id: string) => request<Channel[]>(`/api/brands/${id}/channels/sync`, json("POST")),
+  syncChannel: (id: string, channel: number) =>
+    request<Channel>(`/api/brands/${id}/channels/${channel}/sync`, json("POST")),
+  removeChannel: (id: string, channel: number) =>
+    request<void>(`/api/brands/${id}/channels/${channel}`, json("DELETE")),
+  videos: (id: string, channel: number) => request<VideoRow[]>(`/api/brands/${id}/channels/${channel}/videos`),
 
   integrations: () => request<IntegrationStatus[]>("/api/integrations"),
   saveKey: (provider: string, secret: string) =>

@@ -238,3 +238,25 @@ input::placeholder, textarea::placeholder { color: #6b7783; }
 .agent-available { grid-template-columns: 1fr auto; }
 .agent-available .agent-main { opacity: 1; }
 .agent-reason { font-size: 0.95rem; font-style: italic; }
+
+/* Analiza */
+.channel-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.channel-avatar { width: 56px; height: 56px; border-radius: 50%; }
+.channel-name { flex: 1; min-width: 180px; }
+.channel-name h3 { margin: 0; }
+.channel-stats { display: flex; gap: 1.75rem; margin: 0; }
+.channel-stats dt { color: var(--muted); font-size: 0.9rem; }
+.channel-stats dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.channel-actions { margin-top: 0.75rem; }
+.synced { margin-left: auto; font-size: 0.95rem; }
+.videos { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.videos-toolbar { display: flex; gap: 1.5rem; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.videos-toolbar .field-hint { max-width: 60ch; }
+.sort { min-width: 260px; margin-bottom: 0.75rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.9rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+td a { font-weight: 600; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .channel-stats { width: 100%; justify-content: space-between; } .synced { margin-left: 0; } }

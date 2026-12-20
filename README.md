@@ -1,4 +1,4 @@
-# AI Brand Studio 0.8.0
+# AI Brand Studio 0.8.2
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,14 +12,17 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.8.0
+## Co działa w 0.8.2
 
 - Kreator marki w 6 krokach i edycja Brand DNA.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).
 - Ustawienia agenta: włączenie, model, sposób pracy, skille, przywrócenie domyślnych.
 - Pamięć marki: zasady z Brand DNA i dodane ręcznie, z włączaniem i wyłączaniem.
 - Integracje: klucze Claude, OpenAI, YouTube i Apify wpisywane w aplikacji, szyfrowane i sprawdzane u dostawcy.
-- Kroki Analiza, Tematy, Produkcja i Publikacja pokazują, co i w której wersji się pojawi.
+- Analiza: własne kanały YouTube i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
+  (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
+- Kroki Tematy, Produkcja i Publikacja pokazują, co i w której wersji się pojawi.
+- Studio odpowiada tylko na adres `127.0.0.1` / `localhost`.
 
 ## Struktura
 

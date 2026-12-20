@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { CatalogProvider } from "./catalog";
 import { BrandLayout, PlainLayout } from "./components/Layout";
+import { AnalysisPage } from "./pages/AnalysisPage";
 import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
 import { Home } from "./pages/Home";
@@ -25,7 +26,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="marka/:brandId" element={<BrandLayout />}>
             <Route index element={<Navigate to="marka" replace />} />
             <Route path="marka" element={<BrandPage />} />
-            <Route path="analiza" element={<PlannedStep stepKey="analysis" />} />
+            <Route path="analiza" element={<AnalysisPage />} />
             <Route path="tematy" element={<PlannedStep stepKey="topics" />} />
             <Route path="produkcja" element={<PlannedStep stepKey="production" />} />
             <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
