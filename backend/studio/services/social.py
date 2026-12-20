@@ -44,3 +44,16 @@ def parse_profile(platform: str, text: str) -> Profile:
     name = match.group(1)
     url = text if platform == "linkedin" and "linkedin.com/in/" in text.lower() else pattern.url.format(name)
     return Profile(external_id=name.lower(), handle=f"@{name}" if platform != "linkedin" else name, url=url)
+
+
+HOSTS = {
+    "youtube.com": "youtube", "youtu.be": "youtube", "instagram.com": "instagram", "tiktok.com": "tiktok",
+    "facebook.com": "facebook", "fb.com": "facebook", "linkedin.com": "linkedin",
+}
+HOST = re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)*([a-z0-9-]+\.[a-z]+)(?:/|$)", re.IGNORECASE)
+
+
+def detect_platform(address: str) -> str | None:
+    """Serwis rozpoznany z linku albo None, gdy to sama @nazwa."""
+    match = HOST.match(address.strip())
+    return HOSTS.get(match.group(1).lower()) if match else None

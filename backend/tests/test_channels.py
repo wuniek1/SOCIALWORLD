@@ -39,7 +39,7 @@ def test_parse_duration():
 
 
 def test_channels_require_connected_youtube(client, brand):
-    response = client.post(f"/api/brands/{brand['id']}/channels", json={"address": "@kawatestowa", "role": "own"})
+    response = client.post(f"/api/brands/{brand['id']}/channels", json={"address": "@kawatestowa", "role": "own", "platform": "youtube"})
     assert response.status_code == 409
 
 
@@ -53,12 +53,12 @@ def test_add_own_channel_syncs_and_completes_analysis_step(youtube, brand):
     states = {s["key"]: s["state"] for s in youtube.get(f"/api/brands/{brand['id']}").json()["progress"]}
     assert states["analysis"] == "done"
 
-    assert youtube.post(url, json={"address": "@kawatestowa", "role": "competitor"}).status_code == 422
+    assert youtube.post(url, json={"address": "@kawatestowa", "role": "competitor", "platform": "youtube"}).status_code == 422
 
 
 def test_video_scores_compare_shorts_with_shorts(youtube, brand):
     url = f"/api/brands/{brand['id']}/channels"
-    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own"}).json()
+    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own", "platform": "youtube"}).json()
     rows = {row["id"]: row for row in youtube.get(f"{url}/{channel['id']}/videos").json()}
     assert rows["v1"]["is_short"] and rows["v1"]["vs_median"] == 7.5
     assert not rows["v4"]["is_short"] and rows["v4"]["vs_median"] == 1.0
@@ -67,7 +67,7 @@ def test_video_scores_compare_shorts_with_shorts(youtube, brand):
 
 def test_hidden_subscribers_and_resync_keeps_history(youtube, brand):
     url = f"/api/brands/{brand['id']}/channels"
-    channel = youtube.post(url, json={"address": "@konkurencja", "role": "competitor"}).json()
+    channel = youtube.post(url, json={"address": "@konkurencja", "role": "competitor", "platform": "youtube"}).json()
     assert channel["subscribers"] is None
     synced = youtube.post(f"{url}/sync").json()
     assert len(synced) == 1 and synced[0]["error"] == ""
@@ -75,7 +75,7 @@ def test_hidden_subscribers_and_resync_keeps_history(youtube, brand):
 
 def test_rejected_key_is_stored_as_channel_error(youtube, brand, monkeypatch):
     url = f"/api/brands/{brand['id']}/channels"
-    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own"}).json()
+    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own", "platform": "youtube"}).json()
     monkeypatch.setattr(fake_youtube, "handler", lambda request: fake_youtube.httpx.Response(403, json={}))
     fake_youtube.install(youtube.app)
     after = youtube.post(f"{url}/{channel['id']}/sync").json()
@@ -85,7 +85,7 @@ def test_rejected_key_is_stored_as_channel_error(youtube, brand, monkeypatch):
 
 def test_delete_channel_removes_videos(youtube, brand):
     url = f"/api/brands/{brand['id']}/channels"
-    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own"}).json()
+    channel = youtube.post(url, json={"address": "@kawatestowa", "role": "own", "platform": "youtube"}).json()
     assert youtube.delete(f"{url}/{channel['id']}").status_code == 204
     assert youtube.get(url).json() == []
     assert youtube.get(f"{url}/{channel['id']}/videos").status_code == 404
@@ -115,3 +115,10 @@ def test_rejects_instagram_post_link(client, brand):
     url = f"/api/brands/{brand['id']}/channels"
     response = client.post(url, json={"address": "https://www.instagram.com/p/abc123/", "role": "competitor", "platform": "instagram"})
     assert response.status_code == 422
+
+
+def test_platform_is_detected_from_link(client, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    profile = client.post(url, json={"address": "https://www.tiktok.com/@nowy.konkurent", "role": "competitor"}).json()
+    assert profile["platform"] == "tiktok"
+    assert client.post(url, json={"address": "@samanazwa", "role": "competitor"}).status_code == 422

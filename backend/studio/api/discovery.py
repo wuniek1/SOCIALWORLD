@@ -1,12 +1,13 @@
-"""Wyszukiwanie konkurencji: kierunek wyszukiwania, uruchomienie, wyniki i pomijanie."""
+"""Wyszukiwarka konkurencji dla wszystkich serwisów: kierunek, uruchomienie, wyniki, pomijanie."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from studio.api.deps import BrandDep, SessionDep, YouTubeDep
-from studio.models import DiscoveryCandidate, now
+from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
+from studio.models import CompetitorCandidate, now
 from studio.services import discovery
-from studio.services.youtube import YouTubeError
+from studio.services.claude import ClaudeClient
+from studio.services.youtube import YouTubeClient
 
 router = APIRouter(prefix="/api/brands/{brand_id}/discovery", tags=["discovery"])
 
@@ -25,7 +26,7 @@ class ProfileIn(BaseModel):
     def _phrases(cls, value: list[str]) -> list[str]:
         cleaned = list(dict.fromkeys(phrase.strip() for phrase in value if phrase.strip()))
         if not cleaned:
-            raise ValueError("Wpisz co najmniej jedną frazę.")
+            raise ValueError("Wpisz, czego szukasz.")
         if any(len(phrase) > 80 for phrase in cleaned):
             raise ValueError("Fraza może mieć najwyżej 80 znaków.")
         return cleaned
@@ -39,7 +40,7 @@ class ProfileIn(BaseModel):
 
 
 def _profile_view(profile) -> dict:
-    return {**profile.model_dump(), "estimated_cost": discovery.estimated_cost(len(profile.phrases))}
+    return {**profile.model_dump(), "youtube_cost": discovery.youtube_cost(len(profile.phrases))}
 
 
 @router.get("")
@@ -50,7 +51,7 @@ def get_profile(brand: BrandDep, session: SessionDep) -> dict:
 @router.put("")
 def save_profile(data: ProfileIn, brand: BrandDep, session: SessionDep) -> dict:
     if data.max_subscribers and data.max_subscribers < data.min_subscribers:
-        raise HTTPException(422, "Największa wielkość kanału musi być większa od najmniejszej.")
+        raise HTTPException(422, "Największa wielkość konta musi być większa od najmniejszej.")
     profile = discovery.profile_for(session, brand)
     for field, value in data.model_dump().items():
         setattr(profile, field, value)
@@ -62,24 +63,29 @@ def save_profile(data: ProfileIn, brand: BrandDep, session: SessionDep) -> dict:
 
 
 @router.post("/run")
-def run(brand: BrandDep, session: SessionDep, youtube: YouTubeDep) -> list[dict]:
+def run(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> dict:
+    youtube_key = connected_secret(session, box, "youtube")
+    claude_key = connected_secret(session, box, "anthropic")
+    if not youtube_key and not claude_key:
+        raise HTTPException(409, "Podłącz w Integracjach Claude albo YouTube, żeby wyszukiwać konkurencję.")
     profile = discovery.profile_for(session, brand)
-    if not profile.phrases:
-        raise HTTPException(422, "Najpierw zapisz kierunek wyszukiwania z co najmniej jedną frazą.")
-    try:
-        candidates = [candidate.model_dump() for candidate in discovery.run(session, brand, profile, youtube)]
-    except YouTubeError as error:
-        raise HTTPException(422, str(error)) from error
+    with request.app.state.http() as http:
+        result = discovery.run(
+            session, brand, profile,
+            YouTubeClient(youtube_key, http) if youtube_key else None,
+            ClaudeClient(claude_key, http) if claude_key else None,
+        )
+        response = {"candidates": [c.model_dump() for c in result.candidates], "notes": result.notes}
     session.commit()
-    return candidates
+    return response
 
 
 @router.get("/results")
-def results(brand: BrandDep, session: SessionDep) -> list[DiscoveryCandidate]:
+def results(brand: BrandDep, session: SessionDep) -> list[CompetitorCandidate]:
     return discovery.results(session, brand.id)
 
 
-@router.post("/dismiss/{external_id}", status_code=204)
-def dismiss(external_id: str, brand: BrandDep, session: SessionDep) -> None:
-    discovery.dismiss(session, brand.id, external_id)
+@router.post("/dismiss/{platform}/{external_id}", status_code=204)
+def dismiss(platform: str, external_id: str, brand: BrandDep, session: SessionDep) -> None:
+    discovery.dismiss(session, brand.id, platform, external_id)
     session.commit()

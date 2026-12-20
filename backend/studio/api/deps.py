@@ -9,6 +9,7 @@ from sqlmodel import Session
 
 from studio.models import Brand, Credential
 from studio.services.secrets import SecretBox
+from studio.services.claude import ClaudeClient
 from studio.services.youtube import YouTubeClient
 
 
@@ -34,13 +35,20 @@ def get_brand(brand_id: str, session: SessionDep) -> Brand:
 BrandDep = Annotated[Brand, Depends(get_brand)]
 
 
+def connected_secret(session: Session, box: SecretBox, provider: str) -> str | None:
+    credential = session.get(Credential, provider)
+    if credential is None or credential.status != "connected":
+        return None
+    return box.open(credential.secret)
+
+
 @contextmanager
 def youtube_client(request: Request, session: Session, box: SecretBox) -> Iterator[YouTubeClient]:
-    credential = session.get(Credential, "youtube")
-    if credential is None or credential.status != "connected":
+    secret = connected_secret(session, box, "youtube")
+    if secret is None:
         raise HTTPException(409, "Podłącz YouTube w Integracjach, żeby pobierać dane kanałów.")
     with request.app.state.http() as http:
-        yield YouTubeClient(box.open(credential.secret), http)
+        yield YouTubeClient(secret, http)
 
 
 def get_youtube(request: Request, session: SessionDep, box: SecretBoxDep):

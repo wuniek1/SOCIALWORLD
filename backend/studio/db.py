@@ -4,9 +4,9 @@ from collections.abc import Iterator
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, create_engine
 
-from studio import models  # noqa: F401  rejestruje tabele
+from studio import migrations, models  # noqa: F401  models rejestruje tabele
 
 
 def make_engine(url: str) -> Engine:
@@ -16,7 +16,7 @@ def make_engine(url: str) -> Engine:
     def _enable_foreign_keys(connection, _record):
         connection.execute("PRAGMA foreign_keys=ON")
 
-    SQLModel.metadata.create_all(engine)
+    migrations.apply(engine)
     return engine
 
 

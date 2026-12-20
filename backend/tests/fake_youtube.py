@@ -69,5 +69,13 @@ def handler(request: httpx.Request) -> httpx.Response:
     return httpx.Response(404)
 
 
+def route(request: httpx.Request) -> httpx.Response:
+    from tests import fake_claude
+
+    if request.url.host == "api.anthropic.com":
+        return fake_claude.handler(request)
+    return handler(request)
+
+
 def install(app) -> None:
-    app.state.http = lambda: httpx.Client(transport=httpx.MockTransport(handler))
+    app.state.http = lambda: httpx.Client(transport=httpx.MockTransport(lambda request: route(request)))

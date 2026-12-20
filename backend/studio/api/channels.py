@@ -7,7 +7,7 @@ from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, YouTubeDep, yout
 from studio.catalog.process import PLATFORM_DATA
 from studio.models import Channel
 from studio.services import channels as service
-from studio.services.social import ProfileError
+from studio.services.social import ProfileError, detect_platform
 from studio.services.youtube import YouTubeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/channels", tags=["channels"])
@@ -17,7 +17,7 @@ NOTES = {item.key: item.note for item in PLATFORM_DATA}
 class ChannelIn(BaseModel):
     address: str = Field(min_length=2, max_length=300)
     role: str = Field(pattern="^(own|competitor)$")
-    platform: str = Field(default="youtube", pattern="^(youtube|instagram|tiktok|facebook|linkedin)$")
+    platform: str | None = Field(default=None, pattern="^(youtube|instagram|tiktok|facebook|linkedin)$")
 
 
 def _channel(session: SessionDep, brand_id: str, channel_id: int) -> Channel:
@@ -34,12 +34,15 @@ def list_channels(brand: BrandDep, session: SessionDep, platform: str | None = N
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> Channel:
+    platform = data.platform or detect_platform(data.address)
+    if platform is None:
+        raise HTTPException(422, "Nie rozpoznaję serwisu. Wklej pełny link do profilu albo wybierz serwis.")
     try:
-        if data.platform == "youtube":
+        if platform == "youtube":
             with youtube_client(request, session, box) as youtube:
                 channel = service.add_channel(session, brand, data.address, data.role, youtube)
         else:
-            channel = service.add_profile(session, brand, data.platform, data.address, data.role)
+            channel = service.add_profile(session, brand, platform, data.address, data.role)
     except (YouTubeError, ProfileError) as error:
         raise HTTPException(422, str(error)) from error
     session.commit()

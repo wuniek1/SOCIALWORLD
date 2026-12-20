@@ -57,10 +57,10 @@ class PlatformData:
 
 PLATFORM_DATA: tuple[PlatformData, ...] = (
     PlatformData("youtube", "YouTube Data API", True, ""),
-    PlatformData("instagram", "Apify", False, "Automatyczne dane i wyszukiwanie przez Apify pojawią się w wersji 0.8.4."),
-    PlatformData("tiktok", "Apify", False, "Automatyczne dane i wyszukiwanie przez Apify pojawią się w wersji 0.8.4."),
-    PlatformData("facebook", "Apify", False, "Automatyczne dane przez Apify pojawią się w wersji 0.8.4."),
-    PlatformData("linkedin", "ręcznie", False, "LinkedIn nie udostępnia danych o cudzych profilach. Profile służą do obserwacji."),
+    PlatformData("instagram", "Apify", False, "Konta znajdzie wyszukiwarka. Liczby obserwujących i statystyki postów (przez Apify) dojdą w kolejnej wersji."),
+    PlatformData("tiktok", "Apify", False, "Konta znajdzie wyszukiwarka. Liczby obserwujących i statystyki postów (przez Apify) dojdą w kolejnej wersji."),
+    PlatformData("facebook", "Apify", False, "Konta znajdzie wyszukiwarka. Statystyki stron (przez Apify) dojdą w kolejnej wersji."),
+    PlatformData("linkedin", "ręcznie", False, "LinkedIn nie udostępnia statystyk cudzych profili. Konta służą do obserwacji."),
 )
 FORMAT_KEYS = {option.key for option in FORMATS}
 

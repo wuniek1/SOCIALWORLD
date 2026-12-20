@@ -22,7 +22,7 @@ CATEGORIES = {
 
 PROVIDERS: tuple[Provider, ...] = (
     Provider("anthropic", "Claude (Anthropic)", "ai",
-             "Pisanie, recenzje, research w sieci.",
+             "Wyszukiwanie konkurencji w całym internecie, pisanie i research.",
              "Klucz API zaczynający się od sk-ant-.",
              "https://console.anthropic.com/settings/keys", required=True),
     Provider("openai", "ChatGPT (OpenAI)", "ai",

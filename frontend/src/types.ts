@@ -132,20 +132,24 @@ export type DiscoveryProfile = {
   min_subscribers: number;
   max_subscribers: number;
   last_run_at: string | null;
-  estimated_cost: number;
+  youtube_cost: number;
 };
 
 export type Candidate = {
+  platform: string;
   external_id: string;
   title: string;
   handle: string;
+  url: string;
   thumbnail_url: string;
-  subscribers: number | null;
-  matched_videos: number;
-  matched_views: number;
-  best_video_id: string;
-  best_video_title: string;
-  best_video_views: number;
+  followers: number | null;
   reach_ratio: number | null;
-  phrases: string[];
+  best_content_title: string;
+  best_content_url: string;
+  best_content_views: number | null;
+  content_types: string[];
+  reason: string;
+  source: "web" | "youtube" | "web+youtube";
 };
+
+export type SearchResult = { candidates: Candidate[]; notes: string[] };

@@ -145,32 +145,41 @@ class DiscoveryProfile(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now)
 
 
-class DiscoveryCandidate(SQLModel, table=True):
-    """Kanał znaleziony w ostatnim wyszukiwaniu."""
+class CompetitorCandidate(SQLModel, table=True):
+    """Konto znalezione w ostatnim wyszukiwaniu konkurencji, w dowolnym serwisie."""
 
-    __table_args__ = (UniqueConstraint("brand_id", "external_id"),)
+    __table_args__ = (UniqueConstraint("brand_id", "platform", "external_id"),)
 
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
-    platform: str = "youtube"
+    platform: str
     external_id: str
     title: str
     handle: str = ""
+    url: str = ""
     thumbnail_url: str = ""
-    subscribers: int | None = None
-    matched_videos: int = 0
-    matched_views: int = 0
-    best_video_id: str = ""
-    best_video_title: str = ""
-    best_video_views: int = 0
+    followers: int | None = None
     reach_ratio: float | None = None
-    phrases: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    best_content_title: str = ""
+    best_content_url: str = ""
+    best_content_views: int | None = None
+    content_types: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    reason: str = ""
+    source: str
+    rank: int = 0
 
 
 class DismissedChannel(SQLModel, table=True):
+    """Konto pominięte w wynikach. Klucz ma postać serwis:identyfikator."""
+
     __table_args__ = (UniqueConstraint("brand_id", "external_id"),)
 
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
     external_id: str
     created_at: datetime = Field(default_factory=now)
+
+
+class AppliedMigration(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    applied_at: datetime = Field(default_factory=now)
