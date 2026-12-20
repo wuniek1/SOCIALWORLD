@@ -13,6 +13,7 @@ export type Agent = {
   formats: string[];
   collaboration: string;
   skills: string[];
+  when_needed: string;
 };
 
 export type Skill = { key: string; name: string; summary: string; agents: string[] };

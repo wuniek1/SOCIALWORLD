@@ -39,3 +39,8 @@ def test_add_agent_from_catalog_once(client, brand):
 def test_rejects_unknown_skill(client, brand):
     response = client.patch(f"/api/brands/{brand['id']}/team/copywriter", json={"skills": ["magic"]})
     assert response.status_code == 422
+
+
+def test_catalog_explains_when_performance_analyst_is_needed(client):
+    agents = {agent["key"]: agent for agent in client.get("/api/catalog").json()["agents"]}
+    assert "publikacje" in agents["performance_analyst"]["when_needed"]

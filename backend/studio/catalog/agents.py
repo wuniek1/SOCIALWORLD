@@ -39,6 +39,7 @@ class Agent:
     formats: frozenset[str] = frozenset()
     collaboration: str = "single"
     skills: tuple[str, ...] = ()
+    when_needed: str = ""
 
 
 AGENTS: tuple[Agent, ...] = (
@@ -56,7 +57,8 @@ AGENTS: tuple[Agent, ...] = (
           core=True, collaboration="two_proposals", skills=("viral_score",)),
     Agent("performance_analyst", "Analityk wyników", "Performance Analyst", "insight",
           "Czyta wyniki Twoich publikacji i uczy zespół, co działa.",
-          "Karuzele mają 2 razy więcej zapisów niż pojedyncze posty."),
+          "Karuzele mają 2 razy więcej zapisów niż pojedyncze posty.",
+          when_needed="Przydaje się, gdy marka ma już pierwsze publikacje do analizy."),
     Agent("creative_director", "Dyrektor kreatywny", "Creative Director", "concept",
           "Wymyśla koncepcje i pilnuje spójności kreatywnej.",
           "Seria „Minuta z mistrzem”: jeden trik w 30 sekund, zawsze ten sam kadr otwierający.",

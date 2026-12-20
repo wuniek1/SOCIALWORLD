@@ -234,3 +234,7 @@ input::placeholder, textarea::placeholder { color: #6b7783; }
   .agent-row, .memory-list li { grid-template-columns: 1fr auto; }
   .inline-form { flex-direction: column; align-items: stretch; }
 }
+
+.agent-available { grid-template-columns: 1fr auto; }
+.agent-available .agent-main { opacity: 1; }
+.agent-reason { font-size: 0.95rem; font-style: italic; }

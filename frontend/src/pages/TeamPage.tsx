@@ -28,54 +28,51 @@ export function TeamPage() {
     }
   }
 
-  const inTeam = new Set(team.map((member) => member.agent_key));
-  const available = agents.filter((agent) => !inTeam.has(agent.key));
+  const memberOf = (key: string) => team.find((member) => member.agent_key === key);
   const active = team.filter((member) => member.enabled).length;
 
   return (
     <>
       <PageHeader title="Zespół"
-        lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń zespołu działa zawsze.`} />
+        lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń zespołu działa zawsze. Brakujące role dodasz w każdej grupie.`} />
       {actionError && <ErrorNotice message={actionError} />}
 
-      {groups.map((group) => {
-        const members = team.filter((member) => agents.find((a) => a.key === member.agent_key)?.group === group.key);
-        if (members.length === 0) return null;
-        return (
-          <section key={group.key} className="card">
-            <h2>{group.name}</h2>
-            <ul className="agent-list">
-              {members.map((member) => (
-                <AgentRow key={member.agent_key} member={member} agent={agents.find((a) => a.key === member.agent_key)!}
-                  onChange={(change) => run(() => api.updateAgent(brand.id, member.agent_key, change), replace)}
-                  onReset={() => run(() => api.resetAgent(brand.id, member.agent_key), replace)} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-
-      {available.length > 0 && (
-        <section className="card">
-          <h2>Dodaj z katalogu</h2>
-          <p className="field-hint">Role, których marka jeszcze nie używa.</p>
+      {groups.map((group) => (
+        <section key={group.key} className="card">
+          <h2>{group.name}</h2>
           <ul className="agent-list">
-            {available.map((agent) => (
-              <li key={agent.key} className="agent-row">
-                <div className="agent-main">
-                  <strong>{agent.name}</strong>
-                  <span>{agent.duty}</span>
-                </div>
-                <Button variant="secondary"
-                  onClick={() => run(() => api.addAgent(brand.id, agent.key), (member) => setTeam([...team, member]))}>
-                  Dodaj
-                </Button>
-              </li>
-            ))}
+            {agents.filter((agent) => agent.group === group.key).map((agent) => {
+              const member = memberOf(agent.key);
+              return member ? (
+                <AgentRow key={agent.key} member={member} agent={agent}
+                  onChange={(change) => run(() => api.updateAgent(brand.id, agent.key, change), replace)}
+                  onReset={() => run(() => api.resetAgent(brand.id, agent.key), replace)} />
+              ) : (
+                <AvailableRow key={agent.key} agent={agent}
+                  onAdd={() => run(() => api.addAgent(brand.id, agent.key), (added) => setTeam([...team, added]))} />
+              );
+            })}
           </ul>
         </section>
-      )}
+      ))}
     </>
+  );
+}
+
+function AvailableRow({ agent, onAdd }: { agent: Agent; onAdd: () => void }) {
+  const { formats } = useCatalog();
+  const neededFor = formats.filter((format) => agent.formats.includes(format.key)).map((format) => format.name);
+  const reason = agent.when_needed || `Przydaje się przy: ${neededFor.join(", ")}.`;
+
+  return (
+    <li className="agent-row agent-available">
+      <div className="agent-main">
+        <strong>{agent.name} <Badge>Poza zespołem</Badge></strong>
+        <span>{agent.duty}</span>
+        <span className="agent-reason">{reason}</span>
+      </div>
+      <Button variant="secondary" onClick={onAdd}>Dodaj do zespołu</Button>
+    </li>
   );
 }
 
