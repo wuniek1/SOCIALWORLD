@@ -45,3 +45,7 @@ npm run build                                  # buduje frontend/dist serwowany 
 ```
 
 Zasada repozytorium: błąd poprawiamy u źródła, nie dopisujemy obejść obok starego kodu.
+
+## Licencja
+
+Wszelkie prawa zastrzeżone (All rights reserved). Szczegóły w pliku [LICENSE](LICENSE).
