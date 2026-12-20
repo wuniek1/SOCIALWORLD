@@ -10,17 +10,9 @@ echo "%~dp0" | find /i "\Temp\" >nul && (
 )
 
 if not exist "frontend\dist\index.html" (
-  where npm >nul 2>nul || (
-    echo Brakuje gotowego interfejsu. Pobierz paczke AI-Brand-Studio-*.zip z zakladki Releases:
-    echo https://github.com/wuniek1/SOCIALWORLD/releases
-    echo Nie uzywaj przycisku "Code - Download ZIP", bo nie zawiera zbudowanego interfejsu.
-    goto fail
-  )
-  echo Buduje interfejs. To potrwa minute.
-  pushd frontend
-  call npm ci --no-audit --no-fund || (popd & goto fail)
-  call npm run build || (popd & goto fail)
-  popd
+  echo Brakuje plikow programu. Pobierz ponownie:
+  echo https://github.com/wuniek1/SOCIALWORLD/archive/refs/heads/main.zip
+  goto fail
 )
 
 set "PY=py -3"

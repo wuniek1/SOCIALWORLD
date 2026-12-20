@@ -6,14 +6,9 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 ## Uruchomienie (Windows)
 
 1. Zainstaluj [Python 3.11+](https://www.python.org/downloads/) i zaznacz „Add Python to PATH”.
-2. Pobierz `AI-Brand-Studio-*.zip` z [Releases](https://github.com/wuniek1/SOCIALWORLD/releases).
-   Przycisk „Code → Download ZIP” daje sam kod, bez zbudowanego interfejsu.
+2. Pobierz program: zielony przycisk **Code → Download ZIP** albo [ten link](https://github.com/wuniek1/SOCIALWORLD/archive/refs/heads/main.zip).
 3. Kliknij ZIP prawym przyciskiem → „Wyodrębnij wszystkie” do zwykłego folderu, np. `Dokumenty\AI Brand Studio`.
 4. Kliknij dwukrotnie `START.cmd`. Przy pierwszym uruchomieniu program pobierze biblioteki.
-
-Jeśli masz zainstalowany Node.js, `START.cmd` zbuduje interfejs sam, także z kodu pobranego z GitHuba.
-
-Nowa paczka powstaje automatycznie po opublikowaniu wydania: Releases → Draft a new release → tag np. `v0.8.1` → Publish release. Po około 2 minutach ZIP pojawia się w wydaniu.
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
@@ -47,7 +42,7 @@ cd backend && pip install -e ".[dev]" && pytest
 uvicorn studio.main:create_app --factory --port 8765 --reload
 
 cd frontend && npm install && npm run dev     # http://localhost:5173, API przez proxy
-npm run build                                  # buduje frontend/dist serwowany przez backend
+npm run build                                  # buduje frontend/dist; commituj go razem ze zmianami w src
 ```
 
 Zasada repozytorium: błąd poprawiamy u źródła, nie dopisujemy obejść obok starego kodu.

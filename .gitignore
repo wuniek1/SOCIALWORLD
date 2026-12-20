@@ -5,5 +5,4 @@ __pycache__/
 *.egg-info/
 data/
 node_modules/
-frontend/dist/
 dist-zip/

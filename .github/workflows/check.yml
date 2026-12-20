@@ -1,0 +1,32 @@
+name: Testy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testy backendu
+        run: |
+          pip install -e "backend[dev]"
+          pytest backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Interfejs w repozytorium jest aktualny
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          git diff --exit-code -- dist || (echo "Uruchom npm run build i dodaj frontend/dist do commita." && exit 1)
