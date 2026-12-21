@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -76,7 +78,6 @@ def test_invalid_form_is_sent_back_as_tool_error_and_corrected():
     class Form(BaseModel):
         items: list[str]
 
-    requests = []
     replies = [
         {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "c1", "name": "zapisz",
                                                  "input": {"items": "<invoke>…</invoke>"}}]},
@@ -84,14 +85,57 @@ def test_invalid_form_is_sent_back_as_tool_error_and_corrected():
                                                  "input": {"items": ["a", "b"]}}]},
     ]
 
-    def reply(request):
-        import json as _json
-        requests.append(_json.loads(request.content))
-        return httpx.Response(200, json=replies[len(requests) - 1])
-
-    claude = ClaudeClient("sk-ant-x", httpx.Client(transport=httpx.MockTransport(reply)))
+    claude, requests = _recording_client(replies)
     form, _ = claude.structured("system", "prompt", "zapisz", "opis", SCHEMA, Form.model_validate)
     assert form.items == ["a", "b"]
     correction = requests[1]["messages"][-1]["content"][0]
     assert correction["type"] == "tool_result" and correction["tool_use_id"] == "c1" and correction["is_error"]
     assert "items" in correction["content"]
+
+
+def _recording_client(replies: list[dict]) -> tuple[ClaudeClient, list[dict]]:
+    requests: list[dict] = []
+
+    def reply(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=replies[len(requests) - 1])
+
+    return ClaudeClient("sk-ant-x", httpx.Client(transport=httpx.MockTransport(reply))), requests
+
+
+def test_split_form_gets_a_result_for_every_call():
+    """Model podzielił formularz na kilka wywołań: każde musi dostać tool_result, inaczej API zwraca 400."""
+    from pydantic import BaseModel
+
+    class Form(BaseModel):
+        a: str
+        b: str
+
+    split = [{"type": "tool_use", "id": f"c{i}", "name": "zapisz", "input": part}
+             for i, part in enumerate([{"a": "x"}, {"b": "y"}, {"a": "x"}, {"b": "y"}])]
+    claude, requests = _recording_client([
+        {"stop_reason": "tool_use", "content": [{"type": "text", "text": "Zapisuję."}, *split]},
+        {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "d1", "name": "zapisz",
+                                                 "input": {"a": "x", "b": "y"}}]},
+    ])
+    form, _ = claude.structured("system", "prompt", "zapisz", "opis", SCHEMA, Form.model_validate)
+    assert (form.a, form.b) == ("x", "y")
+    results = requests[1]["messages"][-1]["content"]
+    assert [r["tool_use_id"] for r in results] == ["c0", "c1", "c2", "c3"]
+    assert all(r["type"] == "tool_result" and r["is_error"] for r in results)
+    assert "4 razy" in results[0]["content"] and "jeden raz" in results[0]["content"]
+    assert "jednym wywołaniem" in requests[0]["messages"][0]["content"]
+
+
+def test_first_valid_call_among_several_wins():
+    from pydantic import BaseModel
+
+    class Form(BaseModel):
+        a: str
+
+    claude, requests = _recording_client([{"stop_reason": "tool_use", "content": [
+        {"type": "tool_use", "id": "c1", "name": "zapisz", "input": {"b": 1}},
+        {"type": "tool_use", "id": "c2", "name": "zapisz", "input": {"a": "ok"}},
+    ]}])
+    form, _ = claude.structured("system", "prompt", "zapisz", "opis", SCHEMA, Form.model_validate)
+    assert form.a == "ok" and len(requests) == 1

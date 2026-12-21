@@ -108,7 +108,8 @@ class ClaudeClient:
         Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
         tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.
         """
-        instruction = f"Odpowiedz wyłącznie wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu."
+        instruction = (f"Odpowiedz wyłącznie jednym wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu. "
+                       "Nie dziel danych na kilka wywołań.")
         messages = [{"role": "user", "content": f"{prompt}\n\n{instruction}"}]
         tools = [{"name": tool_name, "description": description, "input_schema": schema}]
         input_tokens = output_tokens = 0
@@ -127,21 +128,23 @@ class ClaudeClient:
             if body.get("stop_reason") == "max_tokens":
                 raise StructuredError("Odpowiedź była za długa i została ucięta.", completion)
 
-            call = next((block for block in content
-                         if block.get("type") == "tool_use" and block.get("name") == tool_name), None)
-            data = call["input"] if call else first_json(
-                "".join(block.get("text", "") for block in content if block.get("type") == "text"))
-            if data is not None:
+            calls = [block for block in content if block.get("type") == "tool_use"]
+            candidates = [call["input"] for call in calls if call.get("name") == tool_name] or [
+                first_json("".join(block.get("text", "") for block in content if block.get("type") == "text"))]
+            for data in (item for item in candidates if item is not None):
                 try:
                     return parse(data), completion
                 except (ValidationError, ValueError) as error:
                     problem = _short_errors(error)
-            reply = (
-                [{"type": "tool_result", "tool_use_id": call["id"], "is_error": True,
-                  "content": f"Formularz nie przeszedł sprawdzenia: {problem} Wywołaj {tool_name} ponownie, "
-                             "z poprawnymi danymi. Listy przekazuj jako tablice JSON obiektów, nie jako tekst."}]
-                if call else instruction
-            )
+            if len(calls) > 1:
+                problem = f"Wywołano formularz {len(calls)} razy. {problem}"
+            # API wymaga odpowiedzi (tool_result) na każde wywołanie narzędzia z poprzedniej wiadomości.
+            reply = [
+                {"type": "tool_result", "tool_use_id": call["id"], "is_error": True,
+                 "content": f"Formularz nie przeszedł sprawdzenia: {problem} Wywołaj {tool_name} ponownie, jeden raz, "
+                            "z kompletnymi i poprawnymi danymi. Listy przekazuj jako tablice JSON obiektów, nie jako tekst."}
+                for call in calls
+            ] or instruction
             messages = [*messages, {"role": "assistant", "content": content or [{"type": "text", "text": "…"}]},
                         {"role": "user", "content": reply}]
         raise StructuredError(f"Model nie wypełnił poprawnie formularza: {problem}", completion)

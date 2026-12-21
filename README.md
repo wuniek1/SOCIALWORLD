@@ -1,4 +1,4 @@
-# AI Brand Studio 0.15.1
+# AI Brand Studio 0.15.2
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.15.1
+## Co działa w 0.15.2
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -64,7 +64,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   i przypomnienia o odpowiedzialnej komunikacji. Liczby pochodzą z danych aplikacji; tematy bez źródła https są pomijane.
   Raport powstaje w dwóch etapach: research z wyszukiwaniem w sieci (notatki), potem formularz ze schematem JSON
   (narzędzie zapisz_raport, bez wymuszania tool_choice, którego część modeli nie obsługuje; błędny formularz wraca
-  do modelu z opisem błędu, najwyżej 3 próby). Wynik zawsze przechodzi walidację schematu. Nieudana próba zapisuje surową odpowiedź w data/logs,
+  do modelu z opisem błędu, najwyżej 3 próby; gdy model podzieli formularz na kilka wywołań, każde dostaje odpowiedź, a Studio bierze pierwsze poprawne). Wynik zawsze przechodzi walidację schematu. Nieudana próba zapisuje surową odpowiedź w data/logs,
   a błąd API pokazuje wyjaśnienie Claude i zapisuje diagnostykę (model, narzędzia, odpowiedź API; bez klucza).
 - Agenci pracują na instrukcjach zapisanych jako dane: Brand DNA + pamięć marki + instrukcja roli + włączone skille.
   Każde wywołanie modelu zapisuje zużycie tokenów i wyszukiwań.
