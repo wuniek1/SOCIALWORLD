@@ -222,16 +222,17 @@ class Report(SQLModel, table=True):
 
 
 class TopicSettings(SQLModel, table=True):
-    """Ustawienia codziennego przeglądu tematów marki."""
+    """Ustawienia cotygodniowego przeglądu tematów marki."""
 
     brand_id: str = Field(foreign_key="brand.id", primary_key=True)
-    daily: bool = True
-    daily_time: str = "07:30"
+    weekly: bool = True
+    weekday: int = 0  # 0 = poniedziałek
+    time: str = "07:30"
     focus: str = ""
 
 
 class TopicRun(SQLModel, table=True):
-    """Jeden przegląd tematów: ręczny albo poranny, z podsumowaniem rynku."""
+    """Jeden przegląd tematów: ręczny albo zaplanowany, z podsumowaniem rynku."""
 
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
@@ -326,7 +327,7 @@ class RefreshSettings(SQLModel, table=True):
     """Samoczynne odświeżanie danych kont marki (własnych i konkurencji)."""
 
     brand_id: str = Field(foreign_key="brand.id", primary_key=True)
-    frequency: str = "off"
+    days: list[int] = Field(default_factory=list, sa_column=Column(JSON))  # dni tygodnia, 0 = poniedziałek
     time: str = "06:00"
     last_run_at: datetime | None = None
     last_result: str = ""

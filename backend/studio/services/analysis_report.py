@@ -21,6 +21,8 @@ from studio.services.prompts import system_prompt
 
 PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 
+RESEARCH_SEARCHES = 5  # więcej wyszukiwań dokłada głównie koszt (wyniki trafiają do zapytania), nie wnioski
+
 
 class ReportError(Exception):
     """Błąd z komunikatem, który można pokazać użytkownikowi."""
@@ -206,7 +208,7 @@ def check_ready(session: Session, brand: Brand) -> None:
 def write(session: Session, brand: Brand, brain: Brain, log_dir: Path) -> tuple[ReportContent, dict]:
     data = collect(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
-    research = brain.complete(system, research_prompt(data), max_searches=8,
+    research = brain.complete(system, research_prompt(data), max_searches=RESEARCH_SEARCHES,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "analysis_research", research)
 

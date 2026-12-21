@@ -500,3 +500,8 @@ td a { font-weight: 600; }
 .scene-frame { width: 96px; border-radius: 6px; border: 1px solid var(--line); display: block; }
 .video-scenes li p { margin: 0.35rem 0; }
 .video-scenes .badge { margin-left: 0.5rem; }
+
+.weekday-picker { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; font: inherit; }
+.chip-on { background: var(--accent); color: #fff; border-color: transparent; }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }

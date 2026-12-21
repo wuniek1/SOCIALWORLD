@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../api";
 import type { BrandContext } from "../components/Layout";
 import { Badge, Button, ErrorNotice, Field, Loading, PageHeader, Toggle } from "../components/ui";
-import { formatDateTime } from "../format";
+import { formatDateTime, WEEKDAYS } from "../format";
 import { useLoad } from "../useLoad";
 import type { Topic, TopicRun, TopicSettings, TopicStatus } from "../types";
 
@@ -98,7 +98,7 @@ export function TopicsPage() {
       </div>
 
       {shown.length === 0 && (
-        <p className="muted">{view === "new" ? "Brak nowych tematów. Kliknij „Szukaj teraz” albo poczekaj na poranny przegląd." : "Pusto."}</p>
+        <p className="muted">{view === "new" ? "Brak nowych tematów. Kliknij „Szukaj teraz” albo poczekaj na cotygodniowy przegląd." : "Pusto."}</p>
       )}
       <div className="topic-list">
         {shown.map((topic) => <TopicCard key={topic.id} topic={topic} onMove={(status) => move(topic, status)} />)}
@@ -115,7 +115,7 @@ function RunStatus({ run }: { run: TopicRun | null }) {
   return (
     <section className="card market">
       <p className="kicker">
-        {run.trigger === "schedule" ? "Poranny przegląd" : "Przegląd"} z {formatDateTime(run.finished_at ?? run.started_at)}
+        {run.trigger === "schedule" ? "Zaplanowany przegląd" : "Przegląd"} z {formatDateTime(run.finished_at ?? run.started_at)}
       </p>
       {run.status === "failed" && <ErrorNotice message={run.error} />}
       {run.market_summary && <><h2>Rynek teraz</h2><p>{run.market_summary}</p></>}
@@ -144,18 +144,27 @@ function ScheduleSettings({ brandId }: { brandId: string }) {
 
   return (
     <details className="more-options card">
-      <summary>Poranny przegląd: {data.daily ? `codziennie o ${data.daily_time}` : "wyłączony"}</summary>
+      <summary>Przegląd tematów: {data.weekly ? `co tydzień, ${WEEKDAYS[data.weekday]} o ${data.time}` : "tylko ręcznie"}</summary>
       <form onSubmit={save} noValidate>
         <div className="row">
-          <Toggle label="Codzienny przegląd" checked={data.daily} onChange={(daily) => set({ daily })} />
+          <Toggle label="Przegląd raz w tygodniu" checked={data.weekly} onChange={(weekly) => set({ weekly })} />
+          <label className="field">
+            <span className="field-label">Dzień</span>
+            <select value={data.weekday} disabled={!data.weekly} onChange={(e) => set({ weekday: Number(e.target.value) })}>
+              {WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}
+            </select>
+          </label>
           <label className="field time-field">
             <span className="field-label">Godzina</span>
-            <input type="time" value={data.daily_time} onChange={(e) => set({ daily_time: e.target.value })} />
+            <input type="time" value={data.time} disabled={!data.weekly} onChange={(e) => set({ time: e.target.value })} />
           </label>
         </div>
         <Field label="Na czym się skupić? (opcjonalnie)" value={data.focus} onChange={(focus) => set({ focus })}
           maxLength={300} hint="Domyślnie Łowca szuka w niszy marki." placeholder="np. prezenty świąteczne, zdrowie, nowe ekspresy" />
-        <p className="field-hint">Przegląd ruszy, gdy Studio jest włączone o tej godzinie albo później tego dnia.</p>
+        <p className="field-hint">
+          Przegląd ruszy, gdy Studio jest włączone o tej godzinie albo później tego dnia. Raz w tygodniu wystarcza,
+          a każdy przegląd kosztuje (research w sieci i weryfikacja źródeł). Zawsze możesz też uruchomić go ręcznie.
+        </p>
         {error && <ErrorNotice message={error} />}
         <div className="row">
           <Button type="submit">Zapisz</Button>

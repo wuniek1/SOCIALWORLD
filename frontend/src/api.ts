@@ -161,7 +161,7 @@ export const api = {
   clearNotifications: () => request<NotificationFeed>("/api/notifications", json("DELETE")),
   removeNotification: (id: number) => request<NotificationFeed>(`/api/notifications/${id}`, json("DELETE")),
   refreshSettings: (id: string) => request<RefreshSettings>(`/api/brands/${id}/channels/refresh-settings`),
-  saveRefreshSettings: (id: string, data: { frequency: string; time: string }) =>
+  saveRefreshSettings: (id: string, data: { days: number[]; time: string }) =>
     request<RefreshSettings>(`/api/brands/${id}/channels/refresh-settings`, json("PUT", data)),
   production: (id: string) => request<ProductionOverview>(`/api/brands/${id}/production`),
   createProject: (id: string, data: ProjectInput) =>

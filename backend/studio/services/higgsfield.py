@@ -5,6 +5,7 @@ Płacimy tylko za udane zlecenia; koszt sprawdzamy wcześniej przez /estimate. P
 więc Studio od razu je pobiera.
 """
 
+import json
 import random
 import time
 
@@ -15,6 +16,7 @@ from studio.services.ai import AIError
 API = "https://api.higgsfield.ai"
 TERMINAL = {"completed", "failed", "nsfw", "canceled"}
 MAX_WAIT_SECONDS = 20 * 60
+ESTIMATE_KEYS = ("usd", "price_usd", "cost_usd", "price", "cost")
 
 
 class HiggsfieldError(AIError):
@@ -56,8 +58,17 @@ class HiggsfieldClient:
                                                       f"odpowiedź API: {response.text[:2000]}")
         return response.json()
 
-    def estimate(self, model: str, body: dict) -> float:
-        return float(self._call("POST", f"estimate/{model}", body).get("usd", 0) or 0)
+    def estimate(self, model: str, body: dict) -> tuple[float, str]:
+        """Cena zlecenia w USD (0, gdy Higgsfield jej nie podał) i surowa odpowiedź do diagnostyki."""
+        answer = self._call("POST", f"estimate/{model}", body)
+        for key in ESTIMATE_KEYS:
+            try:
+                usd = float(answer.get(key) or 0)
+            except (TypeError, ValueError):
+                continue
+            if usd > 0:
+                return usd, json.dumps(answer)[:2000]
+        return 0.0, json.dumps(answer)[:2000]
 
     def generate(self, model: str, body: dict, idempotency_key: str) -> str:
         """Zleca klip, czeka na wynik i zwraca adres pliku."""

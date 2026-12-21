@@ -1,14 +1,34 @@
 """Aktualizacja bazy z poprzednich wersji: kroki jednorazowe i brakujące kolumny."""
 
+from collections.abc import Callable
+
 from sqlalchemy import inspect, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 from sqlmodel import SQLModel
 
-STEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+
+def _weekly_schedules(connection: Connection) -> None:
+    """0.22.0: przegląd tematów raz w tygodniu (codzienny staje się poniedziałkowym), odświeżanie kont w wybrane dni
+    tygodnia (codzienne: poniedziałek i czwartek, cotygodniowe: poniedziałek). Stare kolumny znikają, bo nowe
+    wiersze ich nie wypełniają."""
+    columns = {table: {c["name"] for c in inspect(connection).get_columns(table)}
+               for table in ("topicsettings", "refreshsettings")}
+    if "daily" in columns["topicsettings"]:
+        connection.execute(text("UPDATE topicsettings SET weekly = daily, weekday = 0, time = daily_time"))
+        connection.execute(text("ALTER TABLE topicsettings DROP COLUMN daily"))
+        connection.execute(text("ALTER TABLE topicsettings DROP COLUMN daily_time"))
+    if "frequency" in columns["refreshsettings"]:
+        connection.execute(text("UPDATE refreshsettings SET days = CASE frequency WHEN 'daily' THEN '[0, 3]' "
+                                "WHEN 'weekly' THEN '[0]' ELSE '[]' END"))
+        connection.execute(text("ALTER TABLE refreshsettings DROP COLUMN frequency"))
+
+
+STEPS: tuple[tuple[str, tuple[str | Callable[[Connection], None], ...]], ...] = (
     ("0.8.4-unified-discovery", (
         "DROP TABLE IF EXISTS discoverycandidate",
         "UPDATE dismissedchannel SET external_id = 'youtube:' || external_id WHERE external_id NOT LIKE '%:%'",
     )),
+    ("0.22.0-weekly-schedules", (_weekly_schedules,)),
 )
 
 
@@ -46,6 +66,9 @@ def apply(engine: Engine) -> None:
             if step_id in done:
                 continue
             for statement in statements:
-                connection.execute(text(statement))
+                if callable(statement):
+                    statement(connection)
+                else:
+                    connection.execute(text(statement))
             connection.execute(text("INSERT INTO appliedmigration (id, applied_at) VALUES (:id, CURRENT_TIMESTAMP)"),
                                {"id": step_id})

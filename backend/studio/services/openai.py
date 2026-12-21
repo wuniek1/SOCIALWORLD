@@ -70,9 +70,12 @@ class OpenAIClient:
     def _searches(body: dict) -> int:
         return sum(1 for item in body.get("output", []) if item.get("type") == "web_search_call")
 
-    def research(self, instructions: str, prompt: str, web_search: bool = True) -> Completion:
+    def research(self, instructions: str, prompt: str, web_search: bool = True,
+                 search_context: str = "medium") -> Completion:
+        """search_context "low" bierze z wyszukiwania mniej tekstu: taniej, wystarcza do sprawdzenia źródeł."""
         body = self._respond(instructions, [{"role": "user", "content": prompt}],
-                             {"tools": [{"type": "web_search"}]} if web_search else {})
+                             {"tools": [{"type": "web_search", "search_context_size": search_context}]}
+                             if web_search else {})
         usage = body.get("usage", {})
         return Completion(self._text(body), self._model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
                           self._searches(body), provider="openai")

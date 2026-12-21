@@ -13,7 +13,7 @@ class Step:
 STEPS: tuple[Step, ...] = (
     Step("brand", "Marka", "Kim jest marka, do kogo mówi i jak brzmi."),
     Step("analysis", "Analiza", "Twoje konta i konkurencja w liczbach, z raportem PDF."),
-    Step("topics", "Tematy", "Codzienna lista tematów z szansą na zasięg."),
+    Step("topics", "Tematy", "Cotygodniowa lista tematów z szansą na zasięg."),
     Step("production", "Produkcja", "Scenariusz, grafika i wideo gotowe do publikacji."),
     Step("publishing", "Publikacja", "Kalendarz i kolejka publikacji."),
 )

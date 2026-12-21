@@ -24,3 +24,6 @@ export const formatBytes = (bytes: number) => {
   }
   return `${value.toLocaleString("pl-PL", { maximumFractionDigits: unit < 2 ? 0 : 1 })} ${units[unit]}`;
 };
+
+/** Dni tygodnia w kolejności API: 0 = poniedziałek. */
+export const WEEKDAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];

@@ -1,4 +1,4 @@
-"""Przegląd tematów w tle: uruchamiany ręcznie albo rano według ustawień marki.
+"""Przegląd tematów w tle: uruchamiany ręcznie albo raz w tygodniu według ustawień marki.
 
 Przegląd trwa kilka minut, więc działa w osobnym wątku; ekran sprawdza jego stan.
 Harmonogram działa, dopóki Studio jest włączone.
@@ -71,11 +71,11 @@ def execute(context: JobContext, run_id: int) -> None:
 
 
 def due_brands(session: Session, moment: datetime) -> list[str]:
-    """Marki, których poranny przegląd powinien ruszyć teraz (czas lokalny komputera)."""
+    """Marki, których cotygodniowy przegląd powinien ruszyć teraz (dzień i godzina z ustawień, czas lokalny)."""
     due = []
     for brand in session.exec(select(Brand)).all():
         settings = topics.settings_for(session, brand)
-        planned = due_today(settings.daily_time, moment) if settings.daily else None
+        planned = due_today(settings.time, moment) if settings.weekly and settings.weekday == moment.weekday() else None
         if planned is None or aware(brand.created_at).astimezone() > planned:
             continue
         today = session.exec(select(TopicRun).where(TopicRun.brand_id == brand.id, TopicRun.trigger == "schedule")

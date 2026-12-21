@@ -1,7 +1,7 @@
 """Kanały i profile marki oraz konkurencji, pogrupowane według serwisów."""
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret, youtube_client
 from studio.catalog.process import PLATFORM_DATA
@@ -93,8 +93,15 @@ def remove(channel_id: int, brand: BrandDep, session: SessionDep) -> None:
 
 
 class RefreshIn(BaseModel):
-    frequency: str = Field(pattern="^(off|daily|weekly)$")
+    days: list[int] = Field(default_factory=list, max_length=refresh_jobs.MAX_DAYS)
     time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+    @field_validator("days")
+    @classmethod
+    def _days(cls, value: list[int]) -> list[int]:
+        if any(day not in range(7) for day in value) or len(set(value)) != len(value):
+            raise ValueError("Wybierz różne dni tygodnia.")
+        return sorted(value)
 
 
 @router.get("/refresh-settings")
@@ -105,7 +112,7 @@ def refresh_settings(brand: BrandDep, session: SessionDep) -> RefreshSettings:
 @router.put("/refresh-settings")
 def save_refresh_settings(data: RefreshIn, brand: BrandDep, session: SessionDep) -> RefreshSettings:
     settings = refresh_jobs.settings_for(session, brand.id)
-    settings.frequency, settings.time = data.frequency, data.time
+    settings.days, settings.time = data.days, data.time
     session.add(settings)
     session.commit()
     session.refresh(settings)

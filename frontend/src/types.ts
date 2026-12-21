@@ -169,7 +169,7 @@ export type ReportSummary = {
 /** Podłączone źródła danych: od nich zależy, które konta da się odświeżyć. */
 export type DataSources = { youtube: boolean; apify: boolean };
 
-export type TopicSettings = { daily: boolean; daily_time: string; focus: string };
+export type TopicSettings = { weekly: boolean; weekday: number; time: string; focus: string };
 
 export type TopicRun = {
   id: number;
@@ -270,7 +270,7 @@ export type BrandSkill = {
 export type CustomSkillInput = { name: string; summary: string; instructions: string; agents: string[] };
 
 export type RefreshSettings = {
-  frequency: "off" | "daily" | "weekly";
+  days: number[];
   time: string;
   last_run_at: string | null;
   last_result: string;
@@ -378,7 +378,7 @@ export type ProductionVideo = {
 };
 export type VideoQuality = "std" | "pro";
 export type VideoQuote = {
-  lines: { label: string; usd: number | null }[];
+  lines: { label: string; usd: number | null; note?: string }[];
   total: number;
   quality: VideoQuality;
   all_ai: boolean;

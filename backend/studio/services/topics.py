@@ -23,6 +23,8 @@ from studio.services.prompts import system_prompt
 WEIGHTS = {"momentum": 0.35, "fit": 0.30, "reach": 0.20, "freshness": 0.15}
 VERIFICATION_FACTOR = {"potwierdzony": 1.0, "częściowo": 0.85, "niepotwierdzony": 0.5, "brak weryfikacji": 1.0}
 REPEAT_WINDOW = timedelta(days=14)
+RESEARCH_SEARCHES = 5  # więcej wyszukiwań dokłada głównie koszt (wyniki trafiają do zapytania), nie tematy
+MAX_VERIFIED = 6  # GPT sprawdza źródła tylko najmocniejszych tematów: te i tak trafiają do produkcji
 WORD = re.compile(r"\w+")
 
 
@@ -203,7 +205,7 @@ def _verify(gpt: OpenAIClient, session: Session, brand: Brand, drafts: list[Topi
             run: TopicRun) -> dict[int, tuple[str, str]]:
     try:
         completion = gpt.research("Jesteś redaktorem weryfikującym fakty. Piszesz po polsku.",
-                                  verification_prompt(drafts))
+                                  verification_prompt(drafts), search_context="low")
     except AIError as error:
         run.notes = [*run.notes, f"Weryfikacja GPT nie powiodła się: {error}"]
         return {}
@@ -231,7 +233,7 @@ def _seen(session: Session, brand_id: str) -> tuple[set[str], set[str]]:
 def run(session: Session, brand: Brand, run_row: TopicRun, brain: Brain, gpt: OpenAIClient | None) -> list[Topic]:
     settings = settings_for(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
-    research = brain.complete(system, research_prompt(brand, settings.focus), max_searches=8,
+    research = brain.complete(system, research_prompt(brand, settings.focus), max_searches=RESEARCH_SEARCHES,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "topics_research", research)
     try:
@@ -249,7 +251,12 @@ def run(session: Session, brand: Brand, run_row: TopicRun, brain: Brain, gpt: Op
         run_row.notes = [*run_row.notes, f"Pominięto tematy, które już były w ostatnich 14 dniach: {skipped}."]
     if gpt is None:
         run_row.notes = [*run_row.notes, "Podłącz OpenAI w Integracjach, żeby GPT weryfikował źródła tematów."]
-    verified = _verify(gpt, session, brand, fresh, run_row) if gpt and fresh else {}
+    fresh.sort(key=lambda draft: score(draft.scores, "brak weryfikacji"), reverse=True)
+    checked = fresh[:MAX_VERIFIED]
+    verified = _verify(gpt, session, brand, checked, run_row) if gpt and checked else {}
+    if gpt and len(fresh) > MAX_VERIFIED:
+        run_row.notes = [*run_row.notes, f"GPT sprawdził źródła {MAX_VERIFIED} najmocniejszych tematów; "
+                                         f"pozostałe ({len(fresh) - MAX_VERIFIED}) są bez weryfikacji."]
 
     topics = []
     for number, draft in enumerate(fresh, 1):

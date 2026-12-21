@@ -503,7 +503,7 @@ function Video({ brandId, item, act, quality, onQuality }: {
               {offer.quote.lines.map((line) => (
                 <tr key={line.label}>
                   <td>{line.label}</td>
-                  <td>{line.usd === null ? "kilka centów" : `${usd(line.usd)} USD`}</td>
+                  <td>{line.usd === null ? line.note : `${usd(line.usd)} USD`}</td>
                 </tr>
               ))}
               <tr className="quote-total"><td>Razem około</td><td>{usd(offer.quote.total)} USD</td></tr>

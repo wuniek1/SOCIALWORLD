@@ -8,8 +8,7 @@ from studio.models import Brand, RefreshSettings, now
 from studio.services import channels, costs, notifications
 from studio.services.jobs import JobContext, aware, due_today, launch
 
-FREQUENCIES = {"off": "Wyłączone", "daily": "Codziennie", "weekly": "Co tydzień"}
-DAYS = {"daily": 1, "weekly": 7}
+MAX_DAYS = 2  # dane konkurencji zmieniają się wolno: częstsze odświeżanie to głównie koszt Apify
 
 
 def settings_for(session: Session, brand_id: str) -> RefreshSettings:
@@ -18,11 +17,13 @@ def settings_for(session: Session, brand_id: str) -> RefreshSettings:
 
 def due_brands(session: Session, moment: datetime) -> list[str]:
     due = []
-    for settings in session.exec(select(RefreshSettings).where(RefreshSettings.frequency != "off")).all():
-        if due_today(settings.time, moment) is None or not channels.channels_of(session, settings.brand_id):
+    for settings in session.exec(select(RefreshSettings)).all():
+        if moment.weekday() not in (settings.days or []) or due_today(settings.time, moment) is None:
+            continue
+        if not channels.channels_of(session, settings.brand_id):
             continue
         last = aware(settings.last_run_at).astimezone().date() if settings.last_run_at else None
-        if last is None or (moment.date() - last).days >= DAYS[settings.frequency]:
+        if last is None or last < moment.date():
             due.append(settings.brand_id)
     return due
 

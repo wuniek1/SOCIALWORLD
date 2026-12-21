@@ -18,7 +18,7 @@ def fill_brand(client, brand):
     client.patch(f"{base}/team/copywriter", json={"model": "gpt", "skills": []})
     client.post(f"{base}/memory", json={"kind": "rule", "text": "Nie pokazujemy twarzy dzieci"})
     client.post(f"{base}/channels", json={"address": "https://www.tiktok.com/@barista.ola", "role": "competitor"})
-    client.put(f"{base}/topics/settings", json={"daily": False, "daily_time": "06:45", "focus": "parzenie w domu"})
+    client.put(f"{base}/topics/settings", json={"weekly": True, "weekday": 4, "time": "06:45", "focus": "parzenie w domu"})
     client.put(f"{base}/budget", json={"monthly_usd": 25})
     client.put(f"{base}/branding", json={"colors": {"primary": "#112233"}, "heading_font": "Fraunces", "body_font": ""})
     client.put(f"{base}/branding/logos/main", files={"file": ("logo.png", png(), "image/png")})
@@ -48,7 +48,8 @@ def test_export_and_import_restore_the_brand(client, brand):
     team = {m["agent_key"]: m for m in client.get(f"{new}/team").json()}
     assert team["copywriter"]["model"] == "gpt" and team["copywriter"]["skills"] == []
     assert "Nie pokazujemy twarzy dzieci" in [m["text"] for m in client.get(f"{new}/memory").json()]
-    assert client.get(f"{new}/topics/settings").json()["daily_time"] == "06:45"
+    schedule = client.get(f"{new}/topics/settings").json()
+    assert (schedule["weekly"], schedule["weekday"], schedule["time"]) == (True, 4, "06:45")
     view = client.get(f"{new}/branding").json()
     assert view["colors"]["primary"] == "#112233"
     assert [f["name"] for f in view["fonts"]] == ["Fraunces", "Moj Font"]

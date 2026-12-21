@@ -24,10 +24,11 @@ def watch(client, brand, address, role="competitor"):
 
 def test_refresh_settings_and_schedule(sources, brand):
     url = f"/api/brands/{brand['id']}/channels/refresh-settings"
-    assert sources.get(url).json()["frequency"] == "off"
-    assert sources.put(url, json={"frequency": "hourly", "time": "06:00"}).status_code == 422
-    sources.put(url, json={"frequency": "weekly", "time": "06:00"})
-    morning = datetime(2026, 12, 21, 5, 0).astimezone()
+    assert sources.get(url).json()["days"] == []
+    assert sources.put(url, json={"days": [0, 2, 4], "time": "06:00"}).status_code == 422  # najwyżej 2 razy w tygodniu
+    assert sources.put(url, json={"days": [7], "time": "06:00"}).status_code == 422
+    assert sources.put(url, json={"days": [3, 0], "time": "06:00"}).json()["days"] == [0, 3]
+    morning = datetime(2026, 12, 21, 5, 0).astimezone()  # poniedziałek
     later = datetime(2026, 12, 21, 6, 30).astimezone()
     with Session(sources.app.state.engine) as session:
         assert refresh_jobs.due_brands(session, later) == []  # bez kont nie ma czego odświeżać
@@ -36,15 +37,16 @@ def test_refresh_settings_and_schedule(sources, brand):
         assert refresh_jobs.due_brands(session, morning) == []
         assert refresh_jobs.due_brands(session, later) == [brand["id"]]
         settings = session.get(RefreshSettings, brand["id"])
-        settings.last_run_at = later - timedelta(days=3)
+        settings.last_run_at = later
         session.add(settings)
         session.commit()
-        assert refresh_jobs.due_brands(session, later) == []
-        assert refresh_jobs.due_brands(session, later + timedelta(days=4)) == [brand["id"]]
+        assert refresh_jobs.due_brands(session, later) == []  # już dziś odświeżone
+        assert refresh_jobs.due_brands(session, later + timedelta(days=1)) == []  # wtorek nie jest wybrany
+        assert refresh_jobs.due_brands(session, later + timedelta(days=3)) == [brand["id"]]  # czwartek
 
 
 def test_scheduled_refresh_updates_accounts_and_notifies(sources, brand):
-    sources.put(f"/api/brands/{brand['id']}/channels/refresh-settings", json={"frequency": "daily", "time": "06:00"})
+    sources.put(f"/api/brands/{brand['id']}/channels/refresh-settings", json={"days": [datetime.now().weekday()], "time": "06:00"})
     watch(sources, brand, "https://www.tiktok.com/@barista.ola")
     watch(sources, brand, "https://www.instagram.com/kawa.mistrz/")
     refresh_jobs.check_due(sources.app.state.jobs, datetime.now().astimezone().replace(hour=23, minute=0))

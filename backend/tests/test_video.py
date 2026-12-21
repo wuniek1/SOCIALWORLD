@@ -20,6 +20,7 @@ def studio(connect, monkeypatch):
     monkeypatch.setattr(fake_claude, "video_material", None)
     monkeypatch.setitem(fake_media.clip_state, "result", "completed")
     monkeypatch.setitem(fake_media.music_state, "paid_plan", True)
+    monkeypatch.setattr(fake_media, "estimate_answer", {"usd": 0.36})
     fake_media.higgsfield_calls.clear()
     fake_media.elevenlabs_calls.clear()
     return connect("anthropic", "higgsfield", "elevenlabs")
@@ -272,3 +273,16 @@ def test_visual_review_of_reel_and_one_click_scene_fix(studio, url, brand, monke
     assert fixed["video"]["scenes"][1]["visual"] == "Dark moody espresso bar, low key light, empty lower third"
     assert len(fake_media.higgsfield_calls) == 1  # nowy klip tylko dla poprawianej sceny
     assert fixed["reviews"]["video"]["outdated"] is True
+
+
+def test_unknown_clip_price_is_shown_and_logged(studio, url, monkeypatch):
+    client = studio
+    monkeypatch.setattr(fake_media, "estimate_answer", {"credits": 12})
+    item = project(client, url)
+    lines = client.get(f"{url}/{item['id']}/video/quote").json()["lines"]
+    clips = [line for line in lines if line["label"].startswith("Klip AI")]
+    assert all(line["usd"] is None and line["note"] == "Higgsfield nie podał ceny" for line in clips)
+
+    client.post(f"{url}/{item['id']}/video")
+    logs = list((client.app.state.settings.data_dir / "logs").glob("wycena-higgsfield-*.txt"))
+    assert logs and '"credits": 12' in logs[0].read_text()

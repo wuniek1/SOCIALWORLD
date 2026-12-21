@@ -1,4 +1,4 @@
-"""Tematy: ustawienia porannego przeglądu, uruchomienie, stan przeglądu i lista tematów."""
+"""Tematy: ustawienia cotygodniowego przeglądu, uruchomienie, stan przeglądu i lista tematów."""
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -13,8 +13,9 @@ STATUSES = "^(new|saved|production|dismissed)$"
 
 
 class SettingsIn(BaseModel):
-    daily: bool
-    daily_time: str = Field(pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    weekly: bool  # raz w tygodniu albo wcale: częstszy research to głównie koszt
+    weekday: int = Field(ge=0, le=6)
+    time: str = Field(pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")
     focus: str = Field(default="", max_length=300)
 
 

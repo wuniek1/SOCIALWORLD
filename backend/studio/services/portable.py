@@ -102,8 +102,9 @@ class ChannelData(BaseModel):
 
 
 class TopicsData(BaseModel):
-    daily: bool = True
-    daily_time: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    weekly: bool = True
+    weekday: int = Field(default=0, ge=0, le=6)
+    time: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     focus: str = Field(default="", max_length=300)
 
 
@@ -318,7 +319,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
                         skills=list(m.skills), instructions=m.instructions) for m in members],
         memory=[MemoryData(text=m.text, kind=m.kind, status=m.status) for m in memory],
         channels=[ChannelData(platform=c.platform, role=c.role, address=_address(c)) for c in channels],
-        topics=TopicsData(daily=topics.daily, daily_time=topics.daily_time, focus=topics.focus) if topics else None,
+        topics=TopicsData(weekly=topics.weekly, weekday=topics.weekday, time=topics.time, focus=topics.focus) if topics else None,
         discovery=DiscoveryData.model_validate(discovery.model_dump()) if discovery else None,
         budget_usd=budget.monthly_usd if budget else None,
         media=[MediaData(file=f"media/{a.stored}", filename=a.filename, description=a.description, tags=a.tags)

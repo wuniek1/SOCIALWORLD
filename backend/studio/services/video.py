@@ -157,7 +157,7 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         prices = costs.price_table(session)
         lines = []
         if not planned:
-            lines.append({"label": "Plan ujęć (Reżyser wideo)", "usd": None})
+            lines.append({"label": "Plan ujęć (Reżyser wideo)", "usd": None, "note": "kilka centów"})
         if not video.voice_file:
             chars = len(" ".join(s["voice"] for s in scenes if s["voice"]))
             lines.append({"label": f"Lektor ElevenLabs ({chars} znaków)", "usd": chars * prices.get("elevenlabs:tts", 0)})
@@ -174,13 +174,14 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
             body = _clip_body(item, part.get("visual") or "scene", duration,
                               "https://example.com/kadr.png" if framed else "")
             try:
-                estimates.setdefault(body["duration"], clips.estimate(model, body))
+                estimates.setdefault(body["duration"], clips.estimate(model, body)[0])
             except AIError as error:
                 raise JobError(str(error)) from error
             if framed:
                 lines.append({"label": f"Kadr w stylu marki, scena {part['index'] + 1} (OpenAI)", "usd": frame_usd})
+            price = estimates[body["duration"]]
             lines.append({"label": f"Klip AI, scena {part['index'] + 1} ({body['duration']} s)",
-                          "usd": estimates[body["duration"]]})
+                          "usd": price or None, "note": "" if price else "Higgsfield nie podał ceny"})
         if not video.music_file and not video.plan.get("music_note") and (video.plan.get("music") or not planned):
             seconds = round(sum(durations))
             lines.append({"label": f"Muzyka ElevenLabs ({seconds} s)", "usd": seconds * prices.get("elevenlabs:music", 0)})
@@ -467,7 +468,9 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
         costs.ensure_budget(session, brand.id)
         frame, frame_url = _frame(session, brand, item, index, scene["visual"], tools, base) if tools.painter else ("", "")
         body = _clip_body(item, scene["visual"], scene["duration"], frame_url)
-        price = clips.estimate(model, body)
+        price, answer = clips.estimate(model, body)
+        if price <= 0:  # bez ceny klip nie trafiłby do Kosztów: zapisujemy odpowiedź, żeby poprawić odczyt
+            diagnostics.save(context.log_dir, "wycena-higgsfield", f"model: {model}\nodpowiedź /estimate: {answer}")
         url = clips.generate(model, body, idempotency_key=f"studio-{video.id}-{index}-{now():%Y%m%d%H%M%S}")
         name = f"ujecie-{index + 1}-{now():%Y%m%d%H%M%S}.mp4"
         (base / name).write_bytes(clips.download(url))

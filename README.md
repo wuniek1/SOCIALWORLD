@@ -1,4 +1,4 @@
-# AI Brand Studio 0.21.0
+# AI Brand Studio 0.22.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.21.0
+## Co działa w 0.22.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -74,9 +74,11 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
     Klucze API nigdy nie trafiają do pliku. Import sprawdza każdy plik z archiwum (obrazy, fonty, materiały).
 - Praca w tle: raport z Analizy powstaje w tle (można przejść do innych ekranów; jeden raport naraz na markę),
   a przerwany przez zamknięcie Studio jest oznaczany jako nieudany. Samoczynne odświeżanie danych kont
-  (Analiza → Obserwowane): wyłączone, codziennie albo co tydzień o wybranej godzinie, z budżetem marki.
+  (Analiza → Obserwowane): wyłączone albo w 1–2 wybrane dni tygodnia o wybranej godzinie, z budżetem marki.
+  Codzienne odświeżanie z wcześniejszych wersji zmienia się na poniedziałek i czwartek, a codzienny przegląd
+  tematów na cotygodniowy (poniedziałek).
   Harmonogram działa, dopóki Studio jest włączone; błąd jednego zadania trafia do data/logs i nie zatrzymuje innych.
-- Powiadomienia: gotowy lub nieudany raport, poranny przegląd tematów, odświeżone dane kont. Okienko w rogu
+- Powiadomienia: gotowy lub nieudany raport, zaplanowany przegląd tematów, odświeżone dane kont. Okienko w rogu
   ekranu z przyciskiem „Zobacz”, „Powiadomienia” z licznikiem w menu: lista wysuwana z prawej strony ekranu (Esc albo kliknięcie obok zamyka; „Usuń” przy powiadomieniu i „Wyczyść wszystkie”), opcjonalnie powiadomienia Windows,
   gdy Studio działa w tle. Otwarte listy kont odświeżają się same po nowych danych.
 - Baza danych (data/studio.sqlite3) działa w trybie WAL, więc ekran i agenci w tle zapisują równolegle. Przed
@@ -118,7 +120,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   jednostki dziennego limitu YouTube. Koszt liczy się z cennika (ceny dostawców z 21 grudnia 2026), który można
   zmienić w aplikacji; zmiana przelicza też poprzednie miesiące.
 - Budżet marki: miesięczny limit w USD. Od 80% ekran ostrzega, a po wyczerpaniu Studio nie uruchamia przeglądu tematów
-  (także porannego), raportu, wyszukiwania konkurencji ani odświeżania przez Apify. Odświeżanie YouTube działa dalej,
+  (także zaplanowanego), raportu, wyszukiwania konkurencji ani odświeżania przez Apify. Odświeżanie YouTube działa dalej,
   bo jest bezpłatne.
 - Dane z Instagrama, TikToka i Facebooka przez Apify (token w Integracjach), jedno uruchomienie aktora na serwis
   dla wszystkich profili: obserwujący, liczba postów i ostatnie materiały z reakcjami (TikTok i Facebook także
@@ -131,8 +133,9 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Formularz, który nie przejdzie sprawdzenia, wraca do modelu jako błąd narzędzia (tool_result, is_error) z opisem,
   co poprawić; najwyżej 3 próby. Odpowiedź modelu jest porządkowana (skracanie tekstów, kategorie, oceny jako liczby 0–100); odpada tylko temat
   bez źródła https. Nieudany przegląd zapisuje odpowiedź w data/logs. Tematy z ostatnich 14 dni nie wracają. Statusy: Nowe, Zapisane, Do produkcji, Odrzucone.
-  Przegląd działa w tle (2–4 min) i codziennie rano o wybranej godzinie, gdy Studio jest włączone;
-  nowa marka dostaje pierwszy poranny przegląd następnego dnia.
+  Przegląd działa w tle (2–4 min): ręcznie albo raz w tygodniu w wybrany dzień i godzinę, gdy Studio jest włączone
+  (domyślnie poniedziałek). Research robi do 5 wyszukiwań, a GPT sprawdza źródła 6 najmocniejszych tematów
+  (oszczędny tryb wyszukiwania), bo przegląd to jeden z największych kosztów Studio.
 - Szczegóły YouTube: własne kanały i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
   (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
 - Kroki Produkcja i Publikacja pokazują, co się w nich pojawi.

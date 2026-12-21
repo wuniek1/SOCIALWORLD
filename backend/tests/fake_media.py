@@ -19,6 +19,7 @@ higgsfield_calls: list[dict] = []
 elevenlabs_calls: list[dict] = []
 clip_state = {"result": "completed"}  # completed | nsfw | broke (402)
 music_state = {"paid_plan": True}
+estimate_answer = {"usd": 0.36}
 
 
 @cache
@@ -53,7 +54,7 @@ def higgsfield(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, json={"detail": "Invalid credentials"})
     path = request.url.path
     if path.startswith("/estimate/"):
-        return httpx.Response(200, json={"usd": 0.36})
+        return httpx.Response(200, json=estimate_answer)
     if path == "/files/generate-upload-url":
         name = f"kadr-{len(uploads) + 1}.png"
         return httpx.Response(200, json={"upload_url": f"https://{STORAGE_HOST}/up/{name}?sig=x",

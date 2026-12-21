@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlmodel import Session, select
@@ -40,7 +40,7 @@ def test_review_with_gpt_verification(connect, url, brand):
     assert topics[0]["verification"] == "potwierdzony" and topics[0]["score"] == 89
     assert topics[1]["verification"] == "niepotwierdzony" and topics[1]["score"] < 40
     request = json.loads(fake_openai.calls[0])
-    assert request["model"] == "gpt-6.3-astra" and request["tools"] == [{"type": "web_search"}]
+    assert request["model"] == "gpt-6.3-astra" and request["tools"] == [{"type": "web_search", "search_context_size": "low"}]
 
     with Session(client.app.state.engine) as session:
         purposes = [u.purpose for u in session.exec(select(Usage)).all()]
@@ -74,30 +74,34 @@ def test_status_changes_and_topics_step_progress(connect, url, brand):
 
 
 def test_settings_validation(client, url):
-    assert client.put(f"{url}/settings", json={"daily": True, "daily_time": "25:00"}).status_code == 422
-    saved = client.put(f"{url}/settings", json={"daily": False, "daily_time": "06:45", "focus": " prezenty "}).json()
-    assert (saved["daily"], saved["daily_time"], saved["focus"]) == (False, "06:45", "prezenty")
+    assert client.get(f"{url}/settings").json()["weekday"] == 0  # domyślnie poniedziałek, raz w tygodniu
+    assert client.put(f"{url}/settings", json={"weekly": True, "weekday": 0, "time": "25:00"}).status_code == 422
+    assert client.put(f"{url}/settings", json={"weekly": True, "weekday": 7, "time": "07:00"}).status_code == 422
+    saved = client.put(f"{url}/settings", json={"weekly": False, "weekday": 3, "time": "06:45", "focus": " prezenty "}).json()
+    assert (saved["weekly"], saved["weekday"], saved["time"], saved["focus"]) == (False, 3, "06:45", "prezenty")
 
 
-def test_scheduler_picks_brands_once_a_day(client, brand):
+def test_scheduler_runs_once_a_week_on_chosen_day(client, brand):
     from studio.models import Brand
 
     with Session(client.app.state.engine) as session:
         row = session.get(Brand, brand["id"])
         row.created_at = datetime(2026, 12, 20, 12, 0).astimezone()
         session.add(row)
-        session.add(TopicSettings(brand_id=brand["id"], daily=True, daily_time="07:30"))
+        session.add(TopicSettings(brand_id=brand["id"], weekday=0, time="07:30"))
         session.commit()
-        morning = datetime(2026, 12, 21, 7, 0).astimezone()
+        morning = datetime(2026, 12, 21, 7, 0).astimezone()  # poniedziałek
         later = datetime(2026, 12, 21, 8, 0).astimezone()
         assert topic_jobs.due_brands(session, morning) == []
         assert topic_jobs.due_brands(session, later) == [brand["id"]]
         session.add(TopicRun(brand_id=brand["id"], trigger="schedule", status="done", started_at=later))
         session.commit()
         assert topic_jobs.due_brands(session, later) == []
+        assert topic_jobs.due_brands(session, later + timedelta(days=1)) == []  # wtorek: nie w ten dzień
+        assert topic_jobs.due_brands(session, later + timedelta(days=7)) == [brand["id"]]
 
 
-def test_scheduler_waits_until_next_morning_for_new_brand(client, brand):
+def test_scheduler_waits_until_next_week_for_new_brand(client, brand):
     from studio.models import Brand
 
     with Session(client.app.state.engine) as session:
@@ -106,7 +110,7 @@ def test_scheduler_waits_until_next_morning_for_new_brand(client, brand):
         session.add(row)
         session.commit()
         assert topic_jobs.due_brands(session, datetime(2026, 12, 21, 11, 0).astimezone()) == []
-        assert topic_jobs.due_brands(session, datetime(2026, 12, 22, 7, 45).astimezone()) == [brand["id"]]
+        assert topic_jobs.due_brands(session, datetime(2026, 12, 28, 7, 45).astimezone()) == [brand["id"]]
 
 
 def test_messy_model_output_is_tidied_not_rejected():
