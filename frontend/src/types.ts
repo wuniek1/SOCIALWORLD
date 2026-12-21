@@ -298,6 +298,7 @@ export type Draft = {
   materials: number[];
   notes: string;
 };
+export type ReviewCheck = { agent: string; name: string; passed: boolean; score: number; summary: string; issues: string[] };
 export type ProductionItem = {
   id: number;
   topic_id: number | null;
@@ -309,7 +310,13 @@ export type ProductionItem = {
   error: string;
   author: string;
   content: Draft;
-  review: { passed?: boolean; score?: number; summary?: string; issues?: string[] };
+  review: {
+    passed?: boolean;
+    score?: number;
+    summary?: string;
+    issues?: string[];
+    checks?: ReviewCheck[];
+  };
   feedback: string[];
   edited: boolean;
   auto_approved: boolean;

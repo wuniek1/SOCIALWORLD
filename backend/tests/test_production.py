@@ -15,6 +15,7 @@ def url(brand):
 @pytest.fixture(autouse=True)
 def reset_fake(monkeypatch):
     monkeypatch.setattr(fake_claude, "review_passed", False)
+    monkeypatch.setattr(fake_claude, "quality_passed", True)
     fake_claude.requests.clear()
 
 
@@ -37,16 +38,21 @@ def test_draft_review_and_manual_approval(connect, url, brand, monkeypatch):
     assert item["status"] == "to_approve" and item["author"] == "scriptwriter"
     assert item["content"]["hashtags"] == ["#kawa", "#espresso", "#domowybarista"]
     assert item["content"]["materials"] == [asset["id"]]
-    assert item["review"] == {"passed": False, "score": 71, "summary": "Dobry hak, za długi opis.",
-                              "issues": ["Skróć opis do 2 zdań", "Dodaj napis w 1. sekundzie"]}
+    review = item["review"]
+    assert (review["passed"], review["score"]) == (False, 71)
+    assert review["issues"] == ["Skróć opis do 2 zdań", "Dodaj napis w 1. sekundzie"]
+    assert [(c["name"], c["score"], c["passed"]) for c in review["checks"]] == [
+        ("Strażnik marki", 71, False), ("Kontrola jakości", 88, True)]
     draft_request = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_szkic")
     assert "rolka.mp4" in draft_request["messages"][0]["content"]
     assert "Jesteś agentem „Scenarzysta”" in draft_request["system"]
-    review_request = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_ocene")
-    assert "Strażnik marki" in review_request["system"]
+    reviews = [r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_ocene"]
+    assert ["„Strażnik marki”" in reviews[0]["system"], "„Kontrola jakości”" in reviews[1]["system"]] == [True, True]
+    assert "wizerunku" in reviews[1]["messages"][0]["content"]
 
     note = client.get("/api/notifications").json()["items"][0]
     assert note["kind"] == "production" and note["title"] == "Szkic do akceptacji: Kwaśne espresso"
+    assert note["body"] == "Kontrola: Strażnik marki 71/100, Kontrola jakości 88/100."
     assert note["link"].endswith(f"projekt={item['id']}")
 
     approved = client.post(f"{url}/{item['id']}/approve").json()
@@ -84,6 +90,10 @@ def test_auto_approval_only_without_issues(connect, url, brand, monkeypatch):
     client.put(f"{url}/settings/approval", json={"approval": "auto"})
     assert client.post(url, json=project()).json()["status"] == "to_approve"
     monkeypatch.setattr(fake_claude, "review_passed", True)
+    monkeypatch.setattr(fake_claude, "quality_passed", False)
+    blocked = client.post(url, json=project(title="Reklama")).json()
+    assert blocked["status"] == "to_approve" and blocked["review"]["issues"] == ["Oznacz współpracę reklamową"]
+    monkeypatch.setattr(fake_claude, "quality_passed", True)
     item = client.post(url, json=project(title="Latte w domu")).json()
     assert item["status"] == "approved" and item["auto_approved"] is True
     assert client.get("/api/notifications").json()["items"][0]["title"] == "Zatwierdzono automatycznie: Latte w domu"

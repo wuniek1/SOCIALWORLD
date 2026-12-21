@@ -1,4 +1,4 @@
-"""Produkcja tekstów: szkic od Scenarzysty albo Copywritera, kontrola Strażnika marki i akceptacja.
+"""Produkcja tekstów: szkic od Scenarzysty albo Copywritera, kontrola Strażnika marki i Kontroli jakości, akceptacja.
 
 Szkic powstaje w tle. Gdy marka ma akceptację automatyczną, materiał bez uwag kontroli zatwierdza się sam.
 """
@@ -208,14 +208,34 @@ def _draft_text(content: dict) -> str:
     return "\n".join(parts)
 
 
-def review_prompt(item: ProductionItem, draft: Draft) -> str:
-    return f"""Sprawdź materiał przed pokazaniem go właścicielowi marki: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
-Oceń zgodność z Brand DNA, tonem i pamięcią marki, jasność haka i CTA, ryzyka (prawa, wizerunek, nieprawdziwe fakty)
-oraz dopasowanie do formatu. passed=true tylko wtedy, gdy materiał można opublikować bez zmian.
-issues: konkretne poprawki (puste, gdy nie ma uwag). score: 0–100.
+CHECKS = {
+    "brand_guardian": "Oceń zgodność z Brand DNA, tonem i pamięcią marki, jasność haka i CTA oraz to, czy materiał "
+                      "brzmi jak ta marka.",
+    "quality_control": "Oceń ryzyka i wymogi: prawa do muzyki, zdjęć i wizerunku (szczególnie dzieci), oznaczenie "
+                       "treści AI i współpracy reklamowej, twierdzenia i liczby bez źródła, długość i budowę "
+                       "zgodne z formatem i serwisem.",
+}
+CHECK_NAMES = {"brand_guardian": "Strażnik marki", "quality_control": "Kontrola jakości"}
+
+
+def review_prompt(item: ProductionItem, draft: Draft, agent_key: str) -> str:
+    return f"""Sprawdź materiał przed publikacją: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
+{CHECKS[agent_key]}
+passed=true tylko wtedy, gdy w Twoim zakresie materiał można opublikować bez zmian.
+issues: konkretne poprawki w Twoim zakresie (puste, gdy nie ma uwag). score: 0–100.
 
 Materiał:
 {_draft_text(draft.model_dump())}"""
+
+
+def combine(checks: list[dict]) -> dict:
+    """Wynik kontroli: przechodzi tylko wtedy, gdy każdy agent kontroli przepuścił materiał bez uwag."""
+    return {
+        "passed": all(check["passed"] and not check["issues"] for check in checks),
+        "score": min(check["score"] for check in checks),
+        "issues": [issue for check in checks for issue in check["issues"]],
+        "checks": checks,
+    }
 
 
 def generate(context: JobContext, item_id: int) -> None:
@@ -226,7 +246,7 @@ def generate(context: JobContext, item_id: int) -> None:
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         try:
             draft = _write(session, brand, item, claude)
-            review = _review(session, brand, item, draft, claude)
+            review = combine([_review(session, brand, item, draft, claude, agent) for agent in CHECKS])
         except AIError as error:
             if error.diagnostics:
                 diagnostics.save(context.log_dir, "produkcja", error.diagnostics)
@@ -234,13 +254,13 @@ def generate(context: JobContext, item_id: int) -> None:
             notifications.notify(session, brand.id, "production", f"Szkic nie powstał: {item.title}", str(error),
                                  link, "error")
         else:
-            item.content, item.review, item.edited = draft.model_dump(), review.model_dump(), False
-            automatic = settings_for(session, brand.id).approval == "auto" and review.passed and not review.issues
+            item.content, item.review, item.edited = draft.model_dump(), review, False
+            automatic = settings_for(session, brand.id).approval == "auto" and review["passed"]
             item.status, item.auto_approved = ("approved", True) if automatic else ("to_approve", False)
             title = f"Zatwierdzono automatycznie: {item.title}" if automatic else f"Szkic do akceptacji: {item.title}"
-            notifications.notify(session, brand.id, "production", title,
-                                 f"Kontrola: {review.score}/100. {review.summary}", link,
-                                 "ok" if review.passed else "error")
+            scores = ", ".join(f"{check['name']} {check['score']}/100" for check in review["checks"])
+            notifications.notify(session, brand.id, "production", title, f"Kontrola: {scores}.", link,
+                                 "ok" if review["passed"] else "error")
         item.updated_at = now()
         session.add(item)
         session.commit()
@@ -260,13 +280,14 @@ def _write(session: Session, brand: Brand, item: ProductionItem, claude: ClaudeC
     return draft
 
 
-def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, claude: ClaudeClient) -> Review:
-    system = system_prompt(session, brand, "brand_guardian")
+def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, claude: ClaudeClient,
+            agent_key: str) -> dict:
+    system = system_prompt(session, brand, agent_key)
     try:
-        review, completion = claude.structured(system, review_prompt(item, draft), "zapisz_ocene",
+        review, completion = claude.structured(system, review_prompt(item, draft, agent_key), "zapisz_ocene",
                                                "Zapisuje ocenę materiału.", REVIEW_SCHEMA, Review.model_validate)
     except StructuredError as error:
-        usage.record(session, brand.id, "brand_guardian", "production_review", error.completion)
+        usage.record(session, brand.id, agent_key, "production_review", error.completion)
         raise ProductionError(str(error), error.completion.text) from error
-    usage.record(session, brand.id, "brand_guardian", "production_review", completion)
-    return review
+    usage.record(session, brand.id, agent_key, "production_review", completion)
+    return {"agent": agent_key, "name": CHECK_NAMES[agent_key], **review.model_dump()}

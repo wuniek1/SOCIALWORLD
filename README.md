@@ -1,4 +1,4 @@
-# AI Brand Studio 0.16.0
+# AI Brand Studio 0.16.1
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.16.0
+## Co działa w 0.16.1
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -22,9 +22,10 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Produkcja tekstów (Produkcja → Projekty): projekt z tematu „Do produkcji” albo ręczny (temat, brief, format,
   serwis). Szkic pisze w tle Scenarzysta (wideo, jeśli jest w zespole) albo Copywriter: hak, scenariusz w scenach
   albo slajdy, opis posta, CTA, hashtagi, wskazówki realizacyjne i materiały z biblioteki marki (po opisach).
-  Strażnik marki ocenia szkic (0–100, uwagi). Potem: Zatwierdź, popraw tekst sam albo poproś agentów o poprawkę
+  Dwie kontrole (każda 0–100 z uwagami): Strażnik marki (Brand DNA, ton, pamięć marki) i Kontrola jakości
+  (prawa do muzyki i wizerunku, oznaczenie AI i reklam, fakty bez źródła, wymogi formatu). Potem: Zatwierdź, popraw tekst sam albo poproś agentów o poprawkę
   z uwagą (poprzednia wersja i uwagi trafiają do agenta). Przycisk kopiowania opisu, CTA i hashtagów.
-  Akceptacja: domyślnie ręczna; tryb automatyczny zatwierdza materiał, gdy kontrola nie ma uwag. Ekran pokazuje,
+  Akceptacja: domyślnie ręczna; tryb automatyczny zatwierdza materiał tylko wtedy, gdy obie kontrole nie mają uwag. Ekran pokazuje,
   ile zatwierdzonych materiałów przeszło bez poprawek. Powiadomienie, gdy szkic jest gotowy. Budżet marki obowiązuje.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.

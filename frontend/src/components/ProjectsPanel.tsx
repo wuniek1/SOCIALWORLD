@@ -4,7 +4,7 @@ import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
-import type { Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, Topic } from "../types";
+import type { Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, Topic } from "../types";
 import { useOnNotification } from "./Notifications";
 import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
 
@@ -125,13 +125,14 @@ function ApprovalSettings({ brandId, data, onChange }: {
           <span className="field-label">Tryb</span>
           <select value={data.approval} onChange={(e) => set(e.target.value as "manual" | "auto")}>
             <option value="manual">Zatwierdzam każdy materiał</option>
-            <option value="auto">Automatycznie, gdy kontrola nie ma uwag</option>
+            <option value="auto">Automatycznie, gdy obie kontrole nie mają uwag</option>
           </select>
         </label>
       </div>
       {data.approval === "auto" && (
         <p className="notice notice-info">
-          Materiał bez uwag Strażnika marki zatwierdza się sam. Materiały z uwagami nadal czekają na Ciebie.
+          Materiał zatwierdza się sam tylko wtedy, gdy Strażnik marki i Kontrola jakości nie mają żadnych uwag.
+          Materiały z uwagami nadal czekają na Ciebie.
         </p>
       )}
       {error && <ErrorNotice message={error} />}
@@ -291,15 +292,7 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: View
       )}
       {item.status === "failed" && <ErrorNotice message={item.error} />}
 
-      {ready && item.review.score !== undefined && (
-        <section className={`card review ${item.review.passed ? "review-ok" : "review-issues"}`}>
-          <h3>Kontrola Strażnika marki: {item.review.score}/100</h3>
-          {item.review.summary && <p>{item.review.summary}</p>}
-          {item.review.issues && item.review.issues.length > 0 && (
-            <ul>{item.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
-          )}
-        </section>
-      )}
+      {ready && item.review.score !== undefined && <Checks review={item.review} />}
 
       {ready && (editing ? (
         <DraftEditor draft={content} video={isVideo(item.format)} onCancel={() => setEditing(false)}
@@ -353,6 +346,28 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: View
         </section>
       )}
     </article>
+  );
+}
+
+function Checks({ review }: { review: ProductionItem["review"] }) {
+  // Szkice sprzed wersji 0.16.1 mają tylko ocenę Strażnika marki, bez listy kontroli.
+  const checks: ReviewCheck[] = review.checks ?? [{
+    agent: "brand_guardian", name: "Strażnik marki", passed: Boolean(review.passed), score: review.score ?? 0,
+    summary: review.summary ?? "", issues: review.issues ?? [],
+  }];
+  return (
+    <div className="checks">
+      {checks.map((check) => {
+        const clean = check.passed && check.issues.length === 0;
+        return (
+          <section key={check.agent} className={`card review ${clean ? "review-ok" : "review-issues"}`}>
+            <h3>{check.name}: {check.score}/100 {clean ? <Badge tone="ok">Bez uwag</Badge> : <Badge tone="warn">Uwagi</Badge>}</h3>
+            {check.summary && <p>{check.summary}</p>}
+            {check.issues.length > 0 && <ul>{check.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
