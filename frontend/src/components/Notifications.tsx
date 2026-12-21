@@ -14,6 +14,7 @@ type State = {
   unread: number;
   system: SystemState;
   markRead: () => void;
+  remove: (id?: number) => void;
   enableSystem: () => void;
 };
 
@@ -80,6 +81,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (unread === 0) return;
       api.readNotifications().then((feed) => { setUnread(feed.unread); setItems(feed.items); }, () => undefined);
     },
+    remove: (id) => {
+      const action = id === undefined ? api.clearNotifications() : api.removeNotification(id);
+      action.then((feed) => { setUnread(feed.unread); setItems(feed.items); }, () => undefined);
+      setToasts((list) => (id === undefined ? [] : list.filter((note) => note.id !== id)));
+    },
     enableSystem: () => {
       if (system !== "default") return;
       Notification.requestPermission().then(setSystem);
@@ -112,7 +118,7 @@ function useNotifications(): State {
 }
 
 export function NotificationBell({ className }: { className: string }) {
-  const { items, unread, system, markRead, enableSystem } = useNotifications();
+  const { items, unread, system, markRead, remove, enableSystem } = useNotifications();
   const [open, setOpen] = useState(false);
 
   function toggle() {
@@ -139,7 +145,10 @@ export function NotificationBell({ className }: { className: string }) {
         <section className="notification-panel" role="dialog" aria-modal="true" aria-label="Powiadomienia">
           <header className="section-head">
             <h2>Powiadomienia</h2>
-            <Button variant="quiet" onClick={() => setOpen(false)} autoFocus>Zamknij</Button>
+            <div className="row">
+              {items.length > 0 && <Button variant="secondary" onClick={() => remove()}>Wyczyść wszystkie</Button>}
+              <Button variant="quiet" onClick={() => setOpen(false)} autoFocus>Zamknij</Button>
+            </div>
           </header>
           {items.length === 0 ? <p className="muted">Na razie nic nowego.</p> : (
             <ul>
@@ -148,7 +157,10 @@ export function NotificationBell({ className }: { className: string }) {
                   <strong>{note.title}</strong>
                   {note.body && <span>{note.body}</span>}
                   <span className="muted">{formatDateTime(note.created_at)}</span>
-                  {note.link && <Link to={note.link} onClick={() => setOpen(false)}>Zobacz</Link>}
+                  <div className="note-actions">
+                    {note.link && <Link to={note.link} onClick={() => setOpen(false)}>Zobacz</Link>}
+                    <Button variant="quiet" onClick={() => remove(note.id)} aria-label={`Usuń: ${note.title}`}>Usuń</Button>
+                  </div>
                 </li>
               ))}
             </ul>

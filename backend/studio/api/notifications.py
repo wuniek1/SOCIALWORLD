@@ -18,3 +18,17 @@ def mark_read(session: SessionDep) -> dict:
     notifications.mark_read(session)
     session.commit()
     return notifications.recent(session)
+
+
+@router.delete("")
+def clear(session: SessionDep) -> dict:
+    notifications.remove(session)
+    session.commit()
+    return notifications.recent(session)
+
+
+@router.delete("/{notification_id}")
+def remove(notification_id: int, session: SessionDep) -> dict:
+    notifications.remove(session, notification_id)
+    session.commit()
+    return notifications.recent(session)

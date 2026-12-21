@@ -28,3 +28,12 @@ def mark_read(session: Session) -> None:
     old = session.exec(select(Notification).order_by(col(Notification.id).desc()).offset(KEEP)).all()
     for note in old:
         session.delete(note)
+
+
+def remove(session: Session, notification_id: int | None = None) -> None:
+    """Usuwa jedno powiadomienie albo wszystkie."""
+    query = select(Notification)
+    if notification_id is not None:
+        query = query.where(Notification.id == notification_id)
+    for note in session.exec(query).all():
+        session.delete(note)

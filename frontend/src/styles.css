@@ -441,3 +441,5 @@ td a { font-weight: 600; }
 .refresh-row { align-items: flex-end; }
 .refresh-row .field { margin: 0; min-width: 200px; }
 .refresh-row select, .refresh-row input { min-height: 44px; font-size: 1rem; }
+.note-actions { display: flex; align-items: center; gap: 1rem; }
+.note-actions .button { min-height: 40px; padding: 0.3rem 0.6rem; }

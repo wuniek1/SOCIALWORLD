@@ -1,4 +1,4 @@
-# AI Brand Studio 0.15.2
+# AI Brand Studio 0.15.3
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.15.2
+## Co działa w 0.15.3
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -37,7 +37,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   (Analiza → Obserwowane): wyłączone, codziennie albo co tydzień o wybranej godzinie, z budżetem marki.
   Harmonogram działa, dopóki Studio jest włączone; błąd jednego zadania trafia do data/logs i nie zatrzymuje innych.
 - Powiadomienia: gotowy lub nieudany raport, poranny przegląd tematów, odświeżone dane kont. Okienko w rogu
-  ekranu z przyciskiem „Zobacz”, „Powiadomienia” z licznikiem w menu: lista wysuwana z prawej strony ekranu (Esc albo kliknięcie obok zamyka), opcjonalnie powiadomienia Windows,
+  ekranu z przyciskiem „Zobacz”, „Powiadomienia” z licznikiem w menu: lista wysuwana z prawej strony ekranu (Esc albo kliknięcie obok zamyka; „Usuń” przy powiadomieniu i „Wyczyść wszystkie”), opcjonalnie powiadomienia Windows,
   gdy Studio działa w tle. Otwarte listy kont odświeżają się same po nowych danych.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie kont powstanie razem z krokiem Publikacja).
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.

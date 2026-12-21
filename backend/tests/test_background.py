@@ -78,6 +78,9 @@ def test_report_and_topics_notify_and_read_state(connect, brand):
     newest = feed["items"][0]["id"]
     assert client.get(f"/api/notifications?after={newest}").json()["items"] == []
     assert client.post("/api/notifications/read").json()["unread"] == 0
+    left = client.delete(f"/api/notifications/{newest}").json()["items"]
+    assert [n["kind"] for n in left] == ["report"]
+    assert client.delete("/api/notifications").json() == {"items": [], "unread": 0}
 
 
 def test_scheduler_survives_a_failing_check(client):
