@@ -5,6 +5,7 @@ import binascii
 
 import httpx
 
+from studio.services import connections
 from studio.services.ai import AIError
 
 API = "https://api.elevenlabs.io/v1"
@@ -17,7 +18,8 @@ class ElevenLabsError(AIError):
 
 
 def _explain(response: httpx.Response) -> str:
-    if response.status_code == 401:
+    code, message = connections.reason(response)
+    if response.status_code == 401 or code in {"invalid_api_key", "missing_permissions"}:
         return "ElevenLabs odrzucił klucz albo klucz nie ma potrzebnych uprawnień (Text to Speech, Voices, Music)."
     if response.status_code in (402, 403):
         return "Za mało środków albo znaków na koncie ElevenLabs. Doładuj konto albo zmień plan."
@@ -25,7 +27,7 @@ def _explain(response: httpx.Response) -> str:
         return "ElevenLabs chwilowo ogranicza zapytania. Spróbuj za chwilę."
     if response.status_code >= 500:
         return "ElevenLabs jest chwilowo niedostępny. Spróbuj za chwilę."
-    return f"ElevenLabs odrzucił zapytanie (kod {response.status_code})."
+    return f"ElevenLabs odrzucił zapytanie (kod {response.status_code}){': ' + message if message else '.'}"
 
 
 class ElevenLabsClient:

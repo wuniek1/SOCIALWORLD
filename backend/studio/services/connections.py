@@ -36,14 +36,34 @@ def _request(provider: str, secret: str) -> httpx.Request:
     raise ValueError(f"Brak testu dla: {provider}")
 
 
-def _explain(status: int) -> str:
-    if status in (401, 403):
-        return "Klucz został odrzucony. Sprawdź, czy jest skopiowany w całości i aktywny."
+REJECTED = "Klucz został odrzucony. Sprawdź, czy jest skopiowany w całości i aktywny."
+
+
+def reason(response: httpx.Response) -> tuple[str, str]:
+    """Kod i opis błędu z odpowiedzi dostawcy (detail lub error), bez treści zapytania."""
+    try:
+        body = response.json()
+    except ValueError:
+        return "", ""
+    detail = body.get("detail") or body.get("error") if isinstance(body, dict) else None
+    if isinstance(detail, dict):
+        return str(detail.get("status") or detail.get("code") or ""), str(detail.get("message") or "")[:300]
+    return "", str(detail or "")[:300]
+
+
+def _explain(provider: str, response: httpx.Response) -> str:
+    status = response.status_code
+    code, message = reason(response)
+    if provider == "elevenlabs" and code == "missing_permissions":
+        return ("Klucz ElevenLabs nie ma potrzebnych uprawnień. W ElevenLabs (Developers → API Keys) edytuj klucz "
+                "i włącz: Text to Speech, Voices (odczyt) i Music, albo utwórz klucz bez ograniczeń.")
+    if status in (401, 403) or code in {"invalid_api_key", "unauthorized"}:
+        return REJECTED
     if status == 429:
         return "Dostawca chwilowo ogranicza zapytania. Spróbuj za kilka minut."
     if status >= 500:
         return "Serwer dostawcy ma problem. Spróbuj później."
-    return f"Nieoczekiwana odpowiedź dostawcy (kod {status})."
+    return f"Dostawca odrzucił klucz (kod {status}){': ' + message if message else '.'}"
 
 
 def check(provider: str, secret: str, client: httpx.Client | None = None) -> CheckResult:
@@ -55,4 +75,4 @@ def check(provider: str, secret: str, client: httpx.Client | None = None) -> Che
         return CheckResult(False, "Brak połączenia z dostawcą. Sprawdź internet.")
     if response.is_success or (provider == "higgsfield" and response.status_code == 404):
         return CheckResult(True, "Połączono.")
-    return CheckResult(False, _explain(response.status_code))
+    return CheckResult(False, _explain(provider, response))

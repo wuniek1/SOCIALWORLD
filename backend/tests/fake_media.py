@@ -51,8 +51,12 @@ def higgsfield(request: httpx.Request) -> httpx.Response:
 
 
 def elevenlabs(request: httpx.Request) -> httpx.Response:
-    if request.headers.get("xi-api-key") != "el-good-key":
-        return httpx.Response(401, json={"detail": {"status": "invalid_api_key"}})
+    key = request.headers.get("xi-api-key")
+    if key == "el-no-voices":
+        return httpx.Response(401, json={"detail": {"status": "missing_permissions", "message":
+                                                    "The API key you used is missing the permission voices_read."}})
+    if key != "el-good-key":
+        return httpx.Response(400, json={"detail": {"status": "invalid_api_key", "message": "Invalid API key"}})
     path = request.url.path
     if path == "/v1/voices":
         return httpx.Response(200, json={"voices": [{"voice_id": "v-ola", "name": "Ola", "labels": {"accent": "polski"}},

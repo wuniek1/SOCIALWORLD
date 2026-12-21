@@ -40,6 +40,8 @@ def test_integrations_check_keys(client):
     assert check("higgsfield", "hf-id:hf-secret").ok
     assert not check("higgsfield", "zly:klucz").ok
     assert check("elevenlabs", "el-good-key").ok
+    assert check("elevenlabs", "el-zly-klucz").message.startswith("Klucz został odrzucony")
+    assert "Voices (odczyt)" in check("elevenlabs", "el-no-voices").message
 
 
 def test_needs_video_project_and_keys(connect, url):
