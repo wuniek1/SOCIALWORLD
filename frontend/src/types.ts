@@ -363,6 +363,12 @@ export type ProductionVideo = {
   updated_at: string;
 };
 export type VideoQuality = "std" | "pro";
+export type VideoQuote = {
+  lines: { label: string; usd: number | null }[];
+  total: number;
+  quality: VideoQuality;
+  all_ai: boolean;
+};
 export type ProductionOverview = {
   items: ProductionItem[];
   waiting_topics: Topic[];

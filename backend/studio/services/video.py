@@ -34,6 +34,8 @@ from studio.services.prompts import system_prompt
 VIDEO_FORMATS = {"short_video", "long_video"}
 CLIP_MODEL = {"std": "kling-video/v3.0/std/text-to-video", "pro": "kling-video/v3.0/pro/text-to-video"}
 MIN_SCENE, MAX_CLIP = 1.5, 15
+SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
+END_PAUSE = 0.6
 CAPTION_WORDS, CAPTION_CHARS = 4, 22
 
 
@@ -94,19 +96,8 @@ def start(context: JobContext, item_id: int, reset: str = "", scene: int | None 
     "montage" (tylko ponowny montaż); pusty: wszystko, czego jeszcze brakuje."""
     with Session(context.engine) as session:
         item = session.get(ProductionItem, item_id)
-        if item.format not in VIDEO_FORMATS:
-            raise JobError("Wideo powstaje dla projektów krótkiego i długiego wideo.")
-        if item.status not in {"to_approve", "approved"}:
-            raise JobError("Wideo przygotujesz, gdy scenariusz jest gotowy.")
-        problem = llm.missing(session, context.box, item.brand_id, ["video_director"])
-        for provider, name in (("elevenlabs", "ElevenLabs (lektor i muzyka)"), ("higgsfield", "Higgsfield (klipy AI)")):
-            if not problem and connected_secret(session, context.box, provider) is None:
-                problem = f"Podłącz {name} w Integracjach, żeby przygotować wideo."
-        if problem:
-            raise JobError(problem)
+        _require(session, context.box, item)
         video = video_of(session, item_id)
-        if video and video.status == "generating":
-            raise JobError("Wideo już powstaje. Poczekaj na wynik.")
         costs.ensure_budget(session, item.brand_id)
         video = video or ProductionVideo(item_id=item_id)
         _reset(video, reset, scene)
@@ -116,6 +107,79 @@ def start(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         session.refresh(video)
     launch(context, produce, video.id)
     return video
+
+
+def _require(session: Session, box, item: ProductionItem) -> None:
+    if item.format not in VIDEO_FORMATS:
+        raise JobError("Wideo powstaje dla projektów krótkiego i długiego wideo.")
+    if item.status not in {"to_approve", "approved"}:
+        raise JobError("Wideo przygotujesz, gdy scenariusz jest gotowy.")
+    problem = llm.missing(session, box, item.brand_id, ["video_director"])
+    for provider, name in (("elevenlabs", "ElevenLabs (lektor i muzyka)"), ("higgsfield", "Higgsfield (klipy AI)")):
+        if not problem and connected_secret(session, box, provider) is None:
+            problem = f"Podłącz {name} w Integracjach, żeby przygotować wideo."
+    if problem:
+        raise JobError(problem)
+    video = video_of(session, item.id)
+    if video and video.status == "generating":
+        raise JobError("Wideo już powstaje. Poczekaj na wynik.")
+
+
+def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None = None) -> dict:
+    """Wycena przed zleceniem: tylko etapy, które start() naprawdę wykona. Ceny klipów podaje Higgsfield
+    (zapytanie o wycenę nic nie kosztuje), lektor i muzyka z cennika Studio."""
+    with Session(context.engine) as session, context.http() as http:
+        item = session.get(ProductionItem, item_id)
+        _require(session, context.box, item)
+        current = video_of(session, item_id)
+        video = ProductionVideo(item_id=item_id, plan=dict(current.plan) if current else {},
+                                voice_file=current.voice_file if current else "",
+                                music_file=current.music_file if current else "")
+        _reset(video, reset, scene)
+        planned = bool(video.plan.get("scenes"))
+        scenes = video.plan.get("scenes") or [
+            {"index": index, "voice": str(part.get("voice", "")).strip(), "source": "ai", "clip_file": "",
+             "duration": 0.0} for index, part in enumerate(item.content.get("script", []))]
+        if not scenes:
+            raise JobError("Projekt nie ma scenariusza w scenach. Poproś agentów o poprawkę szkicu.")
+        durations = [s["duration"] for s in scenes] if video.voice_file else _speech_durations(scenes)
+        prices = costs.price_table(session)
+        lines = []
+        if not planned:
+            lines.append({"label": "Plan ujęć (Reżyser wideo)", "usd": None})
+        if not video.voice_file:
+            chars = len(" ".join(s["voice"] for s in scenes if s["voice"]))
+            lines.append({"label": f"Lektor ElevenLabs ({chars} znaków)", "usd": chars * prices.get("elevenlabs:tts", 0)})
+        model = CLIP_MODEL[production.settings_for(session, item.brand_id).video_quality]
+        clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
+        estimates: dict[int, float] = {}
+        for part, duration in zip(scenes, durations, strict=True):
+            if part["clip_file"] or part["source"] != "ai":
+                continue
+            body = _clip_body(item, part.get("visual") or "scene", duration)
+            try:
+                estimates.setdefault(body["duration"], clips.estimate(model, body))
+            except AIError as error:
+                raise JobError(str(error)) from error
+            lines.append({"label": f"Klip AI, scena {part['index'] + 1} ({body['duration']} s)",
+                          "usd": estimates[body["duration"]]})
+        if not video.music_file and (video.plan.get("music") or not planned):
+            seconds = round(sum(durations))
+            lines.append({"label": f"Muzyka ElevenLabs ({seconds} s)", "usd": seconds * prices.get("elevenlabs:music", 0)})
+        return {"lines": lines, "total": round(sum(line["usd"] or 0 for line in lines), 2),
+                "quality": production.settings_for(session, item.brand_id).video_quality, "all_ai": not planned}
+
+
+def _speech_durations(scenes: list[dict]) -> list[float]:
+    durations = [max(len(s["voice"]) / SPEECH_CHARS_PER_SECOND, MIN_SCENE) for s in scenes]
+    durations[-1] += END_PAUSE
+    return durations
+
+
+def _clip_body(item: ProductionItem, visual: str, duration: float) -> dict:
+    _, ratio = size_of(item)
+    return {"prompt": visual, "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "aspect_ratio": ratio,
+            "sound": "off"}
 
 
 def _reset(video: ProductionVideo, reset: str, scene: int | None) -> None:
@@ -298,7 +362,7 @@ def timeline(scenes: list[dict], alignment: dict) -> tuple[list[float], list[dic
     boundaries[0] = 0.0
     durations = []
     for index in range(len(scenes)):
-        end = boundaries[index + 1] if index + 1 < len(scenes) else speech_end + 0.6
+        end = boundaries[index + 1] if index + 1 < len(scenes) else speech_end + END_PAUSE
         durations.append(round(max(end - boundaries[index], MIN_SCENE), 3))
 
     captions, chunk = [], []
@@ -332,9 +396,7 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
             _update_scene(session, video, index, clip_file=f"material:{asset.id}", status="done", error="")
             return
         scene["source"] = "ai"  # materiał usunięto z biblioteki: ujęcie AI zamiast niego
-    _, ratio = size_of(item)
-    body = {"prompt": scene["visual"], "duration": max(3, min(MAX_CLIP, math.ceil(scene["duration"]))),
-            "aspect_ratio": ratio, "sound": "off"}
+    body = _clip_body(item, scene["visual"], scene["duration"])
     model = CLIP_MODEL[production.settings_for(session, brand.id).video_quality]
     try:
         costs.ensure_budget(session, brand.id)

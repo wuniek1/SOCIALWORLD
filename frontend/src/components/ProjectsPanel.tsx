@@ -5,7 +5,7 @@ import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
 import type {
-  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, Topic, VideoQuality,
+  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, Topic, VideoQuality, VideoQuote,
 } from "../types";
 import { useOnNotification } from "./Notifications";
 import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
@@ -433,6 +433,8 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
   );
 }
 
+const usd = (value: number) => value.toFixed(2).replace(".", ",");
+
 const QUALITY: Record<VideoQuality, string> = {
   std: "Standard (Kling 3.0)",
   pro: "Pro (Kling 3.0 Pro, ostrzejszy obraz, droższy)",
@@ -444,7 +446,23 @@ function Video({ brandId, item, act, quality, onQuality }: {
 }) {
   const video = item.video;
   const busy = video?.status === "generating";
+  const [offer, setOffer] = useState<{ step: string; title: string; quote: VideoQuote } | null>(null);
+  const [pricing, setPricing] = useState(false);
+  const [error, setError] = useState("");
   const run = (step = "") => act(() => api.makeVideo(brandId, item.id, step));
+
+  // Każde płatne zlecenie najpierw pokazuje wycenę; zleca dopiero „Zleć”.
+  async function price(title: string, step: string, reset = "", scene?: number) {
+    setPricing(true);
+    setError("");
+    try {
+      setOffer({ step, title, quote: await api.videoQuote(brandId, item.id, reset, scene) });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPricing(false);
+    }
+  }
 
   return (
     <section className="card video">
@@ -453,13 +471,13 @@ function Video({ brandId, item, act, quality, onQuality }: {
           <h3>Wideo</h3>
           <p className="muted">
             Reżyser wideo planuje ujęcia, ElevenLabs nagrywa lektora i muzykę, Higgsfield (Kling 3.0) tworzy klipy,
-            a Studio montuje rolkę z napisami i logo. Koszt każdego klipu Higgsfield podaje przed zleceniem; trafia
-            do Kosztów. Poprawka jednej sceny nie generuje ponownie pozostałych.
+            a Studio montuje rolkę z napisami i logo. Przed każdym płatnym zleceniem zobaczysz wycenę. Poprawka
+            jednej sceny nie generuje ponownie pozostałych.
           </p>
         </div>
         <label className="field">
           <span className="field-label">Jakość klipów</span>
-          <select value={quality} disabled={busy} onChange={(e) => onQuality(e.target.value as VideoQuality)}>
+          <select value={quality} disabled={busy || offer !== null} onChange={(e) => onQuality(e.target.value as VideoQuality)}>
             {(Object.keys(QUALITY) as VideoQuality[]).map((key) => <option key={key} value={key}>{QUALITY[key]}</option>)}
           </select>
         </label>
@@ -467,6 +485,34 @@ function Video({ brandId, item, act, quality, onQuality }: {
 
       {busy && <p className="notice notice-info">{video.stage || "Wideo powstaje"}… Dostaniesz powiadomienie, gdy rolka będzie gotowa.</p>}
       {video?.status === "failed" && <ErrorNotice message={video.error} />}
+      {error && <ErrorNotice message={error} />}
+      {offer && (
+        <div className="quote">
+          <h4>{offer.title}: wycena</h4>
+          <table>
+            <tbody>
+              {offer.quote.lines.map((line) => (
+                <tr key={line.label}>
+                  <td>{line.label}</td>
+                  <td>{line.usd === null ? "kilka centów" : `${usd(line.usd)} USD`}</td>
+                </tr>
+              ))}
+              <tr className="quote-total"><td>Razem około</td><td>{usd(offer.quote.total)} USD</td></tr>
+            </tbody>
+          </table>
+          <p className="muted">
+            Jakość klipów: {QUALITY[offer.quote.quality]}. Klipy wycenia Higgsfield, lektora i muzykę cennik Studio.
+            Długość scen to szacunek, dokładna wyjdzie z nagrania lektora.
+            {offer.quote.all_ai && " Wycena zakłada klip AI w każdej scenie: jeśli Reżyser użyje Twoich materiałów, wyjdzie taniej."}
+          </p>
+          <div className="row">
+            <Button onClick={() => { const step = offer.step; setOffer(null); run(step); }}>
+              Zleć za ok. {usd(offer.quote.total)} USD
+            </Button>
+            <Button variant="quiet" onClick={() => setOffer(null)}>Anuluj</Button>
+          </div>
+        </div>
+      )}
 
       {video?.ready && !busy && (
         <div className="video-player">
@@ -475,15 +521,20 @@ function Video({ brandId, item, act, quality, onQuality }: {
         </div>
       )}
 
-      {!busy && (
+      {!busy && !offer && (
         <div className="row">
-          {!video?.ready && <Button onClick={() => run()}>{video ? "Dokończ wideo" : "Przygotuj wideo"}</Button>}
+          {!video?.ready && (
+            <Button disabled={pricing} onClick={() => price(video ? "Dokończ wideo" : "Przygotuj wideo", "")}>
+              {pricing ? "Wyceniam…" : video ? "Dokończ wideo" : "Przygotuj wideo"}
+            </Button>
+          )}
           {video?.ready && (
             <a className="button button-secondary" href={api.videoUrl(brandId, item.id, video.updated_at, true)}>Pobierz MP4</a>
           )}
           {video && video.scenes.length > 0 && (
             <>
-              <Button variant="quiet" onClick={() => run("/voice/again")}>Nowy lektor (po zmianie tekstu)</Button>
+              <Button variant="quiet" disabled={pricing}
+                onClick={() => price("Nowy lektor", "/voice/again", "voice")}>Nowy lektor (po zmianie tekstu)</Button>
               {video.ready && <Button variant="quiet" onClick={() => run("/montage")}>Zmontuj ponownie</Button>}
             </>
           )}
@@ -504,8 +555,9 @@ function Video({ brandId, item, act, quality, onQuality }: {
               {scene.voice && <p>„{scene.voice}”</p>}
               <p className="muted">{scene.visual}</p>
               {scene.error && <p className="status-error">{scene.error}</p>}
-              {!busy && scene.status !== "pending" && (
-                <Button variant="quiet" onClick={() => run(`/scenes/${scene.index}/again`)}>
+              {!busy && !offer && scene.status !== "pending" && (
+                <Button variant="quiet" disabled={pricing}
+                  onClick={() => price(`Scena ${scene.index + 1}`, `/scenes/${scene.index}/again`, "clip", scene.index)}>
                   {scene.status === "failed" ? "Spróbuj ponownie"
                     : scene.source === "material" ? "Zamień na klip AI" : "Nowe ujęcie"}
                 </Button>

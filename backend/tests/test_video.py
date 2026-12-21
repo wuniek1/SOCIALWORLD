@@ -171,3 +171,22 @@ def test_timeline_splits_scenes_and_captions():
     assert captions[0]["text"] == "Twoje espresso jest kwaśne?" and captions[0]["start"] == 0
     assert captions[0]["end"] == captions[1]["start"]
     assert all(len(c["text"].split()) <= 4 for c in captions)
+
+
+def test_quote_before_ordering_lists_only_paid_steps_to_do(studio, url):
+    client = studio
+    item = project(client, url)
+    quote = client.get(f"{url}/{item['id']}/video/quote").json()
+    labels = [line["label"] for line in quote["lines"]]
+    assert labels[0] == "Plan ujęć (Reżyser wideo)" and labels[1].startswith("Lektor ElevenLabs (")
+    assert [label.split(" (")[0] for label in labels[2:]] == ["Klip AI, scena 1", "Klip AI, scena 2", "Muzyka ElevenLabs"]
+    assert quote["all_ai"] and quote["quality"] == "std"
+    assert quote["total"] == pytest.approx(sum(line["usd"] or 0 for line in quote["lines"]), abs=0.01)
+    assert fake_media.higgsfield_calls == [] and fake_media.elevenlabs_calls == []  # wycena nic nie zleca
+
+    client.post(f"{url}/{item['id']}/video")
+    again = client.get(f"{url}/{item['id']}/video/quote", params={"reset": "clip", "scene": 1}).json()
+    assert [line["label"] for line in again["lines"]] == ["Klip AI, scena 2 (3 s)"]
+    assert again["total"] == pytest.approx(0.36)
+    voice = client.get(f"{url}/{item['id']}/video/quote", params={"reset": "voice"}).json()
+    assert [line["label"].split(" (")[0] for line in voice["lines"]] == ["Lektor ElevenLabs"]

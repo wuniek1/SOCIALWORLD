@@ -1,4 +1,4 @@
-# AI Brand Studio 0.19.1
+# AI Brand Studio 0.19.2
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.19.1
+## Co działa w 0.19.2
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -42,7 +42,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   lektora, napisy zgrane z głosem fontem marki, logo, muzyka pod lektorem, głośność -14 LUFS. Rozmiar: 1080×1920
   (9:16), długie wideo na YouTube 1920×1080. „Nowe ujęcie” generuje tylko jedną scenę, „Nowy lektor” nagrywa tekst
   od nowa po poprawce, „Zmontuj ponownie” nie wywołuje płatnych usług. Po błędzie „Dokończ wideo” wznawia od
-  brakującego etapu. Koszty (klipy z ceny Higgsfield, lektor za znaki, muzyka za minuty) trafiają do Kosztów,
+  brakującego etapu. Przed każdym płatnym zleceniem Studio pokazuje wycenę (klipy wycenia Higgsfield za darmo,
+  lektor i muzyka z cennika Studio) i zleca dopiero po „Zleć”. Koszty (klipy z ceny Higgsfield, lektor za znaki, muzyka za minuty) trafiają do Kosztów,
   budżet marki obowiązuje. Konfiguracja: klucz Higgsfield (open.higgsfield.ai → API keys) wklejasz jako
   `ID:SECRET` i doładowujesz saldo API (osobno od planu w aplikacji); klucz ElevenLabs z uprawnieniami
   Text to Speech, Voices i Music. Pliki leżą w data/brands/<marka>/production/<projekt>/wideo.

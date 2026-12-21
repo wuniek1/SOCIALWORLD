@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, VideoQuality, VideoRow, Voice,
+  TeamMember, TransferPreview, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -182,6 +182,9 @@ export const api = {
   deleteProject: (id: string, item: number) => request<void>(`/api/brands/${id}/production/${item}`, json("DELETE")),
   makeVideo: (id: string, item: number, step = "") =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/video${step}`, json("POST")),
+  videoQuote: (id: string, item: number, reset = "", scene?: number) =>
+    request<VideoQuote>(`/api/brands/${id}/production/${item}/video/quote?${new URLSearchParams(
+      { reset, ...(scene === undefined ? {} : { scene: String(scene) }) })}`),
   videoUrl: (id: string, item: number, version: string, download = false) =>
     `/api/brands/${id}/production/${item}/video/file?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
   setVideoQuality: (id: string, quality: VideoQuality) =>

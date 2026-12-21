@@ -220,6 +220,19 @@ def _start_video(item_id: int, brand, session, request: Request, reset: str = ""
     return _with_images(session, session.get(ProductionItem, item.id))
 
 
+@router.get("/{item_id}/video/quote")
+def video_quote(item_id: int, brand: BrandDep, session: SessionDep, request: Request, reset: str = "",
+                scene: int | None = None) -> dict:
+    """Wycena przed zleceniem: te same etapy co start, bez płatnych wywołań."""
+    item = _item(session, brand.id, item_id)
+    if reset not in {"", "voice", "clip"}:
+        raise HTTPException(422, "Nieznany rodzaj wyceny.")
+    try:
+        return video.quote(request.app.state.jobs, item.id, reset, scene)
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+
+
 @router.post("/{item_id}/video", status_code=status.HTTP_202_ACCEPTED)
 def make_video(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
     """Przygotowuje wideo: tylko etapy, których jeszcze brakuje (po błędzie kończy od miejsca przerwania)."""
