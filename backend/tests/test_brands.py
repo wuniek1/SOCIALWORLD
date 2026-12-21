@@ -12,7 +12,8 @@ def test_create_brand_builds_starter_team_and_memory(client, brand):
 def test_progress_marks_brand_step_done(brand):
     states = {step["key"]: step["state"] for step in brand["progress"]}
     assert states["brand"] == "done"
-    assert states["topics"] == "planned"
+    assert states["topics"] == "todo"
+    assert states["production"] == "planned"
 
 
 def test_update_replaces_brand_dna_rules(client, brand, brand_payload):

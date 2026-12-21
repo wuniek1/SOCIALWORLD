@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlmodel import Session, select
 
 from studio.api.deps import BrandDep, SessionDep
-from studio.models import Brand, ChangeLog, Channel, now
+from studio.models import Brand, ChangeLog, Channel, Topic, now
 from studio.catalog.process import PLATFORMS
 from studio.schemas import BrandIn, NewBrandIn
 from studio.services.channels import add_profile
@@ -21,7 +21,10 @@ def _view(session: Session, brand: Brand) -> dict:
     competitor = session.exec(
         select(Channel.id).where(Channel.brand_id == brand.id, Channel.role == "competitor")
     ).first()
-    return {**brand.model_dump(), "progress": progress_of(brand, competitor is not None)}
+    chosen = session.exec(
+        select(Topic.id).where(Topic.brand_id == brand.id, Topic.status.in_(("saved", "production")))
+    ).first()
+    return {**brand.model_dump(), "progress": progress_of(brand, competitor is not None, chosen is not None)}
 
 
 @router.get("")

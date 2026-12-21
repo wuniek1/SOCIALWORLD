@@ -13,6 +13,7 @@ class Settings:
     data_dir: Path
     frontend_dir: Path
     allowed_hosts: tuple[str, ...] = LOCAL_HOSTS
+    scheduler: bool = True
 
     @property
     def database_url(self) -> str:

@@ -1,4 +1,4 @@
-# AI Brand Studio 0.8.11
+# AI Brand Studio 0.9.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.8.11
+## Co działa w 0.9.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
@@ -42,9 +42,16 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   dla wszystkich profili: obserwujący, liczba postów i ostatnie materiały z reakcjami (TikTok i Facebook także
   wyświetlenia). Wynik materiału względem mediany konta liczony z wyświetleń, a na Instagramie z reakcji.
   Aktory: apify~instagram-profile-scraper, clockworks~tiktok-profile-scraper, apify~facebook-posts-scraper.
+- Tematy: przegląd gorących tematów i rynku. Claude (Łowca trendów) szuka w sieci i wypełnia formularz tematów
+  (źródła z linkami i datami, oceny: tempo, dopasowanie, zasięg, świeżość, pomysł na materiał). GPT (OpenAI Responses
+  API z web_search, model gpt-6-astra) sprawdza źródła: potwierdzony / częściowo / niepotwierdzony. Wynik 0–100 to
+  ważona suma ocen (tempo 35%, dopasowanie 30%, zasięg 20%, świeżość 15%), obniżona dla tematów niepotwierdzonych.
+  Tematy z ostatnich 14 dni nie wracają. Statusy: Nowe, Zapisane, Do produkcji, Odrzucone.
+  Przegląd działa w tle (2–4 min) i codziennie rano o wybranej godzinie, gdy Studio jest włączone;
+  nowa marka dostaje pierwszy poranny przegląd następnego dnia.
 - Szczegóły YouTube: własne kanały i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
   (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
-- Kroki Tematy, Produkcja i Publikacja pokazują, co i w której wersji się pojawi.
+- Kroki Produkcja i Publikacja pokazują, co się w nich pojawi.
 - Studio odpowiada tylko na adres `127.0.0.1` / `localhost`.
 
 ## Struktura

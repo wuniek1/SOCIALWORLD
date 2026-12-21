@@ -310,3 +310,22 @@ td a { font-weight: 600; }
 .tab-active { color: var(--accent); border-bottom-color: var(--accent); }
 .results-tools { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
 .watched, .reports { margin-top: 0; }
+
+/* Tematy */
+.kicker { font-size: 0.85rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+.market h2 { margin-top: 0.25rem; }
+.time-field { width: 160px; margin: 0 0 0 1rem; }
+.topic-list { display: grid; gap: 1rem; }
+.topic { display: grid; grid-template-columns: 96px 1fr; gap: 1.25rem; margin: 0; }
+.topic-score { width: 88px; height: 88px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.topic-score strong { font-size: 1.9rem; line-height: 1; }
+.topic-score span { font-size: 0.85rem; }
+.score-high { background: var(--ok-bg); color: var(--ok); }
+.score-mid { background: var(--warn-bg); color: var(--warn); }
+.score-low { background: #eceae4; color: var(--muted); }
+.topic-meta { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.topic h3 { font-size: 1.2rem; }
+.idea { display: flex; flex-direction: column; background: var(--accent-soft); border-radius: 10px; padding: 0.6rem 0.9rem; margin: 0.5rem 0 0.75rem; }
+.sources { padding-left: 1.1rem; margin: 0 0 0.5rem; }
+.score-parts { font-size: 0.9rem; }
+@media (max-width: 700px) { .topic { grid-template-columns: 1fr; } }

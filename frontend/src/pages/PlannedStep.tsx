@@ -3,15 +3,11 @@ import type { BrandContext } from "../components/Layout";
 import { PageHeader } from "../components/ui";
 
 const WHAT_COMES: Record<string, string[]> = {
-  topics: [
-    "Codzienna lista 10 tematów z wynikiem 0–100",
-    "Przykłady i uzasadnienie, dlaczego temat rośnie teraz",
-    "Przycisk „Produkuj”, który przenosi temat do produkcji",
-  ],
   production: [
     "Wybór: rolka, karuzela, grafika, zdjęcie, film, miniatura",
     "Presety platform z formatem, rozdzielczością i kodekiem",
     "Scenariusz, storyboard i kontrola jakości przed eksportem",
+    "Tematy oznaczone w kroku Tematy jako „Do produkcji” czekają tu na realizację",
   ],
   publishing: [
     "Kalendarz z kolejką gotowych materiałów",

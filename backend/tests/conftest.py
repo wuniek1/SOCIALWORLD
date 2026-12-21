@@ -7,8 +7,10 @@ from studio.main import create_app
 
 @pytest.fixture
 def client(tmp_path):
-    settings = Settings(data_dir=tmp_path, frontend_dir=tmp_path / "no-frontend", allowed_hosts=("testserver",))
-    with TestClient(create_app(settings)) as test_client:
+    settings = Settings(data_dir=tmp_path, frontend_dir=tmp_path / "no-frontend", allowed_hosts=("testserver",), scheduler=False)
+    app = create_app(settings)
+    app.state.jobs.inline = True
+    with TestClient(app) as test_client:
         yield test_client
 
 

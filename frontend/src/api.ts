@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, ReportSummary, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, VideoRow,
 } from "./types";
 
@@ -88,6 +88,16 @@ export const api = {
   createReport: (id: string) => request<ReportSummary>(`/api/brands/${id}/reports`, json("POST")),
   deleteReport: (id: string, report: number) => request<void>(`/api/brands/${id}/reports/${report}`, json("DELETE")),
   reportPdfUrl: (id: string, report: number) => `/api/brands/${id}/reports/${report}/pdf`,
+
+  topicSettings: (id: string) => request<TopicSettings>(`/api/brands/${id}/topics/settings`),
+  saveTopicSettings: (id: string, settings: TopicSettings) =>
+    request<TopicSettings>(`/api/brands/${id}/topics/settings`, json("PUT", settings)),
+  runTopics: (id: string) => request<TopicRun>(`/api/brands/${id}/topics/run`, json("POST")),
+  latestTopicRun: (id: string) => request<TopicRun | null>(`/api/brands/${id}/topics/runs/latest`),
+  topics: (id: string, status?: TopicStatus) =>
+    request<Topic[]>(`/api/brands/${id}/topics${status ? `?status=${status}` : ""}`),
+  setTopicStatus: (id: string, topic: number, status: TopicStatus) =>
+    request<Topic>(`/api/brands/${id}/topics/${topic}`, json("PATCH", { status })),
 
   integrations: () => request<IntegrationStatus[]>("/api/integrations"),
   saveKey: (provider: string, secret: string) =>

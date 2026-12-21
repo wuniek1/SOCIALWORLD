@@ -26,7 +26,7 @@ PROVIDERS: tuple[Provider, ...] = (
              "Klucz API zaczynający się od sk-ant-.",
              "https://console.anthropic.com/settings/keys", required=True),
     Provider("openai", "ChatGPT (OpenAI)", "ai",
-             "Druga opinia przy scenariuszach i generowanie obrazów.",
+             "Weryfikacja tematów i źródeł w sieci (GPT), druga opinia przy scenariuszach.",
              "Klucz API zaczynający się od sk-.",
              "https://platform.openai.com/api-keys"),
     Provider("youtube", "YouTube", "data",

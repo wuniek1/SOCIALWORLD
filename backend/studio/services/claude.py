@@ -1,21 +1,18 @@
 """Klient API Claude z wyszukiwaniem w sieci (narzędzie serwerowe web_search)."""
 
 import json
-from dataclasses import dataclass
 
 import httpx
+
+from studio.services.ai import AIError, Completion, first_json
 
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
 MAX_CONTINUATIONS = 3
 
 
-class ClaudeError(Exception):
-    """Błąd z komunikatem dla użytkownika i szczegółami do diagnozy (bez klucza API)."""
-
-    def __init__(self, message: str, diagnostics: str = ""):
-        super().__init__(message)
-        self.diagnostics = diagnostics
+class ClaudeError(AIError):
+    """Błąd API Claude."""
 
 
 class StructuredError(ClaudeError):
@@ -24,28 +21,6 @@ class StructuredError(ClaudeError):
     def __init__(self, message: str, completion: "Completion"):
         super().__init__(message, completion.text)
         self.completion = completion
-
-
-@dataclass(frozen=True)
-class Completion:
-    text: str
-    model: str
-    input_tokens: int
-    output_tokens: int
-    web_searches: int
-
-
-def _json_object(text: str) -> dict | None:
-    """Pierwszy kompletny obiekt JSON w tekście albo None."""
-    decoder = json.JSONDecoder()
-    for start in (i for i, char in enumerate(text) if char == "{"):
-        try:
-            value, _ = decoder.raw_decode(text, start)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict):
-            return value
-    return None
 
 
 def _api_message(response: httpx.Response) -> str:
@@ -140,7 +115,7 @@ class ClaudeClient:
                 if block.get("type") == "tool_use" and block.get("name") == tool_name:
                     return block["input"], completion
             text = "".join(block.get("text", "") for block in content if block.get("type") == "text")
-            if (data := _json_object(text)) is not None:
+            if (data := first_json(text)) is not None:
                 return data, completion
             messages = [*messages, {"role": "assistant", "content": content or [{"type": "text", "text": "…"}]},
                         {"role": "user", "content": instruction}]

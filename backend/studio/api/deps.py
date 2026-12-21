@@ -7,7 +7,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlmodel import Session
 
-from studio.models import Brand, Credential
+from studio.models import Brand
+from studio.services.credentials import connected_secret
 from studio.services.secrets import SecretBox
 from studio.services.claude import ClaudeClient
 from studio.services.youtube import YouTubeClient
@@ -33,13 +34,6 @@ def get_brand(brand_id: str, session: SessionDep) -> Brand:
 
 
 BrandDep = Annotated[Brand, Depends(get_brand)]
-
-
-def connected_secret(session: Session, box: SecretBox, provider: str) -> str | None:
-    credential = session.get(Credential, provider)
-    if credential is None or credential.status != "connected":
-        return None
-    return box.open(credential.secret)
 
 
 @contextmanager

@@ -1,0 +1,108 @@
+from datetime import datetime
+
+import pytest
+from sqlmodel import Session, select
+
+from studio.models import TopicRun, TopicSettings, Usage
+from studio.services import topic_jobs
+from studio.services.topics import Scores, score
+from tests import fake_openai
+from tests.test_discovery import connect  # noqa: F401  ta sama konfiguracja atrap
+
+
+@pytest.fixture
+def url(brand):
+    return f"/api/brands/{brand['id']}/topics"
+
+
+def test_score_weights_and_verification():
+    scores = Scores(momentum=90, reach=70, fit=95, freshness=100)
+    assert score(scores, "potwierdzony") == 89
+    assert score(scores, "niepotwierdzony") == 44
+
+
+def test_run_needs_claude(client, url):
+    response = client.post(f"{url}/run")
+    assert response.status_code == 409
+    assert "Claude" in response.json()["detail"]
+
+
+def test_review_with_gpt_verification(connect, url, brand):
+    client = connect("anthropic", "openai")
+    fake_openai.calls.clear()
+    run = client.post(f"{url}/run").json()
+    latest = client.get(f"{url}/runs/latest").json()
+    assert latest["id"] == run["id"] and latest["status"] == "done"
+    assert latest["market_summary"].startswith("Rynek kawy")
+
+    topics = client.get(url).json()
+    assert [t["title"] for t in topics] == ["Kawa na prezent świąteczny", "Nowe badanie o kofeinie"]
+    assert topics[0]["verification"] == "potwierdzony" and topics[0]["score"] == 89
+    assert topics[1]["verification"] == "niepotwierdzony" and topics[1]["score"] < 40
+    assert '"web_search"' in fake_openai.calls[0]
+
+    with Session(client.app.state.engine) as session:
+        purposes = [u.purpose for u in session.exec(select(Usage)).all()]
+        providers = {u.provider for u in session.exec(select(Usage)).all()}
+    assert purposes == ["topics_research", "topics_form", "topics_verification"]
+    assert providers == {"anthropic", "openai"}
+
+
+def test_without_gpt_topics_are_unverified_and_repeats_are_skipped(connect, url):
+    client = connect("anthropic")
+    client.post(f"{url}/run")
+    first = client.get(url).json()
+    assert {t["verification"] for t in first} == {"brak weryfikacji"}
+    assert any("OpenAI" in note for note in client.get(f"{url}/runs/latest").json()["notes"])
+
+    client.post(f"{url}/run")
+    latest = client.get(f"{url}/runs/latest").json()
+    assert any("już były" in note for note in latest["notes"])
+    assert len(client.get(url).json()) == 2
+
+
+def test_status_changes_and_topics_step_progress(connect, url, brand):
+    client = connect("anthropic")
+    client.post(f"{url}/run")
+    topic = client.get(url).json()[0]
+    assert client.patch(f"{url}/{topic['id']}", json={"status": "wrong"}).status_code == 422
+    client.patch(f"{url}/{topic['id']}", json={"status": "production"})
+    assert [t["title"] for t in client.get(f"{url}?status=production").json()] == [topic["title"]]
+    states = {s["key"]: s["state"] for s in client.get(f"/api/brands/{brand['id']}").json()["progress"]}
+    assert states["topics"] == "done"
+
+
+def test_settings_validation(client, url):
+    assert client.put(f"{url}/settings", json={"daily": True, "daily_time": "25:00"}).status_code == 422
+    saved = client.put(f"{url}/settings", json={"daily": False, "daily_time": "06:45", "focus": " prezenty "}).json()
+    assert (saved["daily"], saved["daily_time"], saved["focus"]) == (False, "06:45", "prezenty")
+
+
+def test_scheduler_picks_brands_once_a_day(client, brand):
+    from studio.models import Brand
+
+    with Session(client.app.state.engine) as session:
+        row = session.get(Brand, brand["id"])
+        row.created_at = datetime(2026, 12, 20, 12, 0).astimezone()
+        session.add(row)
+        session.add(TopicSettings(brand_id=brand["id"], daily=True, daily_time="07:30"))
+        session.commit()
+        morning = datetime(2026, 12, 21, 7, 0).astimezone()
+        later = datetime(2026, 12, 21, 8, 0).astimezone()
+        assert topic_jobs.due_brands(session, morning) == []
+        assert topic_jobs.due_brands(session, later) == [brand["id"]]
+        session.add(TopicRun(brand_id=brand["id"], trigger="schedule", status="done", started_at=later))
+        session.commit()
+        assert topic_jobs.due_brands(session, later) == []
+
+
+def test_scheduler_waits_until_next_morning_for_new_brand(client, brand):
+    from studio.models import Brand
+
+    with Session(client.app.state.engine) as session:
+        row = session.get(Brand, brand["id"])
+        row.created_at = datetime(2026, 12, 21, 10, 0).astimezone()
+        session.add(row)
+        session.commit()
+        assert topic_jobs.due_brands(session, datetime(2026, 12, 21, 11, 0).astimezone()) == []
+        assert topic_jobs.due_brands(session, datetime(2026, 12, 22, 7, 45).astimezone()) == [brand["id"]]

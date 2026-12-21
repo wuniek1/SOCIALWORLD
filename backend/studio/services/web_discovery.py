@@ -4,16 +4,14 @@ Claude zwraca listę kont w JSON. Każde konto sprawdzamy: musi mieć prawdziwy 
 do profilu w obsługiwanym serwisie, inaczej je odrzucamy.
 """
 
-import json
-import re
 from dataclasses import dataclass
 
 from studio.models import DiscoveryProfile
+from studio.services.ai import first_json
 from studio.services.social import ProfileError, detect_platform, parse_profile
 
 PLATFORM_NAMES = "YouTube, Instagram, TikTok, Facebook, LinkedIn"
 CONTENT_TYPES = {"shorts", "rolki", "wideo", "grafiki", "karuzele", "zdjęcia", "posty", "live"}
-JSON_LIST = re.compile(r"\[.*\]", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -82,15 +80,9 @@ def _account(item: dict, rank: int) -> WebAccount | None:
 
 def parse_accounts(text: str) -> list[WebAccount]:
     """Lista kont z odpowiedzi Claude. Błędne wpisy i duplikaty są pomijane."""
-    match = JSON_LIST.search(text)
-    if not match:
-        return []
-    try:
-        items = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return []
+    items = first_json(text, list) or []
     accounts, seen = [], set()
-    for rank, item in enumerate(items if isinstance(items, list) else []):
+    for rank, item in enumerate(items):
         account = _account(item, rank) if isinstance(item, dict) else None
         if account and (account.platform, account.external_id) not in seen:
             seen.add((account.platform, account.external_id))

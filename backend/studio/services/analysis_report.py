@@ -17,6 +17,7 @@ from studio.catalog.process import PLATFORMS
 from studio.models import Brand, Channel, CompetitorCandidate
 from studio.services import usage
 from studio.services.channels import video_rows
+from studio.services.ai import tool_schema
 from studio.services.claude import ClaudeClient, StructuredError
 from studio.services.prompts import system_prompt
 
@@ -180,23 +181,7 @@ Zasady:
   komunikacji: numery pomocowe, brak opisów metod, ostrożny język. Przy polityce: neutralny, niepartyjny ton."""
 
 
-def _inline_refs(schema: dict) -> dict:
-    """Schemat bez odwołań $ref: wklejamy definicje w miejsca użycia."""
-    definitions = schema.get("$defs", {})
-
-    def resolve(node):
-        if isinstance(node, dict):
-            if "$ref" in node:
-                return resolve(definitions[node["$ref"].rsplit("/", 1)[-1]])
-            return {key: resolve(value) for key, value in node.items() if key != "$defs"}
-        if isinstance(node, list):
-            return [resolve(item) for item in node]
-        return node
-
-    return resolve(schema)
-
-
-REPORT_SCHEMA = _inline_refs(ReportContent.model_json_schema())
+REPORT_SCHEMA = tool_schema(ReportContent)
 
 
 def save_failure(log_dir: Path, raw: str) -> None:

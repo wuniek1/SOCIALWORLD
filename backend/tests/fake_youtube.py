@@ -78,6 +78,10 @@ def route(request: httpx.Request) -> httpx.Response:
         return fake_claude.handler(request)
     if request.url.host == "api.apify.com":
         return fake_apify.handler(request)
+    if request.url.host == "api.openai.com":
+        from tests import fake_openai
+
+        return fake_openai.handler(request)
     return handler(request)
 
 

@@ -43,6 +43,26 @@ REPORT = {
     "next_steps": ["Nagraj 3 rolki z serii porad", "Obserwuj @kawa.mistrz", "Sprawdź wyniki po tygodniu"],
 }
 broken_report = False
+TOPICS = {
+    "market_summary": "Rynek kawy speciality rośnie, a w sieci dominują krótkie porady i świąteczne prezenty.",
+    "topics": [
+        {"title": "Kawa na prezent świąteczny", "summary": "Rośnie liczba zapytań o zestawy kawowe.",
+         "why_now": "Ostatni tydzień przed świętami.", "category": "trend",
+         "sources": [{"title": "Prezenty 2026", "publisher": "Portal Kawowy", "url": "https://example.pl/prezenty",
+                      "date": "18 grudnia"}],
+         "scores": {"momentum": 90, "reach": 70, "fit": 95, "freshness": 100},
+         "idea": {"format": "karuzela", "platform": "Instagram", "hook": "5 prezentów dla kawosza poniżej 100 zł"}},
+        {"title": "Nowe badanie o kofeinie", "summary": "Badanie o umiarkowanym spożyciu kawy.",
+         "why_now": "Publikacja z 16 grudnia.", "category": "badanie",
+         "sources": [{"title": "Badanie", "publisher": "Nauka", "url": "https://example.org/badanie", "date": "16 grudnia"}],
+         "scores": {"momentum": 50, "reach": 60, "fit": 70, "freshness": 80},
+         "idea": {"format": "rolka", "platform": "TikTok", "hook": "Ile kawy dziennie to za dużo?"}},
+        {"title": "Temat bez źródła", "summary": "x", "why_now": "x", "category": "trend",
+         "sources": [{"title": "x", "publisher": "x", "url": "http://bez-https.pl", "date": "x"}],
+         "scores": {"momentum": 99, "reach": 99, "fit": 99, "freshness": 99},
+         "idea": {"format": "x", "platform": "x", "hook": "x"}},
+    ],
+}
 
 
 def handler(request: httpx.Request) -> httpx.Response:
@@ -54,7 +74,7 @@ def handler(request: httpx.Request) -> httpx.Response:
     if tool_names:
         assert "tool_choice" not in body, "ten model nie obsługuje wymuszania narzędzia"
         tool = tool_names[0]
-        report = {"summary": "za krótko"} if broken_report else REPORT
+        report = TOPICS if tool == "zapisz_tematy" else ({"summary": "za krótko"} if broken_report else REPORT)
         return httpx.Response(200, json={"stop_reason": "tool_use", "usage": usage, "content": [
             {"type": "tool_use", "id": "t1", "name": tool, "input": report}]})
     is_research = "Przygotuj materiał do raportu" in body["messages"][0]["content"]

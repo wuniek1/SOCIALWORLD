@@ -162,3 +162,34 @@ export type ReportSummary = { id: number; title: string; created_at: string; sum
 
 /** Podłączone źródła danych: od nich zależy, które konta da się odświeżyć. */
 export type DataSources = { youtube: boolean; apify: boolean };
+
+export type TopicSettings = { daily: boolean; daily_time: string; focus: string };
+
+export type TopicRun = {
+  id: number;
+  trigger: "manual" | "schedule";
+  status: "running" | "done" | "failed";
+  market_summary: string;
+  notes: string[];
+  error: string;
+  started_at: string;
+  finished_at: string | null;
+};
+
+export type TopicStatus = "new" | "saved" | "production" | "dismissed";
+
+export type Topic = {
+  id: number;
+  title: string;
+  summary: string;
+  why_now: string;
+  category: string;
+  score: number;
+  score_parts: { momentum: number; reach: number; fit: number; freshness: number };
+  sources: { title: string; publisher: string; url: string; date: string }[];
+  idea: { format: string; platform: string; hook: string };
+  verification: "potwierdzony" | "częściowo" | "niepotwierdzony" | "brak weryfikacji";
+  verification_note: string;
+  status: TopicStatus;
+  created_at: string;
+};

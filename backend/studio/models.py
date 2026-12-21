@@ -215,3 +215,46 @@ class Report(SQLModel, table=True):
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     pdf_file: str = ""
     created_at: datetime = Field(default_factory=now)
+
+
+class TopicSettings(SQLModel, table=True):
+    """Ustawienia codziennego przeglądu tematów marki."""
+
+    brand_id: str = Field(foreign_key="brand.id", primary_key=True)
+    daily: bool = True
+    daily_time: str = "07:30"
+    focus: str = ""
+
+
+class TopicRun(SQLModel, table=True):
+    """Jeden przegląd tematów: ręczny albo poranny, z podsumowaniem rynku."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    trigger: str = "manual"
+    status: str = "running"
+    market_summary: str = ""
+    notes: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    error: str = ""
+    started_at: datetime = Field(default_factory=now)
+    finished_at: datetime | None = None
+
+
+class Topic(SQLModel, table=True):
+    """Temat z wynikiem 0–100, źródłami, weryfikacją GPT i pomysłem na materiał."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    run_id: int = Field(foreign_key="topicrun.id", index=True)
+    title: str
+    summary: str
+    why_now: str = ""
+    category: str = "temat"
+    score: int = 0
+    score_parts: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    sources: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    idea: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    verification: str = "brak weryfikacji"
+    verification_note: str = ""
+    status: str = "new"
+    created_at: datetime = Field(default_factory=now)
