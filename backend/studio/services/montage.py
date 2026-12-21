@@ -14,6 +14,8 @@ FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FPS = 30
 MUSIC_VOLUME = 0.12  # muzyka pod lektorem: wyraźnie ciszej niż głos
 TARGET_LOUDNESS = -14  # LUFS, poziom zalecany przez serwisy wideo
+CAPTION_SIZE = 0.068  # wysokość liter względem szerokości kadru
+DEFAULT_ACCENT = (255, 214, 10, 255)  # podświetlenie słowa, gdy marka nie ma koloru akcentu
 
 
 class MontageError(Exception):
@@ -36,6 +38,7 @@ class Caption:
     text: str
     start: float
     end: float
+    word_starts: tuple[float, ...] = ()  # początek każdego słowa z text.split(); puste: napis bez podświetlania
 
 
 def ffmpeg() -> str:
@@ -51,33 +54,77 @@ def _font(path: Path | None, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONTS / "DMSans-Bold.ttf"), size)
 
 
-def caption_image(text: str, width: int, font_path: Path | None, out: Path) -> None:
-    """Napis: biały tekst z ciemnym obrysem, czytelny na każdym tle; najwyżej dwie linie."""
-    size = round(width * 0.062)
+def _rgb(color: str) -> tuple[int, int, int, int]:
+    value = color.lstrip("#")
+    if len(value) != 6:
+        return DEFAULT_ACCENT
+    try:
+        return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16), 255
+    except ValueError:
+        return DEFAULT_ACCENT
+
+
+def caption_image(words: list[str], width: int, font_path: Path | None, out: Path, active: int | None = None,
+                  accent: tuple[int, int, int, int] = (255, 255, 255, 255)) -> None:
+    """Napis: białe słowa z ciemnym obrysem, czytelne na każdym tle; słowo active w kolorze akcentu marki.
+    Płótno ma zawsze wysokość dwóch linii, żeby wszystkie klatki napisów miały ten sam rozmiar."""
+    size = round(width * CAPTION_SIZE)
     font = _font(font_path, size)
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    space = probe.textlength(" ", font=font)
     max_width = round(width * 0.86)
-    words, lines, line = text.split(), [], ""
-    for word in words:
-        candidate = f"{line} {word}".strip()
-        if probe.textlength(candidate, font=font) <= max_width or not line:
-            line = candidate
-        else:
-            lines.append(line)
-            line = word
-    lines.append(line)
+    lines: list[list[int]] = [[]]
+    for index in range(len(words)):
+        candidate = " ".join(words[i] for i in [*lines[-1], index])
+        if lines[-1] and probe.textlength(candidate, font=font) > max_width:
+            lines.append([])
+        lines[-1].append(index)
     stroke = max(4, size // 10)
     line_height = round(size * 1.25)
-    image = Image.new("RGBA", (width, line_height * len(lines[:2]) + stroke * 2), (0, 0, 0, 0))
+    image = Image.new("RGBA", (width, line_height * 2 + stroke * 2), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    for index, part in enumerate(lines[:2]):
-        draw.text((width / 2, stroke + index * line_height), part, font=font, fill=(255, 255, 255, 255),
-                  stroke_width=stroke, stroke_fill=(10, 12, 16, 255), anchor="ma")
+    for row, line in enumerate(lines[:2]):
+        line_width = sum(probe.textlength(words[i], font=font) for i in line) + space * (len(line) - 1)
+        x = (width - line_width) / 2
+        for i in line:
+            draw.text((x, stroke + row * line_height), words[i], font=font, anchor="la", stroke_width=stroke,
+                      fill=accent if i == active else (255, 255, 255, 255), stroke_fill=(10, 12, 16, 255))
+            x += probe.textlength(words[i], font=font) + space
     image.save(out)
 
 
+def _caption_track(captions: list[Caption], width: int, font_path: Path | None, accent: str, total: float,
+                   workdir: Path) -> Path:
+    """Napisy jako jedna ścieżka obrazów (concat ffmpeg): każde słowo podświetla się, gdy lektor je mówi.
+    Jedno wejście zamiast nakładki na każdy napis: długa rolka nie rozdmuchuje polecenia ffmpeg."""
+    color = _rgb(accent)
+    blank = workdir / "napis-pusty.png"
+    caption_image([], width, font_path, blank)
+    segments: list[tuple[Path, float]] = []
+    position = 0.0
+    for number, caption in enumerate(captions):
+        if caption.start > position:
+            segments.append((blank, caption.start - position))
+        words = caption.text.split()
+        timed = len(caption.word_starts) == len(words)  # napisy sprzed 0.23.0 nie mają czasów słów
+        starts = caption.word_starts if timed else (caption.start,)
+        for index, start in enumerate(starts):
+            end = starts[index + 1] if index + 1 < len(starts) else caption.end
+            png = workdir / f"napis-{number}-{index}.png"
+            caption_image(words, width, font_path, png, index if timed else None, color)
+            segments.append((png, end - max(start, position)))
+            position = max(position, end)
+    if position < total:
+        segments.append((blank, total - position))
+    listing = workdir / "napisy.txt"
+    lines = [f"file '{path.as_posix()}'\nduration {duration:.3f}" for path, duration in segments if duration > 0.001]
+    last = segments[-1][0] if segments else blank
+    listing.write_text("\n".join([*lines, f"file '{last.as_posix()}'"]) + "\n", encoding="utf-8")
+    return listing
+
+
 def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],
-             caption_font: Path | None, logo: Path | None, workdir: Path, out: Path) -> float:
+             caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "") -> float:
     """Składa MP4 i zwraca jego długość w sekundach."""
     width, height = size
     total = round(sum(shot.duration for shot in shots), 3)
@@ -95,14 +142,13 @@ def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path 
     filters.append("".join(f"[v{i}]" for i in range(len(shots))) + f"concat=n={len(shots)}:v=1:a=0[base]")
 
     stream, position = "base", len(shots)
-    caption_y = round(height * (0.62 if height > width else 0.78))
-    for number, caption in enumerate(captions):
-        png = workdir / f"napis-{number}.png"
-        caption_image(caption.text, width, caption_font, png)
-        inputs += ["-i", str(png)]
-        filters.append(f"[{stream}][{position}:v]overlay=x=0:y={caption_y}:"
-                       f"enable='between(t,{caption.start:.3f},{caption.end:.3f})'[c{number}]")
-        stream, position = f"c{number}", position + 1
+    if captions:
+        caption_y = round(height * (0.62 if height > width else 0.78))
+        inputs += ["-f", "concat", "-safe", "0", "-i", str(_caption_track(captions, width, caption_font, accent,
+                                                                            total, workdir))]
+        filters.append(f"[{position}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[captions]")
+        filters.append(f"[{stream}][captions]overlay=x=0:y={caption_y}:eof_action=pass[withcaptions]")
+        stream, position = "withcaptions", position + 1
     if logo:
         inputs += ["-i", str(logo)]
         logo_width, margin = round(width * 0.2), round(width * 0.06)

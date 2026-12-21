@@ -407,14 +407,19 @@ def timeline(scenes: list[dict], alignment: dict) -> tuple[list[float], list[dic
         chunk.append(word)
         text = " ".join(w["text"] for w in chunk)
         if len(chunk) >= CAPTION_WORDS or len(text) >= CAPTION_CHARS or word["text"][-1] in ".!?":
-            captions.append({"text": text, "start": chunk[0]["start"], "end": chunk[-1]["end"]})
+            captions.append(_caption(chunk))
             chunk = []
     if chunk:
-        captions.append({"text": " ".join(w["text"] for w in chunk), "start": chunk[0]["start"],
-                         "end": chunk[-1]["end"]})
+        captions.append(_caption(chunk))
     for current, following in zip(captions, captions[1:], strict=False):
         current["end"] = following["start"]  # napis zostaje do następnego, bez mrugania
     return durations, captions
+
+
+def _caption(chunk: list[dict]) -> dict:
+    """Napis z kilku słów; words to czasy kolejnych słów, żeby podświetlać to, które właśnie pada."""
+    return {"text": " ".join(w["text"] for w in chunk), "start": chunk[0]["start"], "end": chunk[-1]["end"],
+            "words": [[w["start"], w["end"]] for w in chunk]}
 
 
 def _update_scene(session: Session, video: ProductionVideo, index: int, **fields) -> None:
@@ -498,7 +503,8 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
             shots.append(montage.Shot(media.path_of(data_dir, asset), asset.kind == "image", scene["duration"]))
         else:
             shots.append(montage.Shot(base / clip, False, scene["duration"]))
-    captions = [montage.Caption(c["text"], c["start"], c["end"]) for c in video.plan.get("captions", [])]
+    captions = [montage.Caption(c["text"], c["start"], c["end"], tuple(start for start, _ in c.get("words", [])))
+                for c in video.plan.get("captions", [])]
     kit = branding.kit_of(session, brand.id)
     font = branding.folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
     logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
@@ -509,7 +515,7 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
     size, _ = size_of(item)
     video.duration = montage.assemble(shots, size, base / video.voice_file,
                                       base / video.music_file if video.music_file else None, captions, font, logo,
-                                      work, base / name)
+                                      work, base / name, accent=brand.colors.get("accent", ""))
     for old in base.glob("rolka-*.mp4"):
         if old.name != name:
             old.unlink()

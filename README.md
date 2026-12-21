@@ -1,4 +1,4 @@
-# AI Brand Studio 0.22.0
+# AI Brand Studio 0.23.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.22.0
+## Co działa w 0.23.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -44,7 +44,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   nagrywa lektora (głos wybierasz w Brandingu, inaczej pierwszy głos z konta) i instrumentalną muzykę, z podłączonym
   OpenAI każda scena dostaje najpierw kadr w stylu marki (miniatury przy scenach), który Higgsfield (Kling 3.0
   image-to-video, Standard albo Pro) ożywia; bez OpenAI klipy powstają z opisu. Klipy są bez dźwięku, a Studio
-  montuje MP4: długość scen według lektora, napisy zgrane z głosem fontem marki, logo, muzyka pod lektorem, głośność
+  montuje MP4: długość scen według lektora, napisy zgrane z głosem fontem marki (słowo, które właśnie pada, podświetla się kolorem akcentu marki), logo, muzyka pod lektorem, głośność
   -14 LUFS. Rozmiar: 1080×1920 (9:16), długie wideo na YouTube 1920×1080. „Nowe ujęcie” generuje tylko jedną scenę,
   „Nowy lektor” nagrywa tekst od nowa po poprawce, „Zmontuj ponownie” nie wywołuje płatnych usług. Po błędzie
   „Dokończ wideo” wznawia od brakującego etapu. Przed każdym płatnym zleceniem Studio pokazuje wycenę (klipy wycenia

@@ -286,3 +286,18 @@ def test_unknown_clip_price_is_shown_and_logged(studio, url, monkeypatch):
     client.post(f"{url}/{item['id']}/video")
     logs = list((client.app.state.settings.data_dir / "logs").glob("wycena-higgsfield-*.txt"))
     assert logs and '"credits": 12' in logs[0].read_text()
+
+
+def test_captions_highlight_each_spoken_word(tmp_path):
+    scenes = [{"voice": "Twoje espresso jest kwaśne?"}, {"voice": "Zmień mielenie."}]
+    text = " ".join(s["voice"] for s in scenes)
+    times = [i * 0.1 for i in range(len(text))]
+    _, captions = timeline(scenes, {"characters": list(text), "character_start_times_seconds": times,
+                                    "character_end_times_seconds": [t + 0.1 for t in times]})
+    assert [len(c["words"]) for c in captions] == [4, 2] and captions[0]["words"][1][0] == pytest.approx(0.6)
+
+    track = montage._caption_track(
+        [montage.Caption(c["text"], c["start"], c["end"], tuple(s for s, _ in c["words"])) for c in captions],
+        1080, None, "#E0A84B", 5.0, tmp_path).read_text()
+    durations = [float(line.split()[1]) for line in track.splitlines() if line.startswith("duration")]
+    assert sum(durations) == pytest.approx(5.0) and track.count("napis-0-") == 4
