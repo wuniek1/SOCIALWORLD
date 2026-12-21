@@ -6,7 +6,6 @@
 4. Aplikacja liczy wynik 0–100 i pomija tematy, które marka już widziała w ostatnich 14 dniach.
 """
 
-import json
 import re
 from datetime import timedelta
 from typing import Literal
@@ -135,8 +134,11 @@ class TopicsForm(BaseModel):
     def _tidy(cls, data):
         """Temat, którego nie da się naprawić (brak źródła https), pomijamy; resztę zostawiamy."""
         data = _dict(data)
+        items = data.get("topics")
+        if isinstance(items, str):
+            items = first_json(items, list) or []
         valid = []
-        for item in data.get("topics") or []:
+        for item in items if isinstance(items, list) else []:
             try:
                 valid.append(TopicDraft.model_validate(item))
             except ValidationError:
@@ -233,17 +235,12 @@ def run(session: Session, brand: Brand, run_row: TopicRun, claude: ClaudeClient,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "topics_research", research)
     try:
-        data, completion = claude.structured(system, form_prompt(research.text), "zapisz_tematy",
-                                             "Zapisuje przegląd tematów.", FORM_SCHEMA)
+        form, completion = claude.structured(system, form_prompt(research.text), "zapisz_tematy",
+                                             "Zapisuje przegląd tematów.", FORM_SCHEMA, TopicsForm.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "topics_form", error.completion)
         raise TopicsError(f"{error} Spróbuj ponownie.", error.completion.text) from error
     usage.record(session, brand.id, "trend_analyst", "topics_form", completion)
-    try:
-        form = TopicsForm.model_validate(data)
-    except ValidationError as error:
-        raise TopicsError("Żaden temat nie miał sprawdzalnego źródła (linku https). Spróbuj ponownie.",
-                          f"{json.dumps(data, ensure_ascii=False, indent=1)}\n\n{error}") from error
 
     titles, urls = _seen(session, brand.id)
     fresh = [d for d in form.topics if _key(d.title) not in titles and not {s.url for s in d.sources} & urls]

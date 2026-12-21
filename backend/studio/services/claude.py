@@ -1,14 +1,19 @@
 """Klient API Claude z wyszukiwaniem w sieci (narzędzie serwerowe web_search)."""
 
 import json
+from collections.abc import Callable
+from typing import TypeVar
 
 import httpx
+from pydantic import ValidationError
 
 from studio.services.ai import AIError, Completion, first_json
 
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
 MAX_CONTINUATIONS = 3
+MAX_FORM_ATTEMPTS = 3
+T = TypeVar("T")
 
 
 class ClaudeError(AIError):
@@ -21,6 +26,14 @@ class StructuredError(ClaudeError):
     def __init__(self, message: str, completion: "Completion"):
         super().__init__(message, completion.text)
         self.completion = completion
+
+
+def _short_errors(error: Exception) -> str:
+    """Krótki opis błędów sprawdzenia formularza, do odesłania modelowi i do komunikatu."""
+    if isinstance(error, ValidationError):
+        return "; ".join(f"{'.'.join(map(str, item['loc'])) or 'formularz'}: {item['msg']}"
+                         for item in error.errors()[:3])
+    return str(error)
 
 
 def _api_message(response: httpx.Response) -> str:
@@ -88,19 +101,20 @@ class ClaudeClient:
             payload = {**payload, "messages": [*payload["messages"], {"role": "assistant", "content": body["content"]}]}
         raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
 
-    def structured(self, system: str, prompt: str, tool_name: str, description: str,
-                   schema: dict) -> tuple[dict, Completion]:
-        """Odpowiedź jako wywołanie narzędzia ze schematem JSON.
+    def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
+                   parse: Callable[[dict], T]) -> tuple[T, Completion]:
+        """Odpowiedź jako wypełniony formularz (narzędzie ze schematem JSON), sprawdzona funkcją parse.
 
-        Nie każdy model pozwala wymusić narzędzie (tool_choice), więc prosimy o nie w instrukcji.
-        Gdy model odpowie tekstem, prosimy raz ponownie; tekst z kompletnym JSON-em też przyjmujemy.
+        Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
+        tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.
         """
         instruction = f"Odpowiedz wyłącznie wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu."
         messages = [{"role": "user", "content": f"{prompt}\n\n{instruction}"}]
         tools = [{"name": tool_name, "description": description, "input_schema": schema}]
         input_tokens = output_tokens = 0
         raw = []
-        for attempt in range(2):
+        problem = "Model nie wypełnił formularza."
+        for _ in range(MAX_FORM_ATTEMPTS):
             body = self._send({"model": self._model, "max_tokens": 16000, "system": system,
                                "messages": messages, "tools": tools})
             usage = body.get("usage", {})
@@ -108,18 +122,29 @@ class ClaudeClient:
             output_tokens += usage.get("output_tokens", 0)
             content = body.get("content", [])
             raw.append(content)
-            completion = Completion(json.dumps(raw, ensure_ascii=False), self._model, input_tokens, output_tokens, 0)
+            completion = Completion(json.dumps(raw, ensure_ascii=False, indent=1), self._model,
+                                    input_tokens, output_tokens, 0)
             if body.get("stop_reason") == "max_tokens":
                 raise StructuredError("Odpowiedź była za długa i została ucięta.", completion)
-            for block in content:
-                if block.get("type") == "tool_use" and block.get("name") == tool_name:
-                    return block["input"], completion
-            text = "".join(block.get("text", "") for block in content if block.get("type") == "text")
-            if (data := first_json(text)) is not None:
-                return data, completion
+
+            call = next((block for block in content
+                         if block.get("type") == "tool_use" and block.get("name") == tool_name), None)
+            data = call["input"] if call else first_json(
+                "".join(block.get("text", "") for block in content if block.get("type") == "text"))
+            if data is not None:
+                try:
+                    return parse(data), completion
+                except (ValidationError, ValueError) as error:
+                    problem = _short_errors(error)
+            reply = (
+                [{"type": "tool_result", "tool_use_id": call["id"], "is_error": True,
+                  "content": f"Formularz nie przeszedł sprawdzenia: {problem} Wywołaj {tool_name} ponownie, "
+                             "z poprawnymi danymi. Listy przekazuj jako tablice JSON obiektów, nie jako tekst."}]
+                if call else instruction
+            )
             messages = [*messages, {"role": "assistant", "content": content or [{"type": "text", "text": "…"}]},
-                        {"role": "user", "content": instruction}]
-        raise StructuredError("Model nie wypełnił formularza raportu.", completion)
+                        {"role": "user", "content": reply}]
+        raise StructuredError(f"Model nie wypełnił poprawnie formularza: {problem}", completion)
 
     def _send(self, payload: dict) -> dict:
         try:

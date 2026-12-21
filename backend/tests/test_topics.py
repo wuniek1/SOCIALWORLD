@@ -136,3 +136,17 @@ def test_failed_review_is_logged(connect, url, monkeypatch):
     latest = client.get(f"{url}/runs/latest").json()
     assert latest["status"] == "failed" and "data/logs" in latest["error"]
     assert list((client.app.state.settings.data_dir / "logs").glob("tematy-*.txt"))
+
+
+def test_topics_sent_as_text_are_recovered_or_rejected_for_correction():
+    import json
+
+    from pydantic import ValidationError
+
+    from studio.services.topics import TopicsForm
+    from tests.fake_claude import TOPICS
+
+    as_text = TopicsForm.model_validate({"market_summary": "Rynek.", "topics": json.dumps(TOPICS["topics"])})
+    assert len(as_text.topics) == 2
+    with pytest.raises(ValidationError):
+        TopicsForm.model_validate({"market_summary": "Rynek.", "topics": '\n<invoke name="zapisz_tematy">\n</invoke>\n'})

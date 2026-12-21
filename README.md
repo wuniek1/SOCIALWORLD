@@ -1,4 +1,4 @@
-# AI Brand Studio 0.9.1
+# AI Brand Studio 0.9.2
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.9.1
+## Co działa w 0.9.2
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
@@ -46,7 +46,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   (źródła z linkami i datami, oceny: tempo, dopasowanie, zasięg, świeżość, pomysł na materiał). GPT (OpenAI Responses
   API z web_search, model gpt-6-astra) sprawdza źródła: potwierdzony / częściowo / niepotwierdzony. Wynik 0–100 to
   ważona suma ocen (tempo 35%, dopasowanie 30%, zasięg 20%, świeżość 15%), obniżona dla tematów niepotwierdzonych.
-  Odpowiedź modelu jest porządkowana (skracanie tekstów, kategorie, oceny jako liczby 0–100); odpada tylko temat
+  Formularz, który nie przejdzie sprawdzenia, wraca do modelu jako błąd narzędzia (tool_result, is_error) z opisem,
+  co poprawić; najwyżej 3 próby. Odpowiedź modelu jest porządkowana (skracanie tekstów, kategorie, oceny jako liczby 0–100); odpada tylko temat
   bez źródła https. Nieudany przegląd zapisuje odpowiedź w data/logs. Tematy z ostatnich 14 dni nie wracają. Statusy: Nowe, Zapisane, Do produkcji, Odrzucone.
   Przegląd działa w tle (2–4 min) i codziennie rano o wybranej godzinie, gdy Studio jest włączone;
   nowa marka dostaje pierwszy poranny przegląd następnego dnia.

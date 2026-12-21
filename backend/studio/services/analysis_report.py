@@ -209,14 +209,11 @@ def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -
 
     try:
         content, completion = claude.structured(system, report_prompt(data, research.text), "zapisz_raport",
-                                                "Zapisuje gotowy raport z analizy.", REPORT_SCHEMA)
+                                                "Zapisuje gotowy raport z analizy.", REPORT_SCHEMA,
+                                                ReportContent.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "analysis_report", error.completion)
         diagnostics.save(log_dir, "raport", error.completion.text)
-        raise ReportError(f"{error} Spróbuj ponownie.") from error
+        raise ReportError(f"{error} Spróbuj ponownie; szczegóły zapisano w folderze data/logs.") from error
     usage.record(session, brand.id, "trend_analyst", "analysis_report", completion)
-    try:
-        return ReportContent.model_validate(content), data
-    except ValidationError as error:
-        diagnostics.save(log_dir, "raport", json.dumps(content, ensure_ascii=False, indent=1) + "\n\n" + str(error))
-        raise ReportError("Raport był niekompletny. Spróbuj ponownie; szczegóły zapisano w folderze data/logs.") from error
+    return content, data
