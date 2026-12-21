@@ -51,11 +51,11 @@ AGENTS: tuple[Agent, ...] = (
     Agent("strategist", "Strateg marki", "Brand Strategist", "brand",
           "Ustala kierunek komunikacji, cele i filary treści.",
           "Trzy filary na kwartał: poradniki, kulisy, opinie klientów.",
-          core=True, collaboration="author_reviewer"),
+          core=True),
     Agent("trend_analyst", "Łowca trendów", "Trend Analyst", "insight",
           "Śledzi trendy i konkurencję, wskazuje tematy z szansą na zasięg.",
           "Format „przed i po” rośnie w Twojej niszy 3 razy szybciej niż zwykle.",
-          core=True, collaboration="two_proposals", skills=("viral_score",)),
+          core=True, skills=("viral_score",)),
     Agent("performance_analyst", "Analityk wyników", "Performance Analyst", "insight",
           "Czyta wyniki Twoich publikacji i uczy zespół, co działa.",
           "Karuzele mają 2 razy więcej zapisów niż pojedyncze posty.",
@@ -63,15 +63,15 @@ AGENTS: tuple[Agent, ...] = (
     Agent("creative_director", "Dyrektor kreatywny", "Creative Director", "concept",
           "Wymyśla koncepcje i pilnuje spójności kreatywnej.",
           "Seria „Minuta z mistrzem”: jeden trik w 30 sekund, zawsze ten sam kadr otwierający.",
-          formats=frozenset({"short_video", "long_video", "cgi"}), collaboration="two_proposals"),
+          formats=frozenset({"short_video", "long_video", "cgi"})),
     Agent("scriptwriter", "Scenarzysta", "Scriptwriter", "concept",
           "Pisze scenariusze, opowieści i haki.",
           "Hak: „Robisz to codziennie i robisz to źle”. Potem 3 ujęcia i puenta.",
-          formats=VIDEO, collaboration="author_reviewer", skills=("hook_3s",)),
+          formats=VIDEO, skills=("hook_3s",)),
     Agent("copywriter", "Copywriter", "Copywriter", "concept",
           "Pisze opisy, nagłówki i wezwania do działania.",
           "Nagłówek, opis na 2 zdania i CTA: „Zapisz, przyda się rano”.",
-          core=True, collaboration="author_reviewer", skills=("cta",)),
+          core=True, skills=("cta",)),
     Agent("storyboard_artist", "Storyboard Artist", "Storyboard Artist", "concept",
           "Rozpisuje materiał na ujęcia z opisem kadru, ruchu i czasu.",
           "Ujęcie 1, 0–2 s: zbliżenie dłoni, światło boczne, ruch kamery w prawo.",
@@ -180,10 +180,12 @@ AGENTS_BY_KEY = {agent.key: agent for agent in AGENTS}
 CORE_KEYS = tuple(agent.key for agent in AGENTS if agent.core)
 
 COLLABORATION = {
-    "single": "Jeden model",
-    "author_reviewer": "Autor i recenzent",
-    "two_proposals": "Dwie propozycje do wyboru",
+    "single": "Jeden szkic",
+    "author_reviewer": "Autor i recenzent (ok. 2× koszt szkicu)",
+    "two_proposals": "Dwie propozycje do wyboru (ok. 2× koszt szkicu i kontroli)",
 }
+# Sposób pracy dotyczy autorów szkiców w Produkcji; pozostali agenci pracują pojedynczo.
+COLLABORATIVE = frozenset({"scriptwriter", "copywriter"})
 
 MODEL_CHOICES = {
     "auto": "Automatycznie",

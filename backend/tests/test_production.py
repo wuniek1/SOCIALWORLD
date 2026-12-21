@@ -162,3 +162,59 @@ def test_database_is_free_while_agents_wait_for_claude(connect, url, monkeypatch
     monkeypatch.setattr(fake_claude, "handler", checking)
     client.post(url, json=project())
     assert locked == []
+
+
+def test_collaboration_is_chosen_only_for_draft_authors(connect, url, brand):
+    client = connect("anthropic")
+    team = f"/api/brands/{brand['id']}/team"
+    assert {m["agent_key"]: m["collaboration"] for m in client.get(team).json()}["copywriter"] == "single"
+    assert client.patch(f"{team}/strategist", json={"collaboration": "two_proposals"}).status_code == 422
+    assert client.patch(f"{team}/copywriter", json={"collaboration": "author_reviewer"}).json()["collaboration"] == \
+        "author_reviewer"
+    assert client.get("/api/catalog").json()["collaborative"] == ["copywriter", "scriptwriter"]
+
+
+def test_author_and_reviewer_rewrite_the_draft_with_editor_notes(connect, url, brand):
+    client = connect("anthropic")
+    client.patch(f"/api/brands/{brand['id']}/team/copywriter", json={"collaboration": "author_reviewer"})
+    fake_claude.requests.clear()
+    item = client.post(url, json=project(format="graphics")).json()
+    tools = [request["tools"][0]["name"] for request in fake_claude.requests]
+    assert tools[:3] == ["zapisz_szkic", "zapisz_uwagi", "zapisz_szkic"]
+    rewrite = fake_claude.requests[2]["messages"][0]["content"]
+    assert "Uwagi redaktora prowadzącego" in rewrite and "Hak jest za długi" in rewrite
+    assert fetch(client, url, item["id"])["status"] in {"to_approve", "approved"}
+    costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
+    assert costs["production_edit"] > 0
+
+
+def test_gpt_reviews_a_claude_draft_when_connected(connect, url, brand):
+    from tests import fake_openai
+
+    client = connect("anthropic", "openai")
+    client.patch(f"/api/brands/{brand['id']}/team/copywriter", json={"collaboration": "author_reviewer"})
+    fake_openai.forms.clear()
+    item = client.post(url, json=project(format="graphics")).json()
+    assert [f["text"]["format"]["name"] for f in fake_openai.forms][0] == "zapisz_uwagi"
+    assert fetch(client, url, item["id"])["author_model"] == "Claude + GPT"
+
+
+def test_two_proposals_to_choose_from(connect, url, brand):
+    client = connect("anthropic")
+    client.patch(f"/api/brands/{brand['id']}/team/copywriter", json={"collaboration": "two_proposals"})
+    fake_claude.requests.clear()
+    item = client.post(url, json=project(format="graphics")).json()
+    drafts = [r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_szkic"]
+    assert len(drafts) == 2 and "To druga propozycja" in drafts[1]["messages"][0]["content"]
+    current = fetch(client, url, item["id"])
+    assert current["alternative"]["content"]["hook"] and current["alternative"]["review"]["checks"]
+    swapped = client.post(f"{url}/{item['id']}/alternative").json()
+    assert swapped["content"] == current["alternative"]["content"]
+    assert swapped["alternative"]["content"] == current["content"]
+    client.patch(f"/api/brands/{brand['id']}/team/copywriter", json={"collaboration": "single"})
+    single = client.post(url, json=project(format="graphics", title="Bez drugiej propozycji")).json()
+    assert client.post(f"{url}/{single['id']}/alternative").status_code == 409
+
+
+def fetch(client, url, item_id):
+    return next(item for item in client.get(url).json()["items"] if item["id"] == item_id)

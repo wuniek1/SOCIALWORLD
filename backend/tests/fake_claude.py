@@ -97,6 +97,8 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_uwagi":
+            report = {"notes": ["Hak jest za długi: skróć do 6 słów.", "CTA na końcu jest za słabe."]}
         elif tool == "zapisz_styl_marki":
             report = {"graphic_layout": "Editorial", "caption_style": "dynamic", "motion_style": "dynamic",
                       "tuning": {"text_scale": 2.5, "caption_case": "upper", "shade": "mocno"},

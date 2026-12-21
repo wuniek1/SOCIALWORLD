@@ -59,7 +59,8 @@ def handler(request: httpx.Request) -> httpx.Response:
             vision.append({"images": sum(1 for part in content if part["type"] == "input_image"),
                            "prompt": content[0]["text"]})
         answers = {"zapisz_szkic": fake_claude.DRAFT, "zapisz_tematy": fake_claude.TOPICS,
-                   "zapisz_ocene_wizualna": VISUAL_REVIEW}
+                   "zapisz_ocene_wizualna": VISUAL_REVIEW,
+                   "zapisz_uwagi": {"notes": ["GPT: pierwsze zdanie ma być pytaniem."]}}
         answer = answers.get(form["name"]) or (
             {"passed": True, "score": 90, "summary": "Fakty sprawdzone w sieci.", "issues": []} if review_passed
             else {"passed": False, "score": 55, "summary": "Liczba bez źródła.", "issues": ["Podaj źródło liczby 90°C"]})

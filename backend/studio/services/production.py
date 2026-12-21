@@ -6,13 +6,17 @@ Szkic powstaje w tle. Gdy marka ma akceptację automatyczną, materiał bez uwag
 from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
+from studio.catalog.agents import COLLABORATION
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
 from studio.services import costs, diagnostics, graphics, llm, media, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
+from studio.services.claude import ClaudeClient
+from studio.services.credentials import connected_secret
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
 from studio.services.llm import Brain
-from studio.services.prompts import system_prompt
+from studio.services.openai import OpenAIClient
+from studio.services.prompts import member_of, system_prompt
 
 VIDEO = {"short_video", "long_video"}
 FORMAT_NAMES = {option.key: option.name for option in FORMATS}
@@ -189,7 +193,7 @@ PACING = {
 }
 
 
-def draft_prompt(session: Session, item: ProductionItem) -> str:
+def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None = None) -> str:
     video = item.format in VIDEO
     shape = ("script: sceny po kolei (czas, co widać, co mówi lektor albo osoba w kadrze, tekst na ekranie); "
              f"slides zostaw puste. {PACING[item.format]}" if video else
@@ -209,7 +213,7 @@ def draft_prompt(session: Session, item: ProductionItem) -> str:
                   *[f"- {note}" for note in item.feedback]]
     if item.review.get("issues") and item.feedback:
         lines.append("Uwagi kontroli do poprzedniej wersji: " + "; ".join(item.review["issues"]))
-    return "\n".join(lines)
+    return "\n".join([*lines, *(extra or [])])
 
 
 def _draft_text(content: dict) -> str:
@@ -258,10 +262,25 @@ def generate(context: JobContext, item_id: int) -> None:
         brand = session.get(Brand, item.brand_id)
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         try:
+            mode = _collaboration(session, brand.id, item.author)
             writer, author_model = llm.brain_for(session, context.box, http, brand.id, item.author)
             draft = _write(session, brand, item, writer)
-            review = combine([_review(session, brand, item, draft, *llm.brain_for(session, context.box, http, brand.id, agent),
-                                      agent) for agent in CHECKS])
+            if mode == "author_reviewer":
+                editor, editor_model = _editor(session, context, http, brand.id, item.author)
+                notes = _critique(session, brand, item, draft, editor)
+                draft = _write(session, brand, item, writer, _revision_lines(draft, notes))
+                author_model = author_model if editor_model == author_model else f"{author_model} + {editor_model}"
+            review = _checked(session, context, http, brand, item, draft)
+            alternative = {}
+            if mode == "two_proposals":
+                other = _write(session, brand, item, writer, [
+                    "", "To druga propozycja: zupełnie inny kąt niż pierwsza – inny hak, inna struktura, inne "
+                    f"pierwsze zdanie. Pierwsza propozycja zaczynała się tak: „{draft.hook}”."])
+                other_review = _checked(session, context, http, brand, item, other)
+                first, second = (draft, review), (other, other_review)
+                if _rank(other_review) > _rank(review):  # lepiej oceniona propozycja trafia na ekran jako pierwsza
+                    first, second = second, first
+                (draft, review), alternative = first, {"content": second[0].model_dump(), "review": second[1]}
         except AIError as error:
             if error.diagnostics:
                 diagnostics.save(context.log_dir, "produkcja", error.diagnostics)
@@ -271,6 +290,7 @@ def generate(context: JobContext, item_id: int) -> None:
         else:
             # Zmiany projektu zapisujemy dopiero po pracy modeli, żeby baza nie była zajęta w jej trakcie.
             item.content, item.review, item.edited, item.author_model = draft.model_dump(), review, False, author_model
+            item.alternative = alternative
             automatic = settings_for(session, brand.id).approval == "auto" and review["passed"]
             item.status, item.auto_approved = ("approved", True) if automatic else ("to_approve", False)
             title = f"Zatwierdzono automatycznie: {item.title}" if automatic else f"Szkic do akceptacji: {item.title}"
@@ -284,10 +304,87 @@ def generate(context: JobContext, item_id: int) -> None:
             graphics.recompose(session, context.data_dir, item)
 
 
-def _write(session: Session, brand: Brand, item: ProductionItem, writer: Brain) -> Draft:
+def _collaboration(session: Session, brand_id: str, agent_key: str) -> str:
+    member = member_of(session, brand_id, agent_key)
+    return member.collaboration if member and member.collaboration in COLLABORATION else "single"
+
+
+def _editor(session: Session, context: JobContext, http, brand_id: str, author: str) -> tuple[Brain, str]:
+    """Recenzent szkicu: drugi dostawca, jeśli jest podłączony (świeże spojrzenie), inaczej ten sam model."""
+    author_provider = llm.provider_for(session, context.box, brand_id, author)
+    other = "openai" if author_provider == "anthropic" else "anthropic"
+    secret = connected_secret(session, context.box, other)
+    if secret is None:
+        return llm.brain_for(session, context.box, http, brand_id, author)
+    return (OpenAIClient(secret, http), "GPT") if other == "openai" else (ClaudeClient(secret, http), "Claude")
+
+
+class Critique(Tolerant):
+    notes: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def _notes(cls, value) -> list[str]:
+        return _texts(value, 300, 8)
+
+
+CRITIQUE_SCHEMA = tool_schema(Critique)
+
+
+def _critique(session: Session, brand: Brand, item: ProductionItem, draft: Draft, editor: Brain) -> list[str]:
+    system = system_prompt(session, brand, item.author)
+    prompt = f"""Jesteś redaktorem prowadzącym. Przeczytaj szkic i wypisz najważniejsze konkretne poprawki (najwyżej 6):
+siła haka w pierwszych sekundach, rytm i długość, jasność przekazu, ton marki, CTA, wymogi formatu
+{FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
+Każda poprawka: co zmienić i jak, jednym zdaniem. Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi.
+
+Szkic:
+{_draft_text(draft.model_dump())}"""
+    try:
+        critique, completion = editor.structured(system, prompt, "zapisz_uwagi", "Zapisuje uwagi redaktora.",
+                                                 CRITIQUE_SCHEMA, Critique.model_validate)
+    except StructuredError as error:
+        usage.record(session, brand.id, item.author, "production_edit", error.completion)
+        raise ProductionError(str(error), error.completion.text) from error
+    usage.record(session, brand.id, item.author, "production_edit", completion)
+    return critique.notes
+
+
+def _revision_lines(draft: Draft, notes: list[str]) -> list[str]:
+    return ["", "Twój pierwszy szkic:", _draft_text(draft.model_dump()), "",
+            "Uwagi redaktora prowadzącego – popraw szkic według nich, zachowując to, co dobre:",
+            *[f"- {note}" for note in notes or ["brak istotnych uwag: dopracuj szczegóły"]]]
+
+
+def _checked(session: Session, context: JobContext, http, brand: Brand, item: ProductionItem, draft: Draft) -> dict:
+    return combine([_review(session, brand, item, draft, *llm.brain_for(session, context.box, http, brand.id, agent),
+                            agent) for agent in CHECKS])
+
+
+def _rank(review: dict) -> tuple[bool, int]:
+    return review["passed"], review["score"]
+
+
+def swap_alternative(session: Session, data_dir, item: ProductionItem) -> None:
+    """Druga propozycja zamienia się miejscami z bieżącą (z jej oceną); zatwierdzona wraca do akceptacji."""
+    if not item.alternative:
+        raise ProductionError("Ten projekt nie ma drugiej propozycji.")
+    current = {"content": item.content, "review": item.review}
+    item.content, item.review = item.alternative["content"], item.alternative["review"]
+    item.alternative = current
+    item.edited, item.auto_approved = False, False
+    if item.status == "approved":
+        item.status = "to_approve"
+    item.updated_at = now()
+    session.add(item)
+    session.commit()
+    graphics.recompose(session, data_dir, item)
+
+
+def _write(session: Session, brand: Brand, item: ProductionItem, writer: Brain, extra: list[str] | None = None) -> Draft:
     system = system_prompt(session, brand, item.author)
     try:
-        draft, completion = writer.structured(system, draft_prompt(session, item), "zapisz_szkic",
+        draft, completion = writer.structured(system, draft_prompt(session, item, extra), "zapisz_szkic",
                                               "Zapisuje tekst materiału.", DRAFT_SCHEMA, Draft.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, item.author, "production_draft", error.completion)

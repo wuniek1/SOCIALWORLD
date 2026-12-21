@@ -2,7 +2,7 @@
 
 from sqlmodel import Session, select
 
-from studio.catalog.agents import AGENTS, AGENTS_BY_KEY, Agent
+from studio.catalog.agents import AGENTS, AGENTS_BY_KEY, COLLABORATIVE, Agent
 from studio.models import Brand, ChangeLog, TeamMember, now
 from studio.schemas import TeamMemberUpdate
 from studio.services import skills
@@ -50,6 +50,8 @@ def update_member(session: Session, member: TeamMember, change: TeamMemberUpdate
     if change.enabled is False and agent.core:
         raise ValueError(f"{agent.name} należy do rdzenia zespołu i pracuje zawsze.")
     values = change.model_dump(exclude_none=True)
+    if values.get("collaboration", "single") != "single" and member.agent_key not in COLLABORATIVE:
+        raise ValueError(f"{agent.name} pracuje pojedynczo: sposób pracy wybierasz dla Scenarzysty i Copywritera.")
     if "skills" in values:
         unknown = set(values["skills"]) - set(skills.by_key(session, member.brand_id))
         if unknown:

@@ -41,6 +41,7 @@ export type Catalog = {
   groups: Group[];
   agents: Agent[];
   collaboration: Record<string, string>;
+  collaborative: string[];
   models: Record<string, string>;
   providers: Provider[];
   provider_categories: Record<string, string>;
@@ -357,6 +358,13 @@ export type ProductionImage = {
   motion_error: string;
   updated_at: string;
 };
+export type DraftReview = {
+  passed?: boolean;
+  score?: number;
+  summary?: string;
+  issues?: string[];
+  checks?: ReviewCheck[];
+};
 export type ProductionItem = {
   id: number;
   topic_id: number | null;
@@ -369,13 +377,8 @@ export type ProductionItem = {
   author: string;
   author_model: string;
   content: Draft;
-  review: {
-    passed?: boolean;
-    score?: number;
-    summary?: string;
-    issues?: string[];
-    checks?: ReviewCheck[];
-  };
+  review: DraftReview;
+  alternative: { content?: Draft; review?: DraftReview } | null;
   feedback: string[];
   edited: boolean;
   auto_approved: boolean;

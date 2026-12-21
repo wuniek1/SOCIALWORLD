@@ -5,7 +5,7 @@ from dataclasses import asdict
 from fastapi import APIRouter
 
 from studio import __version__
-from studio.catalog.agents import AGENTS, COLLABORATION, GROUPS, MODEL_CHOICES
+from studio.catalog.agents import AGENTS, COLLABORATION, COLLABORATIVE, GROUPS, MODEL_CHOICES
 from studio.catalog.integrations import CATEGORIES, PROVIDERS
 from studio.catalog.process import FORMATS, LANGUAGES, PLATFORM_DATA, PLATFORMS, STEPS, TONES
 from studio.services.team import starter_agents
@@ -32,6 +32,7 @@ def catalog() -> dict:
         "groups": [asdict(group) for group in GROUPS],
         "agents": [_agent(agent) for agent in AGENTS],
         "collaboration": COLLABORATION,
+        "collaborative": sorted(COLLABORATIVE),
         "models": MODEL_CHOICES,
         "providers": [asdict(provider) for provider in PROVIDERS],
         "provider_categories": CATEGORIES,

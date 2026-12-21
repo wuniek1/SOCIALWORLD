@@ -29,6 +29,8 @@ STEPS: tuple[tuple[str, tuple[str | Callable[[Connection], None], ...]], ...] = 
         "UPDATE dismissedchannel SET external_id = 'youtube:' || external_id WHERE external_id NOT LIKE '%:%'",
     )),
     ("0.22.0-weekly-schedules", (_weekly_schedules,)),
+    # Sposób pracy zaczął działać: każdy zaczyna od jednego szkicu, droższe tryby włącza się świadomie.
+    ("0.31.0-collaboration-opt-in", ("UPDATE teammember SET collaboration = 'single'",)),
 )
 
 

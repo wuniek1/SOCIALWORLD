@@ -19,6 +19,7 @@ PURPOSES = {
     "sync": "Odświeżanie danych kont",
     "channel_add": "Dodawanie kanałów",
     "production_draft": "Produkcja: szkic",
+    "production_edit": "Produkcja: redakcja (autor i recenzent)",
     "production_review": "Produkcja: kontrola",
     "production_art": "Grafiki: opisy obrazów",
     "production_image": "Grafiki: obrazy",

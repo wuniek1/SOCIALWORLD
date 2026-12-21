@@ -1,4 +1,4 @@
-# AI Brand Studio 0.30.0
+# AI Brand Studio 0.31.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.30.0
+## Co działa w 0.31.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -36,6 +36,10 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Energiczny, Spokojny albo własne ustawienia (stabilność, ekspresja, tempo 0,7–1,2, wierność głosowi, wzmocnienie
   podobieństwa). „Odsłuchaj próbkę” nagrywa jedno zdanie z tymi ustawieniami (koszt w Kosztach). Ustawienia
   działają przy każdym nagraniu lektora i są w kopii marki (ZIP).
+- Sposób pracy autorów szkiców (Zespół → Scenarzysta i Copywriter → Ustawienia): Jeden szkic (domyślnie), Autor
+  i recenzent (redaktor – GPT, gdy jest podłączony, inaczej ten sam model – wypisuje poprawki, a autor pisze szkic od
+  nowa; ok. 2× koszt szkicu) albo Dwie propozycje (inny hak i budowa, obie po kontroli; lepiej oceniona jest bieżąca,
+  „Wybierz tę propozycję” zamienia je miejscami). Po aktualizacji wszyscy agenci zaczynają od jednego szkicu.
 - Styl dopasowany do marki (Branding): Grafik proponuje układ grafik, styl napisów, animację i dostrojenie na podstawie
   Brand DNA, kolorów i opisu stylu, z uzasadnieniem; zmiana dopiero po „Zastosuj”. Dostrojenie stylu: wielkość
   nagłówków i napisów, wersaliki, siła przyciemnienia tła i krycia pola, tempo animacji; wspólne dla materiałów

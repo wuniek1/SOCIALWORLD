@@ -310,6 +310,10 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
       {item.status === "failed" && <ErrorNotice message={item.error} />}
 
       {ready && item.review.score !== undefined && <Checks review={item.review} />}
+      {ready && !editing && item.alternative?.content && (
+        <Alternative draft={item.alternative.content} review={item.alternative.review}
+          onChoose={() => act(() => api.chooseAlternative(brandId, item.id))} />
+      )}
 
       {ready && (editing ? (
         <DraftEditor draft={content} video={isVideo(item.format)} onCancel={() => setEditing(false)}
@@ -706,6 +710,25 @@ function VisualReviewPanel({ brandId, item, kind, act, onFix }: {
         </>
       )}
     </div>
+  );
+}
+
+function Alternative({ draft, review, onChoose }: {
+  draft: Draft; review?: ProductionItem["review"]; onChoose: () => void;
+}) {
+  return (
+    <section className="card alternative">
+      <div className="section-head">
+        <div>
+          <h3>Druga propozycja {review?.score !== undefined && <Badge tone={review.passed ? "ok" : "warn"}>{review.score}/100</Badge>}</h3>
+          <p className="hook">{draft.hook}</p>
+          {draft.slides.length > 0 && <p className="muted">{draft.slides.map((slide) => slide.headline).join(" · ")}</p>}
+          {draft.script.length > 0 && <p className="muted">{draft.script.map((scene) => scene.voice).join(" ")}</p>}
+          {review?.issues && review.issues.length > 0 && <p className="muted">Uwagi kontroli: {review.issues.join("; ")}</p>}
+        </div>
+        <Button variant="secondary" onClick={onChoose}>Wybierz tę propozycję</Button>
+      </div>
+    </section>
   );
 }
 

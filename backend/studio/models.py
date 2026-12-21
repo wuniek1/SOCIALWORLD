@@ -371,6 +371,7 @@ class ProductionItem(SQLModel, table=True):
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    alternative: dict = Field(default_factory=dict, sa_column=Column(JSON))  # druga propozycja: content i review
     edited: bool = False
     auto_approved: bool = False
     created_at: datetime = Field(default_factory=now)

@@ -227,6 +227,8 @@ export const api = {
     request<{ usd: number | null }>(`/api/brands/${id}/production/${item}/images/${image}/animate/quote`),
   motionUrl: (id: string, item: number, image: number, version: string, download = false) =>
     `/api/brands/${id}/production/${item}/images/${image}/motion?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
+  chooseAlternative: (id: string, item: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/alternative`, json("POST")),
   recomposeImages: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images/recompose`, json("POST")),
   saveCaptionStyle: (id: string, style: string) =>

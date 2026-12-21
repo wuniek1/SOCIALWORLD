@@ -100,8 +100,15 @@ type RowProps = {
   onReset: () => void;
 };
 
+const COLLABORATION_HINTS: Record<string, string> = {
+  single: "Agent pisze jeden szkic, a oceniają go Strażnik marki i Kontrola jakości.",
+  author_reviewer: "Redaktor (GPT, gdy jest podłączony, inaczej ten sam model) wypisuje poprawki, a agent pisze szkic od nowa według nich. Lepszy hak i rytm, ok. 2× koszt szkicu.",
+  two_proposals: "Agent pisze dwie propozycje z innym hakiem i budową; obie przechodzą kontrolę, a w projekcie wybierasz lepszą.",
+};
+
 function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
-  const { models, collaboration } = useCatalog();
+  const { models, collaboration, collaborative } = useCatalog();
+  const canCollaborate = collaborative.includes(agent.key);
   const [open, setOpen] = useState(false);
   const assigned = member.skills.map((key) => skills.find((skill) => skill.key === key)).filter((s) => s !== undefined);
 
@@ -137,13 +144,17 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
                   : "Automatycznie: Claude. GPT wymaga podłączonego OpenAI i kosztuje ok. 4 razy więcej za token."}
               </span>
             </label>
-            <label className="field">
-              <span className="field-label">Sposób pracy <Badge>Wkrótce</Badge></span>
-              <select defaultValue={member.collaboration} disabled>
-                {Object.entries(collaboration).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-              </select>
-              <span className="field-hint">Na razie agent pracuje sam, a szkice oceniają Strażnik marki i Kontrola jakości.</span>
-            </label>
+            {canCollaborate && (
+              <label className="field">
+                <span className="field-label">Sposób pracy</span>
+                <select value={member.collaboration} onChange={(e) => onChange({ collaboration: e.target.value })}>
+                  {Object.entries(collaboration).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                </select>
+                <span className="field-hint">
+                  {COLLABORATION_HINTS[member.collaboration] ?? COLLABORATION_HINTS.single}
+                </span>
+              </label>
+            )}
           </div>
           <AgentSkills agent={agent} assigned={assigned} skills={skills}
             onChange={(keys) => onChange({ skills: keys })} />
