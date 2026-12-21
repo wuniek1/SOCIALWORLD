@@ -19,7 +19,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Logo przyjmuje PNG, JPG i WebP do 15 MB; aplikacja zapisuje je jako PNG (najdłuższy bok do 2000 px).
   Fonty: lista darmowych fontów z polskimi znakami albo własny plik TTF/OTF. Pliki leżą w data/brands/<marka>/branding.
   Agenci dostają kolory i fonty razem z Brand DNA, a logo główne trafia na raporty PDF.
-- Materiały (Marka → Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
+- Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.
   Zdjęcia dostają miniatury i wymiary, filmy i audio odtwarzają się w podglądzie (z przewijaniem). Opis i tagi,

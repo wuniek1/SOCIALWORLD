@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { useOutletContext } from "react-router-dom";
 import { api } from "../api";
-import type { BrandContext } from "../components/Layout";
-import { Button, ErrorNotice, Field, Loading, PageHeader } from "../components/ui";
+import { Button, ErrorNotice, Field, Loading } from "./ui";
 import { formatBytes, formatDate } from "../format";
 import { useLoad } from "../useLoad";
 import type { MediaAsset, MediaKind, MediaLibrary } from "../types";
@@ -10,13 +8,12 @@ import type { MediaAsset, MediaKind, MediaLibrary } from "../types";
 const KIND_ICONS: Record<MediaKind, string> = { image: "▧", video: "▶", audio: "♪", document: "▤" };
 type Upload = { key: string; name: string; share: number; error: string; done: boolean };
 
-export function MediaPage() {
-  const { brand } = useOutletContext<BrandContext>();
+export function MediaLibrary({ brandId }: { brandId: string }) {
   const [kind, setKind] = useState<MediaKind | "">("");
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
-  const { data, error, reload } = useLoad(() => api.media(brand.id, kind, query), [brand.id, kind, query]);
+  const { data, error, reload } = useLoad(() => api.media(brandId, kind, query), [brandId, kind, query]);
   const shown = useRef<MediaLibrary | null>(null);
   if (data) shown.current = data;
   const library = shown.current;
@@ -33,9 +30,8 @@ export function MediaPage() {
 
   return (
     <>
-      <PageHeader title="Materiały"
-        lead="Twoje nagrania, zdjęcia, audio i dokumenty w jednym miejscu. Z tej biblioteki skorzysta Produkcja." />
-      <UploadZone brandId={brand.id} accept={library.accept} onUploaded={reload} />
+      <p className="muted">Twoje nagrania, zdjęcia, audio i dokumenty. Agenci produkcji skorzystają z nich i z ich opisów.</p>
+      <UploadZone brandId={brandId} accept={library.accept} onUploaded={reload} />
 
       <div className="media-toolbar">
         <label className="field">
@@ -59,7 +55,7 @@ export function MediaPage() {
             <li key={item.id}>
               <button type="button" className="media-tile" onClick={() => setSelected(item.id)}
                 aria-label={`Otwórz ${item.filename}`}>
-                <Preview brandId={brand.id} asset={item} small />
+                <Preview brandId={brandId} asset={item} small />
                 <span className="media-name">{item.filename}</span>
                 <span className="muted">{formatBytes(item.size)} · {formatDate(item.created_at)}</span>
                 {item.tags.length > 0 && <span className="tags">{item.tags.map((t) => <span key={t}>#{t}</span>)}</span>}
@@ -70,7 +66,7 @@ export function MediaPage() {
       )}
 
       {asset && (
-        <AssetDialog brandId={brand.id} asset={asset} onClose={() => setSelected(null)}
+        <AssetDialog brandId={brandId} asset={asset} onClose={() => setSelected(null)}
           onChanged={async () => { await reload(); }} onDeleted={async () => { setSelected(null); await reload(); }} />
       )}
     </>

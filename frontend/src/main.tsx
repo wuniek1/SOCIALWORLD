@@ -10,10 +10,10 @@ import { BrandingPage } from "./pages/BrandingPage";
 import { CostsPage } from "./pages/CostsPage";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
-import { MediaPage } from "./pages/MediaPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { MyAccountsPage } from "./pages/MyAccountsPage";
 import { PlannedStep } from "./pages/PlannedStep";
+import { ProductionPage } from "./pages/ProductionPage";
 import { TeamPage } from "./pages/TeamPage";
 import { TopicsPage } from "./pages/TopicsPage";
 import "./styles.css";
@@ -34,10 +34,9 @@ createRoot(document.getElementById("root")!).render(
             <Route path="marka" element={<BrandPage />} />
             <Route path="analiza" element={<AnalysisPage />} />
             <Route path="tematy" element={<TopicsPage />} />
-            <Route path="produkcja" element={<PlannedStep stepKey="production" />} />
+            <Route path="produkcja" element={<ProductionPage />} />
             <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
             <Route path="branding" element={<BrandingPage />} />
-            <Route path="materialy" element={<MediaPage />} />
             <Route path="konta" element={<MyAccountsPage />} />
             <Route path="zespol" element={<TeamPage />} />
             <Route path="pamiec" element={<MemoryPage />} />
