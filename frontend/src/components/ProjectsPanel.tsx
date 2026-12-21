@@ -5,7 +5,7 @@ import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
 import type {
-  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, Topic, VideoQuality, VideoQuote,
+  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
 } from "../types";
 import { useOnNotification } from "./Notifications";
 import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
@@ -26,6 +26,7 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   const [started, setStarted] = useState("");
   const working = data?.items.some((item) =>
     item.status === "generating" || item.video?.status === "generating"
+    || Object.values(item.reviews).some((review) => review?.status === "generating")
     || item.images.some((image) => image.status === "generating")) ?? false;
 
   useOnNotification("production", brand.id, reload);
@@ -429,6 +430,12 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
           ))}
         </ul>
       )}
+      {done > 0 && !busy && (
+        <VisualReviewPanel brandId={brandId} item={item} kind="graphics" act={act} onFix={(target, prompt) => {
+          const image = item.images.find((candidate) => candidate.index === target - 1);
+          if (image) act(() => api.makeImageAgain(brandId, item.id, image.id, prompt));
+        }} />
+      )}
     </section>
   );
 }
@@ -446,17 +453,17 @@ function Video({ brandId, item, act, quality, onQuality }: {
 }) {
   const video = item.video;
   const busy = video?.status === "generating";
-  const [offer, setOffer] = useState<{ step: string; title: string; quote: VideoQuote } | null>(null);
+  const [offer, setOffer] = useState<{ step: string; title: string; prompt: string; quote: VideoQuote } | null>(null);
   const [pricing, setPricing] = useState(false);
   const [error, setError] = useState("");
-  const run = (step = "") => act(() => api.makeVideo(brandId, item.id, step));
+  const run = (step = "", prompt = "") => act(() => api.makeVideo(brandId, item.id, step, prompt));
 
   // Każde płatne zlecenie najpierw pokazuje wycenę; zleca dopiero „Zleć”.
-  async function price(title: string, step: string, reset = "", scene?: number) {
+  async function price(title: string, step: string, reset = "", scene?: number, prompt = "") {
     setPricing(true);
     setError("");
     try {
-      setOffer({ step, title, quote: await api.videoQuote(brandId, item.id, reset, scene) });
+      setOffer({ step, title, prompt, quote: await api.videoQuote(brandId, item.id, reset, scene) });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -508,7 +515,7 @@ function Video({ brandId, item, act, quality, onQuality }: {
             {offer.quote.all_ai && " Wycena zakłada klip AI w każdej scenie: jeśli Reżyser użyje Twoich materiałów, wyjdzie taniej."}
           </p>
           <div className="row">
-            <Button onClick={() => { const step = offer.step; setOffer(null); run(step); }}>
+            <Button onClick={() => { const { step, prompt } = offer; setOffer(null); run(step, prompt); }}>
               Zleć za ok. {usd(offer.quote.total)} USD
             </Button>
             <Button variant="quiet" onClick={() => setOffer(null)}>Anuluj</Button>
@@ -577,7 +584,64 @@ function Video({ brandId, item, act, quality, onQuality }: {
           ))}
         </ol>
       )}
+      {video?.ready && !busy && (
+        <VisualReviewPanel brandId={brandId} item={item} kind="video" act={act}
+          onFix={(scene, prompt) => price(`Scena ${scene}`, `/scenes/${scene - 1}/again`, "clip", scene - 1, prompt)} />
+      )}
     </section>
+  );
+}
+
+const REVIEW_UNIT: Record<ReviewKind, string> = { graphics: "Grafika", video: "Scena" };
+
+function VisualReviewPanel({ brandId, item, kind, act, onFix }: {
+  brandId: string; item: ProductionItem; kind: ReviewKind; act: ViewProps["act"];
+  onFix: (target: number, prompt: string) => void;
+}) {
+  const review = item.reviews[kind];
+  const running = review?.status === "generating";
+  const tone = (score: number) => (score >= 85 ? "ok" : score >= 70 ? "warn" : "error");
+
+  return (
+    <div className="visual-review">
+      <div className="section-head">
+        <div>
+          <h4>Ocena wizualna</h4>
+          <p className="muted">
+            GPT-6.3 Astra ogląda {kind === "graphics" ? "gotowe grafiki" : "klatki każdej sceny"} obok wzorców stylu
+            marki i wskazuje, co poprawić. Kilka centów za ocenę.
+          </p>
+        </div>
+        {!running && (
+          <Button variant="secondary" onClick={() => act(() => api.reviewVisually(brandId, item.id, kind))}>
+            {review ? "Oceń ponownie" : "Oceń wizualnie"}
+          </Button>
+        )}
+      </div>
+      {running && <p className="notice notice-info">GPT ogląda materiał. Dostaniesz powiadomienie z wynikiem.</p>}
+      {review?.status === "failed" && <ErrorNotice message={review.error} />}
+      {review?.status === "done" && (
+        <>
+          {review.outdated && <p className="notice notice-info">Materiał zmienił się po ocenie. Oceń ponownie, żeby sprawdzić poprawki.</p>}
+          <p><Badge tone={tone(review.score)}>{review.score}/100</Badge> {review.summary}</p>
+          {review.issues.length > 0 && (
+            <ul className="review-issues">
+              {review.issues.map((issue, index) => (
+                <li key={index}>
+                  <strong>{issue.target ? `${REVIEW_UNIT[kind]} ${issue.target}` : "Całość"}:</strong> {issue.problem}
+                  {issue.fix && <span className="muted"> {issue.fix}</span>}
+                  {issue.prompt && issue.target && (
+                    <Button variant="quiet" onClick={() => onFix(issue.target as number, issue.prompt)}>
+                      {kind === "graphics" ? "Popraw tło" : "Popraw ujęcie"}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

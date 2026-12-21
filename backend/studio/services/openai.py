@@ -82,14 +82,21 @@ class OpenAIClient:
         return self.research(system, prompt, web_search=max_searches > 0)
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
-                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]:
+                   parse: Callable[[dict], T], web_search: bool = False,
+                   images: list[bytes] | None = None) -> tuple[T, Completion]:
         """Formularz jako odpowiedź w schemacie JSON (Responses API). Błędny formularz wraca do GPT z opisem
-        błędu, najwyżej MAX_FORM_ATTEMPTS razy, tak jak u Claude. Z web_search GPT sprawdza fakty w sieci."""
+        błędu, najwyżej MAX_FORM_ATTEMPTS razy, tak jak u Claude. Z web_search GPT sprawdza fakty w sieci,
+        a z images ogląda obrazy JPEG (np. gotowe grafiki i klatki rolki) w podanej kolejności."""
         extra = {"text": {"format": {"type": "json_schema", "name": tool_name, "description": description,
                                      "schema": schema, "strict": False}}}
         if web_search:
             extra["tools"] = [{"type": "web_search"}]
-        messages = [{"role": "user", "content": prompt}]
+        content: str | list[dict] = prompt
+        if images:
+            content = [{"type": "input_text", "text": prompt}, *(
+                {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"}
+                for image in images)]
+        messages = [{"role": "user", "content": content}]
         input_tokens = output_tokens = searches = 0
         raw = []
         problem = "GPT nie wypełnił formularza."

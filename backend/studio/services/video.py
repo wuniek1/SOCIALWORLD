@@ -101,7 +101,8 @@ def view(video: ProductionVideo | None) -> dict | None:
 # --- uruchamianie --------------------------------------------------------------------------------------------
 
 
-def start(context: JobContext, item_id: int, reset: str = "", scene: int | None = None) -> ProductionVideo:
+def start(context: JobContext, item_id: int, reset: str = "", scene: int | None = None,
+          visual: str = "") -> ProductionVideo:
     """Rusza produkcję w tle. reset: "voice" (nowy lektor po zmianie tekstu), "clip" (nowe ujęcie sceny),
     "montage" (tylko ponowny montaż), "music" (muzyka od nowa, np. po zmianie planu ElevenLabs); pusty: wszystko, czego jeszcze brakuje."""
     with Session(context.engine) as session:
@@ -110,7 +111,7 @@ def start(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         video = video_of(session, item_id)
         costs.ensure_budget(session, item.brand_id)
         video = video or ProductionVideo(item_id=item_id)
-        _reset(video, reset, scene)
+        _reset(video, reset, scene, visual)
         video.status, video.error, video.updated_at = "generating", "", now()
         session.add(video)
         session.commit()
@@ -201,14 +202,14 @@ def _clip_body(item: ProductionItem, visual: str, duration: float, frame_url: st
     return {**body, "aspect_ratio": size_of(item)[1]}
 
 
-def _reset(video: ProductionVideo, reset: str, scene: int | None) -> None:
+def _reset(video: ProductionVideo, reset: str, scene: int | None, visual: str = "") -> None:
     plan = dict(video.plan)
     if reset == "voice":
         video.voice_file = ""
         plan.pop("captions", None)
     if reset == "clip" and scene is not None:
-        plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai"} if s["index"] == scene else s
-                          for s in plan.get("scenes", [])]
+        plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai", "visual": visual or s["visual"]}
+                          if s["index"] == scene else s for s in plan.get("scenes", [])]
     if reset == "music":
         video.music_file = ""
         plan.pop("music_note", None)

@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, ReviewKind, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -174,14 +174,16 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production/${item}/approve`, json("POST")),
   makeImages: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images`, json("POST")),
-  makeImageAgain: (id: string, item: number, image: number) =>
-    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST")),
+  makeImageAgain: (id: string, item: number, image: number, prompt = "") =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt })),
+  reviewVisually: (id: string, item: number, kind: ReviewKind) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/review/${kind}`, json("POST")),
   imageUrl: (id: string, item: number, image: number, version: string) =>
     `/api/brands/${id}/production/${item}/images/${image}?v=${encodeURIComponent(version)}`,
   imagesZipUrl: (id: string, item: number) => `/api/brands/${id}/production/${item}/images.zip`,
   deleteProject: (id: string, item: number) => request<void>(`/api/brands/${id}/production/${item}`, json("DELETE")),
-  makeVideo: (id: string, item: number, step = "") =>
-    request<ProductionItem>(`/api/brands/${id}/production/${item}/video${step}`, json("POST")),
+  makeVideo: (id: string, item: number, step = "", prompt = "") =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/video${step}`, json("POST", { prompt })),
   videoQuote: (id: string, item: number, reset = "", scene?: number) =>
     request<VideoQuote>(`/api/brands/${id}/production/${item}/video/quote?${new URLSearchParams(
       { reset, ...(scene === undefined ? {} : { scene: String(scene) }) })}`),

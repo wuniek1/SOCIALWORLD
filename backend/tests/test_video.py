@@ -242,3 +242,33 @@ def test_with_openai_each_scene_starts_from_a_brand_style_frame(studio, url, bra
     assert client.get(f"{url}/{item['id']}/video/scenes/1/frame").headers["content-type"] == "image/png"
     assert client.get(f"{url}/{item['id']}/video/scenes/9/frame").status_code == 404
 
+
+
+def test_visual_review_of_reel_and_one_click_scene_fix(studio, url, brand, monkeypatch):
+    from tests import fake_openai
+
+    client = studio
+    item = project(client, url)
+    assert "Podłącz OpenAI" in client.post(f"{url}/{item['id']}/review/video").json()["detail"]
+    client.put("/api/integrations/openai", json={"secret": "sk-openai-good"})
+    assert "Najpierw przygotuj wideo" in client.post(f"{url}/{item['id']}/review/video").json()["detail"]
+    monkeypatch.setattr(fake_openai, "needs_verification", False)
+    client.post(f"/api/brands/{brand['id']}/branding/style-images",
+                files={"file": ("wzor.png", fake_media.photo(), "image/png")})
+    client.post(f"{url}/{item['id']}/video")
+    fake_openai.vision.clear()
+
+    done = client.post(f"{url}/{item['id']}/review/video").json()["reviews"]["video"]
+    assert done["status"] == "done" and done["score"] == 72 and not done["outdated"]
+    assert [issue["target"] for issue in done["issues"]] == [2, None, None]  # numer spoza rolki: uwaga ogólna
+    assert fake_openai.vision[0]["images"] == 1 + 2  # wzorzec stylu i klatka z każdej sceny
+    assert "Scena 2 (" in fake_openai.vision[0]["prompt"] and "Pierwsze 1 obrazy to wzorce" in fake_openai.vision[0]["prompt"]
+    costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
+    assert costs["visual_review"] > 0
+    assert client.get("/api/notifications").json()["items"][0]["title"].endswith("– 72/100")
+
+    fake_media.higgsfield_calls.clear()
+    fixed = client.post(f"{url}/{item['id']}/video/scenes/1/again", json={"prompt": done["issues"][0]["prompt"]}).json()
+    assert fixed["video"]["scenes"][1]["visual"] == "Dark moody espresso bar, low key light, empty lower third"
+    assert len(fake_media.higgsfield_calls) == 1  # nowy klip tylko dla poprawianej sceny
+    assert fixed["reviews"]["video"]["outdated"] is True

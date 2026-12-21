@@ -24,6 +24,7 @@ PURPOSES = {
     "production_image": "Grafiki: obrazy",
     "video_plan": "Wideo: plan ujęć",
     "video_frame": "Wideo: kadry w stylu marki",
+    "visual_review": "Ocena wizualna (GPT)",
     "video_voice": "Wideo: lektor",
     "video_clip": "Wideo: klipy AI",
     "video_music": "Wideo: muzyka",

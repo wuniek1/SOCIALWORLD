@@ -133,3 +133,16 @@ def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path 
         raise MontageError("Montaż wideo się nie udał.",
                            f"polecenie: {' '.join(command)}\n\nffmpeg:\n{result.stderr[-6000:]}")
     return total
+
+
+def frames(video: Path, times: list[float], width: int = 540) -> list[bytes]:
+    """Klatki JPEG z gotowego wideo w podanych sekundach (do oceny wizualnej)."""
+    pictures = []
+    for second in times:
+        result = subprocess.run([ffmpeg(), "-loglevel", "error", "-ss", f"{max(second, 0):.2f}", "-i", str(video),
+                                 "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "4", "-f", "image2pipe",
+                                 "-vcodec", "mjpeg", "pipe:1"], capture_output=True, check=False)
+        if result.returncode != 0 or not result.stdout:
+            raise MontageError("Nie udało się odczytać klatek wideo do oceny.", result.stderr.decode(errors="replace"))
+        pictures.append(result.stdout)
+    return pictures

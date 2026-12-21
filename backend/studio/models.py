@@ -391,6 +391,21 @@ class ProductionImage(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now)
 
 
+class VisualReview(SQLModel, table=True):
+    """Ocena wizualna gotowych grafik albo rolki (GPT ogląda obrazy): ocena, uwagi i propozycje poprawek."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    item_id: int = Field(foreign_key="productionitem.id", index=True)
+    kind: str  # graphics | video
+    status: str = "generating"
+    error: str = ""
+    score: int = 0
+    summary: str = ""
+    issues: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    material: str = ""  # wersja ocenionego materiału: po zmianie grafik lub rolki ocena jest nieaktualna
+    updated_at: datetime = Field(default_factory=now)
+
+
 class ProductionVideo(SQLModel, table=True):
     """Wideo projektu: plan ujęć, lektor, klipy, muzyka i gotowy MP4. Każdy etap zapisuje swój plik."""
 

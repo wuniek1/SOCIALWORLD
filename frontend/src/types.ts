@@ -343,6 +343,17 @@ export type ProductionItem = {
   updated_at: string;
   images: ProductionImage[];
   video: ProductionVideo | null;
+  reviews: Record<ReviewKind, VisualReview | null>;
+};
+export type ReviewKind = "graphics" | "video";
+export type VisualReview = {
+  status: "generating" | "done" | "failed";
+  error: string;
+  score: number;
+  summary: string;
+  issues: { target: number | null; problem: string; fix: string; prompt: string }[];
+  outdated: boolean;
+  updated_at: string;
 };
 export type VideoScene = {
   index: number;

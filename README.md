@@ -1,4 +1,4 @@
-# AI Brand Studio 0.20.0
+# AI Brand Studio 0.21.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.20.0
+## Co działa w 0.21.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -54,6 +54,11 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   klucz ElevenLabs z uprawnieniami Text to Speech, Voices i Music. Muzyka przez API ElevenLabs wymaga płatnego
   planu: na darmowym planie rolka powstaje bez muzyki, a po zmianie planu „Dodaj muzykę” dogrywa ją bez ponownych
   klipów i lektora. Pliki leżą w data/brands/<marka>/production/<projekt>/wideo.
+- Ocena wizualna (widok projektu → Grafiki albo Wideo → „Oceń wizualnie”): GPT-6.3 Astra ogląda gotowe grafiki albo
+  klatkę ze środka każdej sceny rolki obok 2 wzorców stylu marki i ocenia 0–100: przyciąganie uwagi, zgodność ze
+  stylem marki i spójność, czytelność tekstu, błędy AI, kompozycję. Uwagi wskazują numer grafiki lub sceny; gdy
+  problem dotyczy samego obrazu, „Popraw tło” albo „Popraw ujęcie” generuje go od nowa z opisem od GPT (ujęcie
+  z wyceną). Po zmianie materiału ocena jest oznaczona jako nieaktualna. Wymaga OpenAI; koszt w Kosztach.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.

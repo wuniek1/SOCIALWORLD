@@ -15,6 +15,12 @@ image_calls: list[dict] = []
 needs_verification = False
 review_passed = True
 forms: list[dict] = []
+vision: list[dict] = []  # oceny wizualne: liczba obrazów i polecenie
+VISUAL_REVIEW = {"score": 72, "summary": "Spójny styl, ale napis w scenie 2 ginie na jasnym tle.", "issues": [
+    {"target": 2, "problem": "Napis ginie na jasnym tle.", "fix": "Ciemniejsze tło dolnej części kadru.",
+     "prompt": "Dark moody espresso bar, low key light, empty lower third"},
+    {"target": None, "problem": "Brak mocnego otwarcia.", "fix": "Zacznij od zbliżenia.", "prompt": ""},
+    {"target": 9, "problem": "Poza zakresem.", "fix": "", "prompt": ""}]}
 
 
 def _png(size: str) -> str:
@@ -48,7 +54,12 @@ def handler(request: httpx.Request) -> httpx.Response:
         from tests import fake_claude
 
         forms.append(body)
-        answers = {"zapisz_szkic": fake_claude.DRAFT, "zapisz_tematy": fake_claude.TOPICS}
+        if form["name"] == "zapisz_ocene_wizualna":
+            content = body["input"][0]["content"]
+            vision.append({"images": sum(1 for part in content if part["type"] == "input_image"),
+                           "prompt": content[0]["text"]})
+        answers = {"zapisz_szkic": fake_claude.DRAFT, "zapisz_tematy": fake_claude.TOPICS,
+                   "zapisz_ocene_wizualna": VISUAL_REVIEW}
         answer = answers.get(form["name"]) or (
             {"passed": True, "score": 90, "summary": "Fakty sprawdzone w sieci.", "issues": []} if review_passed
             else {"passed": False, "score": 55, "summary": "Liczba bez źródła.", "issues": ["Podaj źródło liczby 90°C"]})

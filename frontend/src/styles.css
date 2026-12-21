@@ -482,6 +482,10 @@ td a { font-weight: 600; }
 .style-gallery { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; }
 .style-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
 .style-gallery .row { align-items: center; justify-content: space-between; margin-top: 0.3rem; }
+.visual-review { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; }
+.visual-review h4 { margin: 0; }
+.review-issues { margin: 0.5rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+.review-issues .button { margin-left: 0.25rem; }
 .video-player { margin: 1rem 0; }
 .video-player video { width: 100%; max-width: 360px; max-height: 640px; border-radius: 8px; background: #000; display: block; }
 .quote { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #faf8f3; }

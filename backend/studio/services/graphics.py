@@ -284,8 +284,10 @@ Zasady dla każdego opisu (visual):
 - kolorystyka zgodna z kolorami marki; bez rozpoznawalnych osób publicznych i bez twarzy dzieci."""
 
 
-def start(context: JobContext, item_id: int, only_missing: bool, image_id: int | None = None) -> None:
-    """Grafiki w tle: wszystkie brakujące albo jedna wskazana do ponownego wygenerowania."""
+def start(context: JobContext, item_id: int, only_missing: bool, image_id: int | None = None,
+          prompt: str = "") -> None:
+    """Grafiki w tle: wszystkie brakujące albo jedna wskazana do ponownego wygenerowania; prompt to gotowy opis
+    tła (np. z oceny wizualnej) zamiast nowego opisu od Grafika."""
     with Session(context.engine) as session:
         if connected_secret(session, context.box, "openai") is None:
             raise JobError("Podłącz OpenAI w Integracjach, żeby generować obrazy.")
@@ -314,10 +316,10 @@ def start(context: JobContext, item_id: int, only_missing: bool, image_id: int |
             session.add(image)
         session.commit()
         ids = [image.id for image in targets]
-    launch(context, _generate, item_id, ids)
+    launch(context, _generate, item_id, ids, prompt)
 
 
-def _generate(context: JobContext, item_id: int, image_ids: list[int]) -> None:
+def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: str = "") -> None:
     with Session(context.engine) as session, context.http() as http:
         item = session.get(ProductionItem, item_id)
         brand = session.get(Brand, item.brand_id)
@@ -326,8 +328,11 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int]) -> None:
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         failed = 0
         try:
-            designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
-            visuals = _art_direction(session, brand, item, cards, designer)
+            if prompt:
+                visuals = [prompt] * len(cards)
+            else:
+                designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
+                visuals = _art_direction(session, brand, item, cards, designer)
         except AIError as error:
             for image in images:
                 image.status, image.error = "failed", str(error)

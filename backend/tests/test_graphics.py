@@ -119,3 +119,20 @@ def test_brand_style_references_guide_backgrounds(ready, url, brand):
     assert [call["references"] for call in fake_openai.image_calls] == [4, 4]  # najwyżej 4 wzorce na obraz
     assert fake_openai.image_calls[0]["prompt"].startswith("The attached images are brand style references only.")
 
+
+
+def test_visual_review_of_graphics_and_fix_with_new_prompt(ready, url):
+    client, item = ready
+    images = client.post(f"{url}/{item['id']}/images").json()["images"]
+    fake_openai.vision.clear()
+    review = client.post(f"{url}/{item['id']}/review/graphics").json()["reviews"]["graphics"]
+    assert review["score"] == 72 and fake_openai.vision[0]["images"] == 2
+    assert "Grafika 2: tekst „Błąd 2: temperatura”" in fake_openai.vision[0]["prompt"]
+
+    asked = len(fake_claude.requests)
+    fixed = client.post(f"{url}/{item['id']}/images/{images[1]['id']}/again",
+                        json={"prompt": review["issues"][0]["prompt"]}).json()
+    assert fixed["images"][1]["prompt"] == "Dark moody espresso bar, low key light, empty lower third"
+    assert fake_openai.image_calls[-1]["prompt"] == "Dark moody espresso bar, low key light, empty lower third"
+    assert len(fake_claude.requests) == asked  # bez nowego opisu od Grafika
+    assert fixed["reviews"]["graphics"]["outdated"] is True

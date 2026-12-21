@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production, video
+from studio.services import graphics, production, video, visual_review
 from studio.services.jobs import JobError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/production", tags=["production"])
@@ -49,6 +49,10 @@ class ApprovalIn(BaseModel):
     approval: str = Field(pattern="^(manual|auto)$")
 
 
+class VisualIn(BaseModel):
+    prompt: str = Field(default="", max_length=1200)
+
+
 class QualityIn(BaseModel):
     video_quality: str = Field(pattern="^(std|pro)$")
 
@@ -62,7 +66,22 @@ def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
 
 def _with_images(session: SessionDep, item: ProductionItem) -> dict:
     return {**item.model_dump(), "images": graphics.images_of(session, item.id),
-            "video": video.view(video.video_of(session, item.id))}
+            "video": video.view(video.video_of(session, item.id)),
+            "reviews": {kind: visual_review.view(session, item, kind) for kind in visual_review.KINDS}}
+
+
+@router.post("/{item_id}/review/{kind}", status_code=status.HTTP_202_ACCEPTED)
+def review_visually(item_id: int, kind: str, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Ocena wizualna gotowych grafik albo rolki przez GPT-6.3 Astra (w tle)."""
+    item = _item(session, brand.id, item_id)
+    if kind not in visual_review.KINDS:
+        raise HTTPException(404, "Nie ma takiej oceny.")
+    try:
+        visual_review.start(request.app.state.jobs, item.id, kind)
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+    session.expire_all()
+    return _with_images(session, session.get(ProductionItem, item.id))
 
 
 def _overview(session: SessionDep, brand_id: str) -> dict:
@@ -142,6 +161,7 @@ def delete(item_id: int, brand: BrandDep, session: SessionDep, request: Request)
     current = video.video_of(session, item.id)
     if current and current.status == "generating":
         raise HTTPException(409, "Wideo właśnie powstaje. Poczekaj na wynik.")
+    visual_review.remove_all(session, item)
     video.remove_all(session, item)
     graphics.remove_all(session, request.app.state.settings.data_dir, item)
     session.delete(item)
@@ -156,21 +176,24 @@ def make_images(item_id: int, brand: BrandDep, session: SessionDep, request: Req
         graphics.start(request.app.state.jobs, item.id, only_missing=True)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
-    session.refresh(item)
+    session.expire_all()  # grafiki zmieniła praca w tle: świeży odczyt z bazy
     return _with_images(session, item)
 
 
 @router.post("/{item_id}/images/{image_id}/again", status_code=status.HTTP_202_ACCEPTED)
-def make_image_again(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+def make_image_again(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request,
+                     data: VisualIn | None = None) -> dict:
+    """Nowe tło grafiki; z opisem (np. z oceny wizualnej) bez nowego opisu od Grafika."""
     item = _item(session, brand.id, item_id)
     image = session.get(ProductionImage, image_id)
     if image is None or image.item_id != item.id:
         raise HTTPException(404, "Nie ma takiej grafiki.")
     try:
-        graphics.start(request.app.state.jobs, item.id, only_missing=False, image_id=image.id)
+        graphics.start(request.app.state.jobs, item.id, only_missing=False, image_id=image.id,
+                       prompt=data.prompt if data else "")
     except JobError as error:
         raise HTTPException(409, str(error)) from error
-    session.refresh(item)
+    session.expire_all()  # grafiki zmieniła praca w tle: świeży odczyt z bazy
     return _with_images(session, item)
 
 
@@ -210,10 +233,11 @@ def set_video_quality(data: QualityIn, brand: BrandDep, session: SessionDep) -> 
     return _overview(session, brand.id)
 
 
-def _start_video(item_id: int, brand, session, request: Request, reset: str = "", scene: int | None = None) -> dict:
+def _start_video(item_id: int, brand, session, request: Request, reset: str = "", scene: int | None = None,
+                 visual: str = "") -> dict:
     item = _item(session, brand.id, item_id)
     try:
-        video.start(request.app.state.jobs, item.id, reset, scene)
+        video.start(request.app.state.jobs, item.id, reset, scene, visual)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
     session.expire_all()
@@ -240,8 +264,10 @@ def make_video(item_id: int, brand: BrandDep, session: SessionDep, request: Requ
 
 
 @router.post("/{item_id}/video/scenes/{index}/again", status_code=status.HTTP_202_ACCEPTED)
-def make_scene_again(item_id: int, index: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
-    return _start_video(item_id, brand, session, request, "clip", index)
+def make_scene_again(item_id: int, index: int, brand: BrandDep, session: SessionDep, request: Request,
+                     data: VisualIn | None = None) -> dict:
+    """Nowe ujęcie sceny; z opisem (np. z oceny wizualnej) ujęcie powstaje według niego."""
+    return _start_video(item_id, brand, session, request, "clip", index, data.prompt if data else "")
 
 
 @router.post("/{item_id}/video/voice/again", status_code=status.HTTP_202_ACCEPTED)
