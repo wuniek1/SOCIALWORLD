@@ -47,7 +47,7 @@ def reason(response: httpx.Response) -> tuple[str, str]:
         return "", ""
     detail = body.get("detail") or body.get("error") if isinstance(body, dict) else None
     if isinstance(detail, dict):
-        return str(detail.get("status") or detail.get("code") or ""), str(detail.get("message") or "")[:300]
+        return str(detail.get("code") or detail.get("status") or ""), str(detail.get("message") or "")[:300]
     return "", str(detail or "")[:300]
 
 

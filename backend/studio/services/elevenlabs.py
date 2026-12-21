@@ -13,12 +13,21 @@ VOICE_MODEL = "eleven_multilingual_v2"
 MUSIC_MODEL = "music_v2_5"
 
 
+PAID_PLAN = "paid_plan_required"
+
+
 class ElevenLabsError(AIError):
-    """Błąd ElevenLabs z komunikatem dla użytkownika."""
+    """Błąd ElevenLabs z komunikatem dla użytkownika; code to kod błędu dostawcy (np. paid_plan_required)."""
+
+    def __init__(self, message: str, diagnostics: str = "", code: str = ""):
+        super().__init__(message, diagnostics)
+        self.code = code
 
 
 def _explain(response: httpx.Response) -> str:
     code, message = connections.reason(response)
+    if code == PAID_PLAN:
+        return "Ta usługa ElevenLabs (np. muzyka) wymaga płatnego planu ElevenLabs."
     if response.status_code == 401 or code in {"invalid_api_key", "missing_permissions"}:
         return "ElevenLabs odrzucił klucz albo klucz nie ma potrzebnych uprawnień (Text to Speech, Voices, Music)."
     if response.status_code in (402, 403):
@@ -43,7 +52,8 @@ class ElevenLabsClient:
             raise ElevenLabsError("Brak połączenia z ElevenLabs. Sprawdź internet.") from error
         if not response.is_success:
             raise ElevenLabsError(_explain(response), f"POST {path}\nstatus: {response.status_code}\n"
-                                                      f"odpowiedź API: {response.text[:2000]}")
+                                                      f"odpowiedź API: {response.text[:2000]}",
+                                  connections.reason(response)[0])
         return response
 
     def voices(self) -> list[dict]:

@@ -361,6 +361,7 @@ export type ProductionVideo = {
   duration: number;
   ready: boolean;
   updated_at: string;
+  music_note: string;
 };
 export type VideoQuality = "std" | "pro";
 export type VideoQuote = {

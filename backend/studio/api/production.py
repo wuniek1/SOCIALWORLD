@@ -225,7 +225,7 @@ def video_quote(item_id: int, brand: BrandDep, session: SessionDep, request: Req
                 scene: int | None = None) -> dict:
     """Wycena przed zleceniem: te same etapy co start, bez płatnych wywołań."""
     item = _item(session, brand.id, item_id)
-    if reset not in {"", "voice", "clip"}:
+    if reset not in {"", "voice", "clip", "music"}:
         raise HTTPException(422, "Nieznany rodzaj wyceny.")
     try:
         return video.quote(request.app.state.jobs, item.id, reset, scene)
@@ -247,6 +247,11 @@ def make_scene_again(item_id: int, index: int, brand: BrandDep, session: Session
 @router.post("/{item_id}/video/voice/again", status_code=status.HTTP_202_ACCEPTED)
 def make_voice_again(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
     return _start_video(item_id, brand, session, request, "voice")
+
+
+@router.post("/{item_id}/video/music", status_code=status.HTTP_202_ACCEPTED)
+def add_music(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _start_video(item_id, brand, session, request, "music")
 
 
 @router.post("/{item_id}/video/montage", status_code=status.HTTP_202_ACCEPTED)

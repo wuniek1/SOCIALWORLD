@@ -14,6 +14,7 @@ CHAR_SECONDS = 0.05
 higgsfield_calls: list[dict] = []
 elevenlabs_calls: list[dict] = []
 clip_state = {"result": "completed"}  # completed | nsfw | broke (402)
+music_state = {"paid_plan": True}
 
 
 @cache
@@ -63,6 +64,10 @@ def elevenlabs(request: httpx.Request) -> httpx.Response:
                                                     {"voice_id": "v-adam", "name": "Adam", "labels": {}}]})
     body = json.loads(request.content)
     elevenlabs_calls.append({"path": path, "body": body})
+    if path == "/v1/music" and not music_state["paid_plan"]:
+        return httpx.Response(402, json={"detail": {"type": "payment_required", "code": "paid_plan_required",
+                                                    "message": "Music API is not available for free users.",
+                                                    "status": "limited_access"}})
     if path == "/v1/music":
         return httpx.Response(200, content=tone(round(body["music_length_ms"] / 1000, 1)))
     text = body["text"]

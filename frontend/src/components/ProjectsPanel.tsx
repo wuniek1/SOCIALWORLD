@@ -486,6 +486,7 @@ function Video({ brandId, item, act, quality, onQuality }: {
       {busy && <p className="notice notice-info">{video.stage || "Wideo powstaje"}… Dostaniesz powiadomienie, gdy rolka będzie gotowa.</p>}
       {video?.status === "failed" && <ErrorNotice message={video.error} />}
       {error && <ErrorNotice message={error} />}
+      {video?.music_note && !busy && <p className="notice notice-info">{video.music_note}</p>}
       {offer && (
         <div className="quote">
           <h4>{offer.title}: wycena</h4>
@@ -535,6 +536,9 @@ function Video({ brandId, item, act, quality, onQuality }: {
             <>
               <Button variant="quiet" disabled={pricing}
                 onClick={() => price("Nowy lektor", "/voice/again", "voice")}>Nowy lektor (po zmianie tekstu)</Button>
+              {video.ready && video.music_note && (
+                <Button variant="quiet" disabled={pricing} onClick={() => price("Muzyka", "/music", "music")}>Dodaj muzykę</Button>
+              )}
               {video.ready && <Button variant="quiet" onClick={() => run("/montage")}>Zmontuj ponownie</Button>}
             </>
           )}

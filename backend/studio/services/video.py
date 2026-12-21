@@ -26,7 +26,7 @@ from studio.services import (
 )
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
-from studio.services.elevenlabs import ElevenLabsClient
+from studio.services.elevenlabs import PAID_PLAN, ElevenLabsClient, ElevenLabsError
 from studio.services.higgsfield import HiggsfieldClient
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
 from studio.services.prompts import system_prompt
@@ -36,6 +36,8 @@ CLIP_MODEL = {"std": "kling-video/v3.0/std/text-to-video", "pro": "kling-video/v
 MIN_SCENE, MAX_CLIP = 1.5, 15
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
 END_PAUSE = 0.6
+NO_MUSIC_PLAN = ("Rolka bez muzyki: muzyka przez API ElevenLabs wymaga płatnego planu. Po zmianie planu kliknij "
+                 "„Dodaj muzykę”.")
 CAPTION_WORDS, CAPTION_CHARS = 4, 22
 
 
@@ -85,7 +87,8 @@ def view(video: ProductionVideo | None) -> dict | None:
     scenes = [{key: scene.get(key) for key in ("index", "voice", "visual", "source", "material_id", "duration",
                                                  "status", "error")} for scene in video.plan.get("scenes", [])]
     return {"id": video.id, "status": video.status, "stage": video.stage, "error": video.error, "scenes": scenes,
-            "duration": video.duration, "ready": bool(video.video_file), "updated_at": video.updated_at}
+            "duration": video.duration, "ready": bool(video.video_file), "updated_at": video.updated_at,
+        "music_note": video.plan.get("music_note", "")}
 
 
 # --- uruchamianie --------------------------------------------------------------------------------------------
@@ -93,7 +96,7 @@ def view(video: ProductionVideo | None) -> dict | None:
 
 def start(context: JobContext, item_id: int, reset: str = "", scene: int | None = None) -> ProductionVideo:
     """Rusza produkcję w tle. reset: "voice" (nowy lektor po zmianie tekstu), "clip" (nowe ujęcie sceny),
-    "montage" (tylko ponowny montaż); pusty: wszystko, czego jeszcze brakuje."""
+    "montage" (tylko ponowny montaż), "music" (muzyka od nowa, np. po zmianie planu ElevenLabs); pusty: wszystko, czego jeszcze brakuje."""
     with Session(context.engine) as session:
         item = session.get(ProductionItem, item_id)
         _require(session, context.box, item)
@@ -163,7 +166,7 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
                 raise JobError(str(error)) from error
             lines.append({"label": f"Klip AI, scena {part['index'] + 1} ({body['duration']} s)",
                           "usd": estimates[body["duration"]]})
-        if not video.music_file and (video.plan.get("music") or not planned):
+        if not video.music_file and not video.plan.get("music_note") and (video.plan.get("music") or not planned):
             seconds = round(sum(durations))
             lines.append({"label": f"Muzyka ElevenLabs ({seconds} s)", "usd": seconds * prices.get("elevenlabs:music", 0)})
         return {"lines": lines, "total": round(sum(line["usd"] or 0 for line in lines), 2),
@@ -190,7 +193,10 @@ def _reset(video: ProductionVideo, reset: str, scene: int | None) -> None:
     if reset == "clip" and scene is not None:
         plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai"} if s["index"] == scene else s
                           for s in plan.get("scenes", [])]
-    if reset in {"voice", "clip", "montage"}:
+    if reset == "music":
+        video.music_file = ""
+        plan.pop("music_note", None)
+    if reset in {"voice", "clip", "montage", "music"}:
         video.video_file = ""
     video.plan = plan
 
@@ -223,15 +229,9 @@ def produce(context: JobContext, video_id: int) -> None:
             if failed:
                 raise AIError(f"Nie powstało {len(failed)} z {len(video.plan['scenes'])} ujęć. "
                               "Spróbuj „Nowe ujęcie” przy scenach z błędem.")
-            if not video.music_file and video.plan.get("music"):
+            if not video.music_file and video.plan.get("music") and not video.plan.get("music_note"):
                 _stage(session, video, "Muzyka")
-                costs.ensure_budget(session, brand.id)
-                audio = voices.music(video.plan["music"], sum(s["duration"] for s in video.plan["scenes"]))
-                usage.record_units(session, brand.id, "elevenlabs", "video_music",
-                                   round(sum(s["duration"] for s in video.plan["scenes"])), model="music")
-                video.music_file = "muzyka.mp3"
-                (base / video.music_file).write_bytes(audio)
-                _save(session, video)
+                _music(session, brand, video, voices, base)
             _stage(session, video, "Montaż")
             _montage(session, context.data_dir, brand, video, base)
         except (AIError, costs.BudgetExceeded, montage.MontageError) as error:
@@ -326,6 +326,24 @@ def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: Eleve
     for scene, duration in zip(scenes, timings, strict=True):
         scene["duration"] = duration
     video.plan = {**video.plan, "scenes": scenes, "captions": captions}
+    _save(session, video)
+
+
+def _music(session: Session, brand: Brand, video: ProductionVideo, voices: ElevenLabsClient, base: Path) -> None:
+    """Muzyka pod lektorem. Bez płatnego planu ElevenLabs rolka powstaje bez niej, z uwagą na ekranie."""
+    seconds = sum(s["duration"] for s in video.plan["scenes"])
+    costs.ensure_budget(session, brand.id)
+    try:
+        audio = voices.music(video.plan["music"], seconds)
+    except ElevenLabsError as error:
+        if error.code != PAID_PLAN:
+            raise
+        video.plan = {**video.plan, "music_note": NO_MUSIC_PLAN}
+        _save(session, video)
+        return
+    usage.record_units(session, brand.id, "elevenlabs", "video_music", round(seconds), model="music")
+    video.music_file = "muzyka.mp3"
+    (base / video.music_file).write_bytes(audio)
     _save(session, video)
 
 

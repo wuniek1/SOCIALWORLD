@@ -19,6 +19,7 @@ def url(brand):
 def studio(connect, monkeypatch):
     monkeypatch.setattr(fake_claude, "video_material", None)
     monkeypatch.setitem(fake_media.clip_state, "result", "completed")
+    monkeypatch.setitem(fake_media.music_state, "paid_plan", True)
     fake_media.higgsfield_calls.clear()
     fake_media.elevenlabs_calls.clear()
     return connect("anthropic", "higgsfield", "elevenlabs")
@@ -190,3 +191,22 @@ def test_quote_before_ordering_lists_only_paid_steps_to_do(studio, url):
     assert again["total"] == pytest.approx(0.36)
     voice = client.get(f"{url}/{item['id']}/video/quote", params={"reset": "voice"}).json()
     assert [line["label"].split(" (")[0] for line in voice["lines"]] == ["Lektor ElevenLabs"]
+
+
+def test_free_elevenlabs_plan_makes_reel_without_music_and_music_can_be_added(studio, url, monkeypatch):
+    client = studio
+    item = project(client, url)
+    monkeypatch.setitem(fake_media.music_state, "paid_plan", False)
+    reel = client.post(f"{url}/{item['id']}/video").json()["video"]
+    assert reel["status"] == "done" and reel["ready"] and "wymaga płatnego planu" in reel["music_note"]
+    assert "video_music" not in {p["key"] for p in client.get("/api/costs").json()["purposes"] if p["spent"]}
+    assert all("Muzyka" not in line["label"] for line in client.get(f"{url}/{item['id']}/video/quote").json()["lines"])
+
+    monkeypatch.setitem(fake_media.music_state, "paid_plan", True)
+    quote = client.get(f"{url}/{item['id']}/video/quote", params={"reset": "music"}).json()
+    assert [line["label"].split(" (")[0] for line in quote["lines"]] == ["Muzyka ElevenLabs"]
+    fake_media.elevenlabs_calls.clear()
+    fake_media.higgsfield_calls.clear()
+    reel = client.post(f"{url}/{item['id']}/video/music").json()["video"]
+    assert reel["ready"] and reel["music_note"] == ""
+    assert [c["path"] for c in fake_media.elevenlabs_calls] == ["/v1/music"] and fake_media.higgsfield_calls == []

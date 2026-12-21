@@ -1,4 +1,4 @@
-# AI Brand Studio 0.19.2
+# AI Brand Studio 0.19.3
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.19.2
+## Co działa w 0.19.3
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -46,7 +46,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   lektor i muzyka z cennika Studio) i zleca dopiero po „Zleć”. Koszty (klipy z ceny Higgsfield, lektor za znaki, muzyka za minuty) trafiają do Kosztów,
   budżet marki obowiązuje. Konfiguracja: klucz Higgsfield (open.higgsfield.ai → API keys) wklejasz jako
   `ID:SECRET` i doładowujesz saldo API (osobno od planu w aplikacji); klucz ElevenLabs z uprawnieniami
-  Text to Speech, Voices i Music. Pliki leżą w data/brands/<marka>/production/<projekt>/wideo.
+  Text to Speech, Voices i Music. Muzyka przez API ElevenLabs wymaga płatnego planu: na darmowym planie rolka
+  powstaje bez muzyki, a po zmianie planu „Dodaj muzykę” dogrywa ją bez ponownych klipów i lektora. Pliki leżą w data/brands/<marka>/production/<projekt>/wideo.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.
