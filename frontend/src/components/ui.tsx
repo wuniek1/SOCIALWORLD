@@ -6,10 +6,11 @@ export function Button({ variant = "primary", className = "", ...props }: Button
   return <button className={`button button-${variant} ${className}`} {...props} />;
 }
 
-export function PageHeader({ title, lead, action }: { title: string; lead?: string; action?: ReactNode }) {
+export function PageHeader({ title, lead, action, kicker }: { title: string; lead?: string; action?: ReactNode; kicker?: string }) {
   return (
     <header className="page-header">
       <div>
+        {kicker && <p className="kicker">{kicker}</p>}
         <h1>{title}</h1>
         {lead && <p className="lead">{lead}</p>}
       </div>

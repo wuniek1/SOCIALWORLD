@@ -47,7 +47,7 @@ function BrandSummary({ brand, onEdit }: { brand: Brand; onEdit: () => void }) {
 
   return (
     <>
-      <PageHeader title="Brand Compass" lead={`${brand.name}: Brand DNA, czyli to, co każdy agent wie o marce.`}
+      <PageHeader kicker="01 · Marka" title="Brand Compass" lead={`${brand.name}: Brand DNA, czyli to, co każdy agent wie o marce.`}
         action={<Button variant="secondary" onClick={onEdit}>Edytuj</Button>} />
       <div className="card">
         <dl className="facts">

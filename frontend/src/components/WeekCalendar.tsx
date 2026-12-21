@@ -1,8 +1,10 @@
+import { useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../types";
 
 const HOUR_PX = 44;
 const MIN_BOX_MINUTES = 55; // krótkie zdarzenie i tak dostaje dwie linijki tekstu
+const SNAP_MINUTES = 15;
 const KINDS: Record<CalendarEvent["kind"], { symbol: string; name: string }> = {
   publish: { symbol: "▲", name: "Publikacja" },
   production: { symbol: "◆", name: "Produkcja" },
@@ -29,7 +31,16 @@ function placeDay(events: CalendarEvent[]): Placed[] {
   return sorted;
 }
 
-export function WeekCalendar({ monday, events }: { monday: string; events: CalendarEvent[] }) {
+type Props = {
+  monday: string;
+  events: CalendarEvent[];
+  /** Przeniesienie zaplanowanej publikacji na nowy termin (przeciągnięcie w kalendarzu). */
+  onMove: (publication: number, when: Date) => Promise<void>;
+};
+
+export function WeekCalendar({ monday, events, onMove }: Props) {
+  const [dragged, setDragged] = useState<{ publication: number; grab: number } | null>(null);
+  const [message, setMessage] = useState("");
   const [year, month, day] = monday.split("-").map(Number);
   const days = Array.from({ length: 7 }, (_, i) => new Date(year, month - 1, day + i));
   const hours = events.map((e) => new Date(e.start));
@@ -42,6 +53,21 @@ export function WeekCalendar({ monday, events }: { monday: string; events: Calen
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   const offset = (moment: Date) => ((moment.getHours() - first) * 60 + moment.getMinutes()) * (HOUR_PX / 60);
 
+  function drop(event: DragEvent<HTMLOListElement>, date: Date) {
+    event.preventDefault();
+    if (!dragged) return;
+    const top = event.clientY - event.currentTarget.getBoundingClientRect().top - dragged.grab;
+    const minutes = Math.round(((top / HOUR_PX) * 60) / SNAP_MINUTES) * SNAP_MINUTES;
+    const when = new Date(date.getFullYear(), date.getMonth(), date.getDate(), first, Math.max(0, minutes));
+    setDragged(null);
+    if (when <= new Date()) {
+      setMessage("Publikacji nie da się przenieść w przeszłość.");
+      return;
+    }
+    setMessage(`Przenoszę na ${when.toLocaleString("pl-PL", { weekday: "long", hour: "2-digit", minute: "2-digit" })}…`);
+    onMove(dragged.publication, when).then(() => setMessage(""), (e: Error) => setMessage(e.message));
+  }
+
   return (
     <section className="calendar card" aria-labelledby="calendar-title">
       <header className="calendar-head">
@@ -52,6 +78,9 @@ export function WeekCalendar({ monday, events }: { monday: string; events: Calen
           ))}
         </ul>
       </header>
+      <p className="calendar-hint" aria-live="polite">
+        {message || "Zaplanowaną publikację ▲ przeciągniesz na inny dzień i godzinę. Termin zmienisz też w High Tide."}
+      </p>
       <div className="calendar-scroll">
         <div className="calendar-grid" style={{ ["--hours" as string]: last - first }}>
           <div className="calendar-hours" aria-hidden>
@@ -63,14 +92,25 @@ export function WeekCalendar({ monday, events }: { monday: string; events: Calen
             return (
               <div key={date.toISOString()} className={`calendar-day ${today ? "calendar-today" : ""}`}>
                 <h3>{dayName.format(date)} <span>{date.getDate()}</span></h3>
-                <ol className="calendar-body" aria-label={date.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" })}>
+                <ol className={`calendar-body ${dragged ? "calendar-drop" : ""}`}
+                  onDragOver={(event) => dragged && event.preventDefault()}
+                  onDrop={(event) => drop(event, date)}
+                  aria-label={date.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" })}>
                   {today && now.getHours() >= first && now.getHours() < last && (
                     <li className="calendar-now" style={{ top: offset(now) }} aria-label={`Teraz, ${clock.format(now)}`} />
                   )}
                   {placed.map((event) => (
                     <li
                       key={`${event.kind}-${event.start}-${event.title}`}
-                      className={`cal-event cal-${event.kind}`}
+                      className={`cal-event cal-${event.kind} ${event.publication ? "cal-movable" : ""}`}
+                      draggable={event.publication !== null}
+                      onDragStart={(drag) => {
+                        if (event.publication === null) return;
+                        drag.dataTransfer.effectAllowed = "move";
+                        const box = drag.currentTarget.getBoundingClientRect();
+                        setDragged({ publication: event.publication, grab: drag.clientY - box.top });
+                      }}
+                      onDragEnd={() => setDragged(null)}
                       style={{
                         top: offset(event.begin),
                         height: Math.max(event.minutes, MIN_BOX_MINUTES) * (HOUR_PX / 60) - 3,
@@ -78,7 +118,7 @@ export function WeekCalendar({ monday, events }: { monday: string; events: Calen
                         width: `${100 / event.lanes}%`,
                       }}
                     >
-                      <Link to={event.link} title={`${event.title}${event.detail ? ` · ${event.detail}` : ""}`}>
+                      <Link to={event.link} draggable={false} title={`${event.title}${event.detail ? ` · ${event.detail}` : ""}`}>
                         <span className="visually-hidden">{KINDS[event.kind].name}: </span>
                         <span aria-hidden>{KINDS[event.kind].symbol} </span>
                         <time>{clock.format(event.begin)}</time> {event.title}

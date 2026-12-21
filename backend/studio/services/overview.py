@@ -49,6 +49,7 @@ class Event:
     minutes: int = 60
     detail: str = ""
     link: str = ""
+    publication: int | None = None  # zaplanowaną publikację można przeciągnąć na inny termin
 
 
 @dataclass
@@ -156,7 +157,7 @@ def _calendar(session: Session, brand: Brand, board: Board, monday: date) -> lis
         if inside(moment):
             done = " · opublikowano" if publication.status == "published" else ""
             events.append(Event("publish", title, aware(moment), 30, f"{publication.platform}{done}",
-                                _link(brand, "publishing")))
+                                _link(brand, "publishing"), None if done else publication.id))
 
     def daily(when: str, weekday: int, title: str, minutes: int, link: str) -> None:
         hour, minute = map(int, when.split(":"))

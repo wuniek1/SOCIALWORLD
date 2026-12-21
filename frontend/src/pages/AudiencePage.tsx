@@ -16,7 +16,7 @@ export function AudiencePage() {
   const view = params.get("widok") === "partnerzy" ? "partnerzy" : "segmenty";
   return (
     <>
-      <PageHeader title="Harbor · Odbiorcy" lead="Dla kogo tworzysz treści i z kim współpracujesz. Segmenty prowadzą agentów przy pisaniu i dają gotowe targetowanie reklam." />
+      <PageHeader kicker="Port · Odbiorcy i partnerzy" title="Harbor" lead="Dla kogo tworzysz treści i z kim współpracujesz. Segmenty prowadzą agentów przy pisaniu i dają gotowe targetowanie reklam." />
       <div className="tabs" role="tablist" aria-label="Odbiorcy">
         {TABS.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}

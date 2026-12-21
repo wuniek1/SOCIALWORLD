@@ -90,7 +90,7 @@ function Background({ overview }: { overview: BrandOverview }) {
 }
 
 export function FlowPage() {
-  const { brand, overview: current, pulse } = useOutletContext<BrandContext>();
+  const { brand, overview: current, pulse, refreshOverview } = useOutletContext<BrandContext>();
   const [shift, setShift] = useState(0);
   const today = new Date();
   const monday = mondayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + shift * 7));
@@ -124,7 +124,10 @@ export function FlowPage() {
           <Background overview={overview} />
         </div>
       )}
-      <WeekCalendar monday={overview.week} events={overview.calendar} />
+      <WeekCalendar monday={overview.week} events={overview.calendar} onMove={async (publication, when) => {
+        await api.reschedulePublication(brand.id, publication, when.toISOString());
+        await (shift ? other.reload() : refreshOverview());
+      }} />
     </div>
   );
 }

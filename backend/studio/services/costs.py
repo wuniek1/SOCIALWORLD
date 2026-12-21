@@ -28,6 +28,7 @@ PURPOSES = {
     "publishing_insights": "Publikacja: wnioski z wyników",
     "audience_proposal": "Odbiorcy: propozycje segmentów",
     "partner_fit": "Odbiorcy: ocena partnerów",
+    "ster_plan": "Ster: plan dla Załogi",
     "video_plan": "Wideo: plan ujęć",
     "video_frame": "Wideo: kadry w stylu marki",
     "visual_review": "Ocena wizualna (GPT)",

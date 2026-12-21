@@ -1,11 +1,13 @@
-import { NavLink, Outlet, useParams } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { api } from "../api";
 import { STEP_PATHS, useCatalog } from "../catalog";
 import { mondayOf, useLivePulse } from "../live";
 import { useLoad } from "../useLoad";
 import type { Brand, BrandOverview, StepKey, WaveState } from "../types";
 import logo from "../assets/brand/logo.svg";
+import logoOnSun from "../assets/brand/logo-grafit.svg";
+import { Icon } from "./Icon";
 import { NotificationBell } from "./Notifications";
 import { Ster } from "./Ster";
 import { ErrorNotice, Loading } from "./ui";
@@ -19,14 +21,16 @@ function StepMark({ state, index }: { state: WaveState; index: number }) {
   return <span className={`step-mark step-${state}`} aria-hidden>{MARK[state] || String(index + 1).padStart(2, "0")}</span>;
 }
 
-function Logo() {
-  return <NavLink to="/" className="logo" aria-label="DËNËGA – Twoje marki"><img src={logo} alt="DËNËGA" /></NavLink>;
+/** Na jasnym tle logo kolorowe, na żółtym – grafitowe (księga marki). */
+function Logo({ onSun = false }: { onSun?: boolean }) {
+  return <NavLink to="/" className="logo"><img src={onSun ? logoOnSun : logo} alt="DËNËGA – Twoje marki" /></NavLink>;
 }
 
 export type BrandContext = {
   brand: Brand;
   reload: () => Promise<void>;
   overview: BrandOverview | null;
+  refreshOverview: () => Promise<void>;
   pulse: number;
 };
 
@@ -36,6 +40,9 @@ export function BrandLayout() {
   const { data: brand, error, reload } = useLoad(() => api.brand(brandId), [brandId]);
   const { data: overview, reload: reloadOverview } = useLoad(() => api.overview(brandId, mondayOf(new Date())), [brandId]);
   const pulse = useLivePulse(brandId, Boolean(overview?.running.length));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
 
   useEffect(() => {
     if (pulse === 0) return;
@@ -49,16 +56,22 @@ export function BrandLayout() {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <Logo />
+      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
+        <div className="sidebar-top">
+          <Logo />
+          <button type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls="brand-menu"
+            onClick={() => setMenuOpen(!menuOpen)}>
+            <Icon name={menuOpen ? "close" : "menu"} /><span>Menu</span>
+          </button>
+        </div>
         <NavLink to="/" className="brand-switch" title="Zmień markę">
           <span className="brand-dot" style={{ background: brand.colors.primary ?? "#1b1b18" }} />
           <span>{brand.name}</span>
           <small>Zmień</small>
         </NavLink>
 
-        <nav aria-label="Moduły marki">
-          <NavLink to="przyplyw" className="nav-link"><span className="nav-icon" aria-hidden>≈</span>Przypływ</NavLink>
+        <nav id="brand-menu" className="sidebar-nav" aria-label="Moduły marki">
+          <NavLink to="przyplyw" className="nav-link"><Icon name="flow" />Przypływ</NavLink>
           <p className="nav-title">Fala</p>
           <ol className="steps">
             {brand.progress.map((step, index) => {
@@ -75,16 +88,16 @@ export function BrandLayout() {
             })}
           </ol>
           <p className="nav-title">Port</p>
-          <NavLink to="odbiorcy" className="nav-link"><span className="nav-icon" aria-hidden>◎</span>Harbor · Odbiorcy</NavLink>
-          <NavLink to="branding" className="nav-link"><span className="nav-icon" aria-hidden>◆</span>Branding</NavLink>
-          <NavLink to="konta" className="nav-link"><span className="nav-icon" aria-hidden>@</span>Moje konta</NavLink>
-          <NavLink to="zespol" className="nav-link"><span className="nav-icon" aria-hidden>☰</span>Załoga</NavLink>
-          <NavLink to="pamiec" className="nav-link"><span className="nav-icon" aria-hidden>✦</span>Pamięć marki</NavLink>
+          <NavLink to="odbiorcy" className="nav-link"><Icon name="harbor" />Harbor · Odbiorcy</NavLink>
+          <NavLink to="branding" className="nav-link"><Icon name="branding" />Branding</NavLink>
+          <NavLink to="konta" className="nav-link"><Icon name="accounts" />Moje konta</NavLink>
+          <NavLink to="zespol" className="nav-link"><Icon name="crew" />Załoga</NavLink>
+          <NavLink to="pamiec" className="nav-link"><Icon name="memory" />Pamięć marki</NavLink>
           <p className="nav-title">Studio</p>
-          <NavLink to="/koszty" className="nav-link"><span className="nav-icon" aria-hidden>zł</span>Koszty</NavLink>
-          <NavLink to="/ustawienia" className="nav-link"><span className="nav-icon" aria-hidden>⚙</span>Integracje</NavLink>
+          <NavLink to="/koszty" className="nav-link"><Icon name="costs" />Koszty</NavLink>
+          <NavLink to="/ustawienia" className="nav-link"><Icon name="settings" />Integracje</NavLink>
+          <p className="version">DËNËGA {version}</p>
         </nav>
-        <p className="version">DËNËGA {version}</p>
       </aside>
       <div className="workspace">
         <div className="workbar">
@@ -92,7 +105,7 @@ export function BrandLayout() {
           <NotificationBell />
         </div>
         <main className="page">
-          <Outlet context={{ brand, reload, overview, pulse } satisfies BrandContext} />
+          <Outlet context={{ brand, reload, overview, refreshOverview: reloadOverview, pulse } satisfies BrandContext} />
         </main>
       </div>
     </div>
@@ -103,7 +116,7 @@ export function PlainLayout() {
   return (
     <div className="plain">
       <header className="topbar">
-        <Logo />
+        <Logo onSun />
         <nav className="topbar-nav" aria-label="Menu główne">
           <NavLink to="/" end className="topbar-link">Marki</NavLink>
           <NavLink to="/koszty" className="topbar-link">Koszty</NavLink>

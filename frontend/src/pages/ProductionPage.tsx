@@ -14,7 +14,7 @@ export function ProductionPage() {
 
   return (
     <>
-      <PageHeader title={step.name} lead={step.summary} />
+      <PageHeader kicker="04 · Produkcja" title={step.name} lead={step.summary} />
       <div className="tabs" role="tablist" aria-label="Produkcja">
         {TABS.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}

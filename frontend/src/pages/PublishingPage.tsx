@@ -20,7 +20,7 @@ export function PublishingPage() {
 
   return (
     <>
-      <PageHeader title={step.name} lead="Zaplanuj gotowe materiały, pobierz pakiet do publikacji, a po publikacji wklej adres posta – wyniki wrócą tutaj i do Virtual Hunter." />
+      <PageHeader kicker="05 · Publikacja" title={step.name} lead="Zaplanuj gotowe materiały, pobierz pakiet do publikacji, a po publikacji wklej adres posta – wyniki wrócą tutaj i do Virtual Hunter." />
       <div className="tabs" role="tablist" aria-label="Publikacja">
         {TABS.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}

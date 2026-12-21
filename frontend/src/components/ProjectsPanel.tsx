@@ -7,6 +7,7 @@ import { useLoad } from "../useLoad";
 import type {
   Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ProductionImage, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
 } from "../types";
+import { CrewPlan } from "./CrewPlan";
 import { useOnNotification } from "./Notifications";
 import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
 
@@ -309,88 +310,91 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
   }
 
   return (
-    <article>
-      <Button variant="quiet" onClick={onBack}>← Wszystkie projekty</Button>
-      <header className="project-head">
-        <div>
-          <h2>{item.title}</h2>
-          <p className="muted">
-            {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)}
-            {item.author && ` · pisze: ${AUTHORS[item.author] ?? item.author}`}
-            {item.author_model && ` (${item.author_model})`}
-            {item.edited && " · poprawiony przez Ciebie"}
-          </p>
-        </div>
-        <Badge tone={status.tone}>{item.auto_approved ? "Zatwierdzony automatycznie" : status.label}</Badge>
-      </header>
-
-      {item.status === "generating" && (
-        <p className="notice notice-info">Agenci piszą i sprawdzają materiał. Dostaniesz powiadomienie, gdy szkic będzie gotowy.</p>
-      )}
-      {item.status === "failed" && <ErrorNotice message={item.error} />}
-
-      {ready && item.review.score !== undefined && <Checks review={item.review} />}
-      {ready && !editing && item.alternative?.content && (
-        <Alternative draft={item.alternative.content} review={item.alternative.review}
-          onChoose={() => act(() => api.chooseAlternative(brandId, item.id))} />
-      )}
-
-      {ready && (editing ? (
-        <DraftEditor draft={content} video={isVideo(item.format)} onCancel={() => setEditing(false)}
-          onSave={(draft) => act(async () => { await api.editProject(brandId, item.id, draft); setEditing(false); })} />
-      ) : <DraftView brandId={brandId} draft={content} video={isVideo(item.format)} />)}
-
-      {ready && !editing && (isVideo(item.format)
-        ? <Video brandId={brandId} item={item} act={act} quality={quality} onQuality={onQuality} />
-        : <Graphics brandId={brandId} item={item} act={act} />)}
-
-      {item.feedback.length > 0 && (
-        <details className="card">
-          <summary>Twoje uwagi ({item.feedback.length})</summary>
-          <ol>{item.feedback.map((note, index) => <li key={index}>{note}</li>)}</ol>
-        </details>
-      )}
-
-      {item.status !== "generating" && (
-        <section className="card project-actions">
-          {item.status === "to_approve" && !editing && (
-            <div className="row">
-              <Button onClick={() => act(async () => { await api.approveProject(brandId, item.id); await onApproved(); })}>
-                Zatwierdź
-              </Button>
-              <Button variant="secondary" onClick={() => setEditing(true)}>Popraw tekst sam</Button>
-            </div>
-          )}
-          {ready && !editing && (
-            <div className="row">
-              <Button variant="secondary" onClick={copyCaption}>{copied ? "Skopiowano ✓" : "Kopiuj opis, CTA i hashtagi"}</Button>
-            </div>
-          )}
-          {!editing && (
-            <form className="revise" onSubmit={(e) => {
-              e.preventDefault();
-              if (feedback.trim().length >= 3) act(async () => { await api.reviseProject(brandId, item.id, feedback); setFeedback(""); });
-            }}>
-              <Field label={item.status === "failed" ? "Spróbuj ponownie z uwagą" : "Poproś agentów o poprawkę"} multiline
-                value={feedback} onChange={setFeedback} maxLength={1000}
-                placeholder="np. Mniej żargonu, więcej humoru. Hak ma być pytaniem." />
-              <Button type="submit" variant="secondary" disabled={feedback.trim().length < 3}>Wyślij uwagę</Button>
-            </form>
-          )}
-          <div className="row">
-            {confirming ? (
-              <>
-                <span>Usunąć projekt?</span>
-                <Button variant="secondary" onClick={() => act(async () => { await api.deleteProject(brandId, item.id); await onDeleted(); })}>
-                  Tak, usuń
-                </Button>
-                <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-              </>
-            ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń projekt</Button>}
+    <div className="project-layout">
+      <article>
+        <Button variant="quiet" onClick={onBack}>← Wszystkie projekty</Button>
+        <header className="project-head">
+          <div>
+            <h2>{item.title}</h2>
+            <p className="muted">
+              {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)}
+              {item.author && ` · pisze: ${AUTHORS[item.author] ?? item.author}`}
+              {item.author_model && ` (${item.author_model})`}
+              {item.edited && " · poprawiony przez Ciebie"}
+            </p>
           </div>
-        </section>
-      )}
-    </article>
+          <Badge tone={status.tone}>{item.auto_approved ? "Zatwierdzony automatycznie" : status.label}</Badge>
+        </header>
+
+        {item.status === "generating" && (
+          <p className="notice notice-info">Agenci piszą i sprawdzają materiał. Dostaniesz powiadomienie, gdy szkic będzie gotowy.</p>
+        )}
+        {item.status === "failed" && <ErrorNotice message={item.error} />}
+
+        {ready && item.review.score !== undefined && <Checks review={item.review} />}
+        {ready && !editing && item.alternative?.content && (
+          <Alternative draft={item.alternative.content} review={item.alternative.review}
+            onChoose={() => act(() => api.chooseAlternative(brandId, item.id))} />
+        )}
+
+        {ready && (editing ? (
+          <DraftEditor draft={content} video={isVideo(item.format)} onCancel={() => setEditing(false)}
+            onSave={(draft) => act(async () => { await api.editProject(brandId, item.id, draft); setEditing(false); })} />
+        ) : <DraftView brandId={brandId} draft={content} video={isVideo(item.format)} />)}
+
+        {ready && !editing && (isVideo(item.format)
+          ? <Video brandId={brandId} item={item} act={act} quality={quality} onQuality={onQuality} />
+          : <Graphics brandId={brandId} item={item} act={act} />)}
+
+        {item.feedback.length > 0 && (
+          <details className="card">
+            <summary>Twoje uwagi ({item.feedback.length})</summary>
+            <ol>{item.feedback.map((note, index) => <li key={index}>{note}</li>)}</ol>
+          </details>
+        )}
+
+        {item.status !== "generating" && (
+          <section id="akceptacja" className="card project-actions">
+            {item.status === "to_approve" && !editing && (
+              <div className="row">
+                <Button onClick={() => act(async () => { await api.approveProject(brandId, item.id); await onApproved(); })}>
+                  Zatwierdź
+                </Button>
+                <Button variant="secondary" onClick={() => setEditing(true)}>Popraw tekst sam</Button>
+              </div>
+            )}
+            {ready && !editing && (
+              <div className="row">
+                <Button variant="secondary" onClick={copyCaption}>{copied ? "Skopiowano ✓" : "Kopiuj opis, CTA i hashtagi"}</Button>
+              </div>
+            )}
+            {!editing && (
+              <form className="revise" onSubmit={(e) => {
+                e.preventDefault();
+                if (feedback.trim().length >= 3) act(async () => { await api.reviseProject(brandId, item.id, feedback); setFeedback(""); });
+              }}>
+                <Field label={item.status === "failed" ? "Spróbuj ponownie z uwagą" : "Poproś agentów o poprawkę"} multiline
+                  value={feedback} onChange={setFeedback} maxLength={1000}
+                  placeholder="np. Mniej żargonu, więcej humoru. Hak ma być pytaniem." />
+                <Button type="submit" variant="secondary" disabled={feedback.trim().length < 3}>Wyślij uwagę</Button>
+              </form>
+            )}
+            <div className="row">
+              {confirming ? (
+                <>
+                  <span>Usunąć projekt?</span>
+                  <Button variant="secondary" onClick={() => act(async () => { await api.deleteProject(brandId, item.id); await onDeleted(); })}>
+                    Tak, usuń
+                  </Button>
+                  <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
+                </>
+              ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń projekt</Button>}
+            </div>
+          </section>
+        )}
+      </article>
+      <CrewPlan item={item} brandId={brandId} video={isVideo(item.format)} author={AUTHORS[item.author] ?? "Autor"} />
+    </div>
   );
 }
 
@@ -408,7 +412,7 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
   const missing = needed - done;
 
   return (
-    <section className="card graphics">
+    <section id="grafiki" className="card graphics">
       <div className="section-head">
         <div>
           <h3>Grafiki</h3>
@@ -560,7 +564,7 @@ function Video({ brandId, item, act, quality, onQuality }: {
   }
 
   return (
-    <section className="card video">
+    <section id="wideo" className="card video">
       <div className="section-head">
         <div>
           <h3>Wideo</h3>
@@ -759,7 +763,7 @@ function Checks({ review }: { review: ProductionItem["review"] }) {
     summary: review.summary ?? "", issues: review.issues ?? [],
   }];
   return (
-    <div className="checks">
+    <div id="kontrola" className="checks">
       {checks.map((check) => {
         const clean = check.passed && check.issues.length === 0;
         return (

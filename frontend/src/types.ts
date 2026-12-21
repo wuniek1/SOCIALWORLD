@@ -336,6 +336,18 @@ export type CalendarEvent = {
   minutes: number;
   detail: string;
   link: string;
+  publication: number | null;
+};
+export type SterPlan = {
+  command: string;
+  title: string;
+  brief: string;
+  format: string;
+  platform: string;
+  segment_id: number | null;
+  segment: string;
+  publish_at: string | null;
+  steps: { agent: string; task: string }[];
 };
 export type BrandOverview = {
   week: string;

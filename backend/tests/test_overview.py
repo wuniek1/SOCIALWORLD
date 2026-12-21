@@ -63,7 +63,8 @@ def test_calendar_places_publications_and_automations_in_the_chosen_week(connect
     assert _wave(data)["publishing"]["state"] == "waiting"
     auto = [e for e in data["calendar"] if e["kind"] == "auto"]
     assert sorted(e["title"] for e in auto) == ["Odświeżenie kont", "Odświeżenie kont", "Przegląd tematów"]
-    assert [e["title"] for e in data["calendar"] if e["kind"] == "publish"] == ["Espresso"]
+    published = [e for e in data["calendar"] if e["kind"] == "publish"]
+    assert [e["title"] for e in published] == ["Espresso"] and published[0]["publication"]
 
     later = (datetime.now() + timedelta(days=21)).date().isoformat()
     other = client.get(f"{base}/overview", params={"week": later}).json()

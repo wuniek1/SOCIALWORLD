@@ -33,18 +33,23 @@ export function Home() {
           <Link to="/nowa-marka" className="button button-primary">Dodaj markę</Link>
         </div>
       } />
-      <ul className="brand-list">
+      <ul className="brand-cards">
         {brands.map((brand) => {
           const done = brand.progress.filter((step) => step.state === "done").length;
           return (
             <li key={brand.id}>
-              <Link to={`/marka/${brand.id}/przyplyw`} className="brand-row">
-                <span className="brand-dot brand-dot-large" style={{ background: brand.colors.primary }} />
-                <span className="brand-row-main">
+              <Link to={`/marka/${brand.id}/przyplyw`} className="brand-card">
+                <span className="brand-card-head">
+                  <span className="brand-dot brand-dot-large" style={{ background: brand.colors.primary }} />
                   <strong>{brand.name}</strong>
-                  <span>{brand.niche}</span>
                 </span>
-                <span className="brand-row-progress">{done} z {brand.progress.length} kroków</span>
+                <span className="brand-card-niche">{brand.niche}</span>
+                <ol className="brand-card-wave" aria-label={`Fala: ${done} z ${brand.progress.length} kroków gotowe`}>
+                  {brand.progress.map((step) => (
+                    <li key={step.key} className={step.state === "done" ? "wave-mini-done" : ""} title={step.name} />
+                  ))}
+                </ol>
+                <span className="brand-card-go">Przypływ →</span>
               </Link>
             </li>
           );

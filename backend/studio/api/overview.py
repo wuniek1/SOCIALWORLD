@@ -1,4 +1,4 @@
-"""Przypływ: przegląd marki i strumień zmian (SSE), który odświeża falę, kalendarz i powiadomienia."""
+"""Przypływ i Ster: przegląd marki, strumień zmian (SSE) oraz plan Załogi z polecenia."""
 
 import asyncio
 from datetime import date, datetime
@@ -6,10 +6,13 @@ from datetime import date, datetime
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlmodel import Session, func, select
 
-from studio.api.deps import BrandDep, SessionDep
+from studio.api.deps import BrandDep, SecretBoxDep, SessionDep
 from studio.models import Brand, Notification
+from studio.services import llm, ster
+from studio.services.ai import AIError
 from studio.services.overview import brand_overview, fingerprint, week_start
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["overview"])
@@ -58,3 +61,21 @@ async def stream(brand_id: str, request: Request) -> StreamingResponse:
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class CommandIn(BaseModel):
+    text: str = Field(min_length=8, max_length=500)
+
+
+@router.post("/ster")
+def plan_command(data: CommandIn, brand: BrandDep, session: SessionDep, box: SecretBoxDep, request: Request) -> dict:
+    """Ster: Producent zamienia polecenie na plan projektu. Nic nie zleca – projekt powstaje po zatwierdzeniu."""
+    problem = llm.missing(session, box, brand.id, ["producer"])
+    if problem:
+        raise HTTPException(409, problem)
+    try:
+        with request.app.state.http() as http:
+            producer, _ = llm.brain_for(session, box, http, brand.id, "producer", light=True)
+            return ster.plan(session, brand, data.text.strip(), producer, datetime.now().astimezone())
+    except AIError as error:
+        raise HTTPException(422, str(error)) from error

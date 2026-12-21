@@ -62,6 +62,7 @@ DRAFT = {
     "materials": [999, "1"],
     "notes": "Nagraj w naturalnym świetle.",
 }
+PLAN_DATE = "2099-01-02T18:00"
 TOPICS = {
     "market_summary": "Rynek kawy speciality rośnie, a w sieci dominują krótkie porady i świąteczne prezenty.",
     "topics": [
@@ -108,6 +109,10 @@ def handler(request: httpx.Request) -> httpx.Response:
                  "angles": ["szybkie triki"], "exclusions": ["osoby poniżej 18 lat"], "priority": 1},
                 {"name": "Kawowi pasjonaci", "persona": "Lubi testować sprzęt.", "interests": ["espresso"],
                  "priority": 2}]}
+        elif tool == "zapisz_plan":
+            report = {"title": "Pierwsza kawa z młynka ręcznego", "brief": "Pokaż krok po kroku mielenie i parzenie.",
+                      "format": "short_video", "platform": "myspace", "segment": "nie ma takiego",
+                      "publish_at": PLAN_DATE}
         elif tool == "zapisz_wnioski":
             report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta."},
                                    {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie."}]}
