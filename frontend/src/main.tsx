@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { CatalogProvider } from "./catalog";
 import { BrandLayout, PlainLayout } from "./components/Layout";
+import { NotificationsProvider } from "./components/Notifications";
 import { AnalysisPage } from "./pages/AnalysisPage";
 import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
@@ -23,28 +24,30 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <CatalogProvider>
-        <Routes>
-          <Route element={<PlainLayout />}>
-            <Route index element={<Home />} />
-            <Route path="nowa-marka" element={<BrandWizard />} />
-            <Route path="ustawienia" element={<IntegrationsPage />} />
-            <Route path="koszty" element={<CostsPage />} />
-            <Route path="przenies" element={<TransferPage />} />
-          </Route>
-          <Route path="marka/:brandId" element={<BrandLayout />}>
-            <Route index element={<Navigate to="marka" replace />} />
-            <Route path="marka" element={<BrandPage />} />
-            <Route path="analiza" element={<AnalysisPage />} />
-            <Route path="tematy" element={<TopicsPage />} />
-            <Route path="produkcja" element={<ProductionPage />} />
-            <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
-            <Route path="branding" element={<BrandingPage />} />
-            <Route path="konta" element={<MyAccountsPage />} />
-            <Route path="zespol" element={<TeamPage />} />
-            <Route path="pamiec" element={<MemoryPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <NotificationsProvider>
+          <Routes>
+            <Route element={<PlainLayout />}>
+              <Route index element={<Home />} />
+              <Route path="nowa-marka" element={<BrandWizard />} />
+              <Route path="ustawienia" element={<IntegrationsPage />} />
+              <Route path="koszty" element={<CostsPage />} />
+              <Route path="przenies" element={<TransferPage />} />
+            </Route>
+            <Route path="marka/:brandId" element={<BrandLayout />}>
+              <Route index element={<Navigate to="marka" replace />} />
+              <Route path="marka" element={<BrandPage />} />
+              <Route path="analiza" element={<AnalysisPage />} />
+              <Route path="tematy" element={<TopicsPage />} />
+              <Route path="produkcja" element={<ProductionPage />} />
+              <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
+              <Route path="branding" element={<BrandingPage />} />
+              <Route path="konta" element={<MyAccountsPage />} />
+              <Route path="zespol" element={<TeamPage />} />
+              <Route path="pamiec" element={<MemoryPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </NotificationsProvider>
       </CatalogProvider>
     </BrowserRouter>
   </StrictMode>,

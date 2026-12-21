@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, NotificationFeed, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, TransferPreview, VideoRow,
 } from "./types";
 
@@ -156,6 +156,11 @@ export const api = {
   updateSkill: (id: string, key: string, skill: CustomSkillInput) =>
     request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("PUT", skill)),
   deleteSkill: (id: string, key: string) => request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("DELETE")),
+  notifications: (after: number) => request<NotificationFeed>(`/api/notifications?after=${after}`),
+  readNotifications: () => request<NotificationFeed>("/api/notifications/read", json("POST")),
+  refreshSettings: (id: string) => request<RefreshSettings>(`/api/brands/${id}/channels/refresh-settings`),
+  saveRefreshSettings: (id: string, data: { frequency: string; time: string }) =>
+    request<RefreshSettings>(`/api/brands/${id}/channels/refresh-settings`, json("PUT", data)),
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
   prices: () => request<PriceList>("/api/costs/prices"),
   setPrice: (key: string, usd: number | null) =>

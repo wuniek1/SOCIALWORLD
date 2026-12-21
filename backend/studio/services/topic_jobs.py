@@ -4,55 +4,28 @@ Przegląd trwa kilka minut, więc działa w osobnym wątku; ekran sprawdza jego 
 Harmonogram działa, dopóki Studio jest włączone.
 """
 
-import threading
-import time
-from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime, timedelta
-from pathlib import Path
+from datetime import datetime
 
-import httpx
-from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
-from studio.models import Brand, TopicRun, now
-from studio.services import costs, diagnostics, topics
+from studio.models import Brand, Topic, TopicRun, now
+from studio.services import costs, diagnostics, notifications, topics
 from studio.services.ai import AIError
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
+from studio.services.jobs import STOPPED, JobContext, JobError, aware, due_today, is_stale, launch
 from studio.services.openai import OpenAIClient
-from studio.services.secrets import SecretBox
-
-STALE_AFTER = timedelta(minutes=20)
-CHECK_EVERY_SECONDS = 60
-
-
-@dataclass
-class JobContext:
-    engine: Engine
-    box: SecretBox
-    http: Callable[[], httpx.Client]
-    log_dir: Path
-    inline: bool = False
-
-
-class JobError(Exception):
-    """Błąd z komunikatem, który można pokazać użytkownikowi."""
 
 
 def running(session: Session, brand_id: str) -> TopicRun | None:
     run = session.exec(select(TopicRun).where(TopicRun.brand_id == brand_id, TopicRun.status == "running")
                        .order_by(TopicRun.started_at.desc())).first()
-    if run and _aware(run.started_at) < now() - STALE_AFTER:
-        run.status, run.error, run.finished_at = "failed", "Przegląd przerwano: Studio zostało zamknięte.", now()
+    if run and is_stale(run.started_at):
+        run.status, run.error, run.finished_at = "failed", STOPPED, now()
         session.add(run)
         session.commit()
         return None
     return run
-
-
-def _aware(moment: datetime) -> datetime:
-    return moment if moment.tzinfo else moment.replace(tzinfo=now().tzinfo)
 
 
 def start(context: JobContext, brand_id: str, trigger: str) -> TopicRun:
@@ -66,10 +39,7 @@ def start(context: JobContext, brand_id: str, trigger: str) -> TopicRun:
         session.add(run)
         session.commit()
         session.refresh(run)
-    if context.inline:
-        execute(context, run.id)
-    else:
-        threading.Thread(target=execute, args=(context, run.id), daemon=True).start()
+    launch(context, execute, run.id)
     return run
 
 
@@ -90,6 +60,14 @@ def execute(context: JobContext, run_id: int) -> None:
                 run.error += " Szczegóły zapisano w folderze data/logs."
         run.finished_at = now()
         session.add(run)
+        link = f"/marka/{brand.id}/tematy"
+        if run.status == "done":
+            found = len(session.exec(select(Topic.id).where(Topic.run_id == run.id)).all())
+            notifications.notify(session, brand.id, "topics", f"Nowe tematy: {brand.name}",
+                                 f"Łowca trendów znalazł {found} tematów do oceny.", link)
+        else:
+            notifications.notify(session, brand.id, "topics", f"Przegląd tematów nieudany: {brand.name}", run.error,
+                                 link, "error")
         session.commit()
 
 
@@ -98,30 +76,21 @@ def due_brands(session: Session, moment: datetime) -> list[str]:
     due = []
     for brand in session.exec(select(Brand)).all():
         settings = topics.settings_for(session, brand)
-        if not settings.daily or moment.strftime("%H:%M") < settings.daily_time:
-            continue
-        hour, minute = map(int, settings.daily_time.split(":"))
-        if _aware(brand.created_at).astimezone() > moment.replace(hour=hour, minute=minute, second=0, microsecond=0):
+        planned = due_today(settings.daily_time, moment) if settings.daily else None
+        if planned is None or aware(brand.created_at).astimezone() > planned:
             continue
         today = session.exec(select(TopicRun).where(TopicRun.brand_id == brand.id, TopicRun.trigger == "schedule")
                              .order_by(TopicRun.started_at.desc())).first()
-        if today is None or _aware(today.started_at).astimezone().date() < moment.date():
+        if today is None or aware(today.started_at).astimezone().date() < moment.date():
             due.append(brand.id)
     return due
 
 
-def start_scheduler(context: JobContext) -> threading.Thread:
-    def loop():
-        while True:
-            with Session(context.engine) as session:
-                brand_ids = due_brands(session, datetime.now().astimezone())
-            for brand_id in brand_ids:
-                try:
-                    start(context, brand_id, "schedule")
-                except (JobError, costs.BudgetExceeded):
-                    continue
-            time.sleep(CHECK_EVERY_SECONDS)
-
-    thread = threading.Thread(target=loop, daemon=True, name="topics-scheduler")
-    thread.start()
-    return thread
+def check_due(context: JobContext, moment: datetime) -> None:
+    with Session(context.engine) as session:
+        brand_ids = due_brands(session, moment)
+    for brand_id in brand_ids:
+        try:
+            start(context, brand_id, "schedule")
+        except (JobError, costs.BudgetExceeded):
+            continue

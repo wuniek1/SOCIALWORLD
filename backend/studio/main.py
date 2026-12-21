@@ -17,6 +17,7 @@ from studio.api import (
     integrations,
     media,
     memory,
+    notifications,
     portable,
     reports,
     skills,
@@ -25,9 +26,10 @@ from studio.api import (
 )
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
+from studio.services import refresh_jobs, topic_jobs
 from studio.services.costs import BudgetExceeded
+from studio.services.jobs import JobContext, start_scheduler
 from studio.services.secrets import SecretBox
-from studio.services.topic_jobs import JobContext, start_scheduler
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,12 +41,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.get_session = session_factory(engine)
     app.state.secret_box = SecretBox(settings.secret_key_file)
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
-    app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http(), settings.data_dir / "logs")
+    app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http(), settings.data_dir)
     if settings.scheduler:
-        start_scheduler(app.state.jobs)
+        start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due])
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills)
+    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications)
     for module in routers:
         app.include_router(module.router)
 

@@ -6,7 +6,9 @@ from statistics import median
 from sqlmodel import Session, delete, select
 
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
+from studio.services import apify, costs, usage
 from studio.services.apify import ApifyClient, ApifyError, PostInfo, ProfileData
+from studio.services.credentials import connected_secret
 from studio.services.social import ProfileError, parse_profile
 from studio.services.youtube import ChannelInfo, VideoInfo, YouTubeClient, YouTubeError, parse_channel
 
@@ -198,3 +200,25 @@ def video_rows(session: Session, channel: Channel, today: datetime | None = None
             "vs_median": round(_reach(video) / medians[is_short], 2) if medians[is_short] else None,
         })
     return rows
+
+
+def sync_with_sources(session: Session, box, http, brand_id: str, channels: list[Channel]) -> list[str]:
+    """Odświeża kanały źródłami, które są podłączone. Zwraca uwagi o tych, których nie dało się odświeżyć."""
+    youtube_key = connected_secret(session, box, "youtube")
+    apify_key = connected_secret(session, box, "apify")
+    notes = set()
+    youtube = YouTubeClient(youtube_key, http) if youtube_key else None
+    for channel in [c for c in channels if c.platform == "youtube"]:
+        if youtube:
+            sync_channel(session, channel, youtube)
+        else:
+            notes.add("Podłącz YouTube w Integracjach, żeby pobierać dane kanałów YouTube.")
+    profiles = [c for c in channels if c.platform in apify.SUPPORTED]
+    scraper = ApifyClient(apify_key, http) if profiles and apify_key else None
+    if scraper:
+        costs.ensure_budget(session, brand_id)
+        sync_profiles(session, profiles, scraper)
+    elif profiles:
+        notes.add("Podłącz Apify w Integracjach, żeby pobierać dane z Instagrama, TikToka i Facebooka.")
+    usage.record_clients(session, brand_id, "sync", youtube=youtube, apify=scraper)
+    return sorted(notes)

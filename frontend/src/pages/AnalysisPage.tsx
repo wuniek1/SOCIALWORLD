@@ -5,7 +5,9 @@ import { CompetitorSearch } from "../components/CompetitorSearch";
 import { ReportsPanel } from "../components/ReportsPanel";
 import type { BrandContext } from "../components/Layout";
 import { ErrorNotice, Loading, PageHeader } from "../components/ui";
+import { RefreshSchedule } from "../components/RefreshSchedule";
 import { WatchedAccounts } from "../components/WatchedAccounts";
+import { useOnNotification } from "../components/Notifications";
 import { useLoad } from "../useLoad";
 import type { Channel } from "../types";
 
@@ -15,6 +17,9 @@ export function AnalysisPage() {
     () => Promise.all([api.channels(brand.id, "competitor"), api.integrations()]),
     [brand.id],
   );
+
+  useOnNotification("refresh", brand.id, () =>
+    api.channels(brand.id, "competitor").then((next) => setData((current) => current && [next, current[1]])));
 
   const [params, setParams] = useSearchParams();
   const loaded = data !== null;
@@ -59,6 +64,7 @@ export function AnalysisPage() {
       ) : (
         <CompetitorSearch brandId={brand.id} onObserved={added} />
       ))}
+      {view === "obserwowane" && <RefreshSchedule brandId={brand.id} />}
       {view === "obserwowane" && (
         <WatchedAccounts brandId={brand.id} channels={channels}
           sources={{ youtube: connected("youtube"), apify: connected("apify") }}

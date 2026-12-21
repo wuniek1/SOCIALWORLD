@@ -215,6 +215,8 @@ class Report(SQLModel, table=True):
     title: str
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     pdf_file: str = ""
+    status: str = "done"
+    error: str = ""
     created_at: datetime = Field(default_factory=now)
 
 
@@ -314,3 +316,27 @@ class BrandSkill(SQLModel, table=True):
     summary: str = ""
     instructions: str = ""
     updated_at: datetime = Field(default_factory=now)
+
+
+class RefreshSettings(SQLModel, table=True):
+    """Samoczynne odświeżanie danych kont marki (własnych i konkurencji)."""
+
+    brand_id: str = Field(foreign_key="brand.id", primary_key=True)
+    frequency: str = "off"
+    time: str = "06:00"
+    last_run_at: datetime | None = None
+    last_result: str = ""
+
+
+class Notification(SQLModel, table=True):
+    """Powiadomienie o pracy w tle: gotowy raport, nowe tematy, odświeżone dane kont."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    kind: str
+    tone: str = "ok"
+    title: str
+    body: str = ""
+    link: str = ""
+    read: bool = False
+    created_at: datetime = Field(default_factory=now)

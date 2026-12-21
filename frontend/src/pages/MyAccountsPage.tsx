@@ -5,6 +5,7 @@ import { useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
 import { Badge, Button, ErrorNotice, Field, Loading, PageHeader } from "../components/ui";
 import { APIFY_COST_HINT, canRefresh, ChannelCard } from "../components/WatchedAccounts";
+import { useOnNotification } from "../components/Notifications";
 import { useLoad } from "../useLoad";
 import type { Channel, DataSources } from "../types";
 
@@ -15,6 +16,8 @@ export function MyAccountsPage() {
     () => Promise.all([api.channels(brand.id, "own"), api.integrations()]),
     [brand.id],
   );
+  useOnNotification("refresh", brand.id, () =>
+    api.channels(brand.id, "own").then((next) => setData((current) => current && [next, current[1]])));
   const [showOthers, setShowOthers] = useState(false);
 
   if (error) return <ErrorNotice message={error} />;

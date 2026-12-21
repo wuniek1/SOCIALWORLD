@@ -3,6 +3,7 @@ import { api } from "../api";
 import { useCatalog } from "../catalog";
 import { useLoad } from "../useLoad";
 import type { Brand } from "../types";
+import { NotificationBell } from "./Notifications";
 import { ErrorNotice, Loading } from "./ui";
 
 const STEP_PATHS: Record<string, string> = {
@@ -21,6 +22,7 @@ function MainMenu() {
   return (
     <nav className="main-menu" aria-label="Menu główne">
       <NavLink to="/koszty" className="nav-link"><span className="nav-icon" aria-hidden>$</span>Koszty</NavLink>
+      <NotificationBell className="nav-link" />
     </nav>
   );
 }
@@ -84,6 +86,7 @@ export function PlainLayout() {
           <NavLink to="/" end className="topbar-link">Marki</NavLink>
           <NavLink to="/koszty" className="topbar-link">Koszty</NavLink>
           <NavLink to="/ustawienia" className="topbar-link">Integracje</NavLink>
+          <NotificationBell className="topbar-link" />
         </nav>
       </header>
       <main className="page page-narrow">

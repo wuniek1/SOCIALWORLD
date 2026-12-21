@@ -157,7 +157,14 @@ export type Candidate = {
 
 export type SearchResult = { candidates: Candidate[]; notes: string[] };
 
-export type ReportSummary = { id: number; title: string; created_at: string; summary: string };
+export type ReportSummary = {
+  id: number;
+  title: string;
+  created_at: string;
+  status: "running" | "done" | "failed";
+  error: string;
+  summary: string;
+};
 
 /** Podłączone źródła danych: od nich zależy, które konta da się odświeżyć. */
 export type DataSources = { youtube: boolean; apify: boolean };
@@ -258,3 +265,23 @@ export type BrandSkill = {
   agents: string[];
 };
 export type CustomSkillInput = { name: string; summary: string; instructions: string; agents: string[] };
+
+export type RefreshSettings = {
+  frequency: "off" | "daily" | "weekly";
+  time: string;
+  last_run_at: string | null;
+  last_result: string;
+};
+export type AppNotification = {
+  id: number;
+  brand_id: string;
+  brand: string;
+  kind: "report" | "topics" | "refresh";
+  tone: "ok" | "error";
+  title: string;
+  body: string;
+  link: string;
+  read: boolean;
+  created_at: string;
+};
+export type NotificationFeed = { items: AppNotification[]; unread: number };

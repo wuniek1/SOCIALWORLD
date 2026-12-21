@@ -5,12 +5,11 @@ from pydantic import BaseModel, Field
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret, youtube_client
 from studio.catalog.process import PLATFORM_DATA
-from studio.models import Channel
-from studio.services import apify, costs, usage
+from studio.models import Channel, RefreshSettings
 from studio.services import channels as service
-from studio.services.apify import ApifyClient
+from studio.services import refresh_jobs, usage
 from studio.services.social import ProfileError, detect_platform
-from studio.services.youtube import YouTubeClient, YouTubeError
+from studio.services.youtube import YouTubeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/channels", tags=["channels"])
 NOTES = {item.key: item.note for item in PLATFORM_DATA}
@@ -55,26 +54,8 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
 
 
 def _sync(session: SessionDep, request: Request, box: SecretBoxDep, brand_id: str, channels: list[Channel]) -> list[str]:
-    """Odświeża kanały źródłami, które są podłączone. Zwraca uwagi o tych, których nie dało się odświeżyć."""
-    youtube_key = connected_secret(session, box, "youtube")
-    apify_key = connected_secret(session, box, "apify")
-    notes = set()
     with request.app.state.http() as http:
-        youtube = YouTubeClient(youtube_key, http) if youtube_key else None
-        for channel in [c for c in channels if c.platform == "youtube"]:
-            if youtube:
-                service.sync_channel(session, channel, youtube)
-            else:
-                notes.add("Podłącz YouTube w Integracjach, żeby pobierać dane kanałów YouTube.")
-        profiles = [c for c in channels if c.platform in apify.SUPPORTED]
-        scraper = ApifyClient(apify_key, http) if profiles and apify_key else None
-        if scraper:
-            costs.ensure_budget(session, brand_id)
-            service.sync_profiles(session, profiles, scraper)
-        elif profiles:
-            notes.add("Podłącz Apify w Integracjach, żeby pobierać dane z Instagrama, TikToka i Facebooka.")
-        usage.record_clients(session, brand_id, "sync", youtube=youtube, apify=scraper)
-    return sorted(notes)
+        return service.sync_with_sources(session, box, http, brand_id, channels)
 
 
 @router.post("/sync")
@@ -109,3 +90,23 @@ def videos(channel_id: int, brand: BrandDep, session: SessionDep) -> list[dict]:
 def remove(channel_id: int, brand: BrandDep, session: SessionDep) -> None:
     service.remove_channel(session, _channel(session, brand.id, channel_id))
     session.commit()
+
+
+class RefreshIn(BaseModel):
+    frequency: str = Field(pattern="^(off|daily|weekly)$")
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+@router.get("/refresh-settings")
+def refresh_settings(brand: BrandDep, session: SessionDep) -> RefreshSettings:
+    return refresh_jobs.settings_for(session, brand.id)
+
+
+@router.put("/refresh-settings")
+def save_refresh_settings(data: RefreshIn, brand: BrandDep, session: SessionDep) -> RefreshSettings:
+    settings = refresh_jobs.settings_for(session, brand.id)
+    settings.frequency, settings.time = data.frequency, data.time
+    session.add(settings)
+    session.commit()
+    session.refresh(settings)
+    return settings

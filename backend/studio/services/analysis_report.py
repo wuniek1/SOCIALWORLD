@@ -197,10 +197,14 @@ Zasady:
 REPORT_SCHEMA = tool_schema(ReportContent)
 
 
-def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -> tuple[ReportContent, dict]:
+def check_ready(session: Session, brand: Brand) -> None:
     data = collect(session, brand)
     if not data["konkurencja"] and not data["ostatnie wyszukiwanie"]:
         raise ReportError("Najpierw znajdź albo dodaj konkurencję. Raport potrzebuje danych do analizy.")
+
+
+def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -> tuple[ReportContent, dict]:
+    data = collect(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
     research = claude.complete(system, research_prompt(data), max_searches=8,
                                country="PL" if brand.market.lower() == "polska" else "")
