@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 
 import pytest
@@ -38,7 +39,8 @@ def test_review_with_gpt_verification(connect, url, brand):
     assert [t["title"] for t in topics] == ["Kawa na prezent świąteczny", "Nowe badanie o kofeinie"]
     assert topics[0]["verification"] == "potwierdzony" and topics[0]["score"] == 89
     assert topics[1]["verification"] == "niepotwierdzony" and topics[1]["score"] < 40
-    assert '"web_search"' in fake_openai.calls[0] and '"model": "gpt-6.3-astra"' in fake_openai.calls[0]
+    request = json.loads(fake_openai.calls[0])
+    assert request["model"] == "gpt-6.3-astra" and request["tools"] == [{"type": "web_search"}]
 
     with Session(client.app.state.engine) as session:
         purposes = [u.purpose for u in session.exec(select(Usage)).all()]
