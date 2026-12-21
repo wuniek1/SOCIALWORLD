@@ -14,18 +14,20 @@ def add_usage(client, brand_id, **values):
 def test_cost_per_provider_uses_price_table(client, brand):
     add_usage(client, brand["id"], provider="anthropic", model="claude-sonnet-5-5", purpose="topics_research",
               input_tokens=1_000_000, output_tokens=100_000, web_searches=8)
-    add_usage(client, brand["id"], provider="openai", model="gpt-6-astra", purpose="topics_verification",
+    add_usage(client, brand["id"], provider="openai", model="gpt-6.3-astra", purpose="topics_verification",
               input_tokens=10_000, output_tokens=2_000, web_searches=3)
+    add_usage(client, brand["id"], provider="openai", model="gpt-6-astra", purpose="topics_verification",
+              input_tokens=10_000, output_tokens=2_000)  # wcześniejszy model liczy się po swojej cenie
     add_usage(client, brand["id"], provider="apify", model="tiktok", purpose="sync", units=40)
     add_usage(client, brand["id"], provider="youtube", model="", purpose="discovery", units=204)
 
     summary = client.get("/api/costs").json()
     providers = {p["key"]: p["spent"] for p in summary["providers"]}
     assert providers["anthropic"] == pytest.approx(2 + 1 + 0.08)
-    assert providers["openai"] == pytest.approx(0.1 + 0.1 + 0.03)
+    assert providers["openai"] == pytest.approx((0.08 + 0.08 + 0.03) + (0.1 + 0.1))
     assert providers["apify"] == pytest.approx(0.2)
     assert providers["youtube"] == 0
-    assert summary["total"] == pytest.approx(3.51)
+    assert summary["total"] == pytest.approx(3.08 + 0.39 + 0.2)
     assert summary["youtube_units_today"] == 204
     assert summary["brands"][0]["state"] == "no_limit"
 

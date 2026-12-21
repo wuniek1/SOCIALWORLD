@@ -20,8 +20,11 @@ PRICES: tuple[Price, ...] = (
     Price("claude-sonnet-5-5:input", "Claude Sonnet 5.5: tekst wysłany", "1 mln tokenów", 2.0),
     Price("claude-sonnet-5-5:output", "Claude Sonnet 5.5: tekst napisany", "1 mln tokenów", 10.0),
     Price("anthropic:web_search", "Claude: wyszukiwanie w sieci", "1000 wyszukiwań", 10.0),
-    Price("gpt-6-astra:input", "GPT-6 Astra: tekst wysłany", "1 mln tokenów", 10.0),
-    Price("gpt-6-astra:output", "GPT-6 Astra: tekst napisany", "1 mln tokenów", 50.0),
+    Price("gpt-6.3-astra:input", "GPT-6.3 Astra: tekst wysłany", "1 mln tokenów", 8.0),
+    Price("gpt-6.3-astra:output", "GPT-6.3 Astra: tekst napisany", "1 mln tokenów", 40.0),
+    # Wcześniej używany model: ceny zostają, żeby koszty z poprzednich miesięcy liczyły się poprawnie.
+    Price("gpt-6-astra:input", "GPT-6 Astra (do wersji 0.17.0): tekst wysłany", "1 mln tokenów", 10.0),
+    Price("gpt-6-astra:output", "GPT-6 Astra (do wersji 0.17.0): tekst napisany", "1 mln tokenów", 50.0),
     Price("openai:web_search", "GPT: wyszukiwanie w sieci", "1000 wyszukiwań", 10.0),
     Price("gpt-image-2.5-flare:input", "Obrazy OpenAI: opis obrazu", "1 mln tokenów", 5.0),
     Price("gpt-image-2.5-flare:output", "Obrazy OpenAI: wygenerowany obraz", "1 mln tokenów", 30.0),

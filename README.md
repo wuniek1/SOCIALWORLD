@@ -1,4 +1,4 @@
-# AI Brand Studio 0.17.0
+# AI Brand Studio 0.17.1
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.17.0
+## Co działa w 0.17.1
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -99,7 +99,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Aktory: apify~instagram-profile-scraper, clockworks~tiktok-profile-scraper, apify~facebook-posts-scraper.
 - Tematy: przegląd gorących tematów i rynku. Claude (Łowca trendów) szuka w sieci i wypełnia formularz tematów
   (źródła z linkami i datami, oceny: tempo, dopasowanie, zasięg, świeżość, pomysł na materiał). GPT (OpenAI Responses
-  API z web_search, model gpt-6-astra) sprawdza źródła: potwierdzony / częściowo / niepotwierdzony. Wynik 0–100 to
+  API z web_search, model gpt-6.3-astra) sprawdza źródła: potwierdzony / częściowo / niepotwierdzony. Wynik 0–100 to
   ważona suma ocen (tempo 35%, dopasowanie 30%, zasięg 20%, świeżość 15%), obniżona dla tematów niepotwierdzonych.
   Formularz, który nie przejdzie sprawdzenia, wraca do modelu jako błąd narzędzia (tool_result, is_error) z opisem,
   co poprawić; najwyżej 3 próby. Odpowiedź modelu jest porządkowana (skracanie tekstów, kategorie, oceny jako liczby 0–100); odpada tylko temat

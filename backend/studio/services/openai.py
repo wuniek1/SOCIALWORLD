@@ -9,7 +9,7 @@ from studio.services.ai import AIError, Completion
 
 API = "https://api.openai.com/v1/responses"
 IMAGES_API = "https://api.openai.com/v1/images/generations"
-MODEL = "gpt-6-astra"
+MODEL = "gpt-6.3-astra"
 IMAGE_MODEL = "gpt-image-2.5-flare"
 
 
