@@ -215,3 +215,23 @@ export type Branding = {
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
 };
+
+export type MediaKind = "image" | "video" | "audio" | "document";
+export type MediaAsset = {
+  id: number;
+  kind: MediaKind;
+  filename: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  description: string;
+  tags: string[];
+  created_at: string;
+};
+export type MediaLibrary = {
+  assets: MediaAsset[];
+  kinds: { key: MediaKind; name: string; count: number }[];
+  total_size: number;
+  free_space: number;
+  accept: string[];
+};

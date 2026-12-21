@@ -10,6 +10,7 @@ import { BrandingPage } from "./pages/BrandingPage";
 import { CostsPage } from "./pages/CostsPage";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
+import { MediaPage } from "./pages/MediaPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { MyAccountsPage } from "./pages/MyAccountsPage";
 import { PlannedStep } from "./pages/PlannedStep";
@@ -36,6 +37,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="produkcja" element={<PlannedStep stepKey="production" />} />
             <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
             <Route path="branding" element={<BrandingPage />} />
+            <Route path="materialy" element={<MediaPage />} />
             <Route path="konta" element={<MyAccountsPage />} />
             <Route path="zespol" element={<TeamPage />} />
             <Route path="pamiec" element={<MemoryPage />} />

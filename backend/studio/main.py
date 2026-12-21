@@ -15,6 +15,7 @@ from studio.api import (
     costs,
     discovery,
     integrations,
+    media,
     memory,
     reports,
     team,
@@ -41,7 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start_scheduler(app.state.jobs)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    for module in (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs):
+    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media)
+    for module in routers:
         app.include_router(module.router)
 
     @app.exception_handler(BudgetExceeded)

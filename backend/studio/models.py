@@ -283,3 +283,19 @@ class BrandKit(SQLModel, table=True):
     body_font: str = ""
     heading_file: str = ""
     body_file: str = ""
+
+
+class MediaAsset(SQLModel, table=True):
+    """Plik w bibliotece marki: zdjęcie, film, nagranie audio albo dokument."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    kind: str
+    filename: str
+    stored: str
+    size: int
+    width: int | None = None
+    height: int | None = None
+    description: str = ""
+    tags: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    created_at: datetime = Field(default_factory=now)

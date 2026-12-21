@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, Branding, CostSummary, FontRole, LogoKind, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, Branding, CostSummary, FontRole, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, VideoRow,
 } from "./types";
 
@@ -42,6 +42,29 @@ const json = (method: string, data?: unknown): RequestInit => ({
   method,
   body: data === undefined ? undefined : JSON.stringify(data),
 });
+
+/** Wgrywanie z postępem (fetch nie podaje postępu wysyłania). */
+function sendWithProgress<T>(path: string, file: File, onProgress: (share: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const form = new FormData();
+    form.append("file", file);
+    xhr.open("POST", path);
+    xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+    xhr.onerror = () => reject(new ApiError("Brak połączenia ze Studio. Sprawdź, czy okno programu jest otwarte."));
+    xhr.onload = () => {
+      let body: { detail?: unknown } = {};
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* odpowiedź bez treści */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
+      else reject(new ApiError(describe(body.detail)));
+    };
+    xhr.send(form);
+  });
+}
 
 export const api = {
   catalog: () => request<Catalog>("/api/catalog"),
@@ -110,6 +133,16 @@ export const api = {
   uploadFont: (id: string, role: FontRole, file: File) =>
     request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, upload(file)),
   deleteFont: (id: string, role: FontRole) => request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, json("DELETE")),
+  media: (id: string, kind: MediaKind | "", query: string) =>
+    request<MediaLibrary>(`/api/brands/${id}/media?kind=${kind}&q=${encodeURIComponent(query)}`),
+  uploadMedia: (id: string, file: File, onProgress: (share: number) => void) =>
+    sendWithProgress<MediaAsset>(`/api/brands/${id}/media`, file, onProgress),
+  updateMedia: (id: string, asset: number, data: { description: string; tags: string[] }) =>
+    request<MediaAsset>(`/api/brands/${id}/media/${asset}`, json("PATCH", data)),
+  deleteMedia: (id: string, asset: number) => request<void>(`/api/brands/${id}/media/${asset}`, json("DELETE")),
+  mediaUrl: (id: string, asset: number, download = false) =>
+    `/api/brands/${id}/media/${asset}/file${download ? "?download=true" : ""}`,
+  mediaThumbUrl: (id: string, asset: number) => `/api/brands/${id}/media/${asset}/thumb`,
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
   prices: () => request<PriceList>("/api/costs/prices"),
   setPrice: (key: string, usd: number | null) =>

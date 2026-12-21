@@ -1,4 +1,4 @@
-# AI Brand Studio 0.11.0
+# AI Brand Studio 0.12.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,13 +12,19 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.11.0
+## Co działa w 0.12.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
   Logo przyjmuje PNG, JPG i WebP do 15 MB; aplikacja zapisuje je jako PNG (najdłuższy bok do 2000 px).
   Fonty: lista darmowych fontów z polskimi znakami albo własny plik TTF/OTF. Pliki leżą w data/brands/<marka>/branding.
   Agenci dostają kolory i fonty razem z Brand DNA, a logo główne trafia na raporty PDF.
+- Materiały (Marka → Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
+  (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
+  Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.
+  Zdjęcia dostają miniatury i wymiary, filmy i audio odtwarzają się w podglądzie (z przewijaniem). Opis i tagi,
+  filtr rodzaju, wyszukiwanie po nazwie, opisie i tagach, pobieranie, usuwanie z potwierdzeniem.
+  Pliki leżą w data/brands/<marka>/media.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie kont powstanie razem z krokiem Publikacja).
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).

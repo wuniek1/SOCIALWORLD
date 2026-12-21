@@ -14,3 +14,13 @@ export const formatUsd = (value: number) =>
     style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: value > 0 && value < 0.1 ? 3 : 2,
   }).format(value);
 export const decimalText = (value: number | null) => (value == null ? "" : String(value).replace(".", ","));
+export const formatBytes = (bytes: number) => {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toLocaleString("pl-PL", { maximumFractionDigits: unit < 2 ? 0 : 1 })} ${units[unit]}`;
+};
