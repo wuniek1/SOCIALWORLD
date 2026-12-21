@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, Branding, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, TransferPreview, VideoRow,
 } from "./types";
 
@@ -149,6 +149,13 @@ export const api = {
   transferPrompt: () => request<{ prompt: string }>("/api/transfer/prompt"),
   previewTransfer: (text: string) => request<TransferPreview>("/api/transfer/preview", json("POST", { text })),
   transfer: (text: string) => request<ImportResult>("/api/transfer", json("POST", { text })),
+  skills: (id: string) => request<BrandSkill[]>(`/api/brands/${id}/skills`),
+  setSkillInstructions: (id: string, key: string, instructions: string | null) =>
+    request<BrandSkill[]>(`/api/brands/${id}/skills/${key}/instructions`, json("PUT", { instructions })),
+  addSkill: (id: string, skill: CustomSkillInput) => request<BrandSkill[]>(`/api/brands/${id}/skills`, json("POST", skill)),
+  updateSkill: (id: string, key: string, skill: CustomSkillInput) =>
+    request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("PUT", skill)),
+  deleteSkill: (id: string, key: string) => request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("DELETE")),
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
   prices: () => request<PriceList>("/api/costs/prices"),
   setPrice: (key: string, usd: number | null) =>

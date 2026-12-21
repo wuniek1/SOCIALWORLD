@@ -4,9 +4,8 @@ from sqlmodel import Session, select
 
 from studio.catalog.agents import AGENTS_BY_KEY
 from studio.catalog.process import LANGUAGES, TONES
-from studio.catalog.skills import SKILLS_BY_KEY
 from studio.models import Brand, MemoryEntry, TeamMember
-from studio.services import branding
+from studio.services import branding, skills
 
 NAMES = {option.key: option.name for option in (*LANGUAGES, *TONES)}
 
@@ -20,7 +19,8 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
     agent = AGENTS_BY_KEY[agent_key]
     member = member_of(session, brand.id, agent_key)
     instructions = (member.instructions if member and member.instructions else agent.instructions)
-    skills = [SKILLS_BY_KEY[key] for key in (member.skills if member else agent.skills) if key in SKILLS_BY_KEY]
+    known = skills.by_key(session, brand.id)
+    chosen = [known[key] for key in (member.skills if member else agent.skills) if key in known]
     rules = session.exec(select(MemoryEntry.text).where(
         MemoryEntry.brand_id == brand.id, MemoryEntry.status == "active")).all()
 
@@ -37,7 +37,7 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
     ]
     if rules:
         sections.append("## Pamięć marki: zasady, których zawsze przestrzegasz\n" + "\n".join(f"- {rule}" for rule in rules))
-    if skills:
-        sections.append("## Twoje skille\n" + "\n".join(f"- {skill.name}: {skill.instructions}" for skill in skills))
+    if chosen:
+        sections.append("## Twoje skille\n" + "\n".join(f"- {skill.name}: {skill.instructions}" for skill in chosen))
     sections.append("Piszesz po polsku. Nie wymyślasz faktów ani liczb: opierasz się na danych, które dostajesz.")
     return "\n\n".join(sections)

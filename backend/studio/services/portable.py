@@ -23,6 +23,7 @@ from studio.models import (
     Brand,
     BrandBudget,
     BrandKit,
+    BrandSkill,
     Channel,
     DiscoveryProfile,
     MediaAsset,
@@ -31,7 +32,7 @@ from studio.models import (
     TopicSettings,
 )
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import branding, media
+from studio.services import branding, media, skills
 from studio.services.ai import first_json
 from studio.services.channels import add_profile
 from studio.services.memory import sync_brand_dna
@@ -43,6 +44,7 @@ VERSION = 1
 MANIFEST = "brand.json"
 MAX_MANIFEST_BYTES = 5 * 1024 * 1024
 FILE_PATH = re.compile(r"^(branding|media)/[A-Za-z0-9._-]+$")
+OWN_KEY = re.compile(rf"^{skills.CUSTOM_PREFIX}[a-z0-9-]{{1,50}}$")
 
 
 class PortableError(ValueError):
@@ -77,6 +79,14 @@ class AgentData(BaseModel):
     collaboration: str = "single"
     skills: list[str] | None = None
     instructions: str | None = Field(default=None, max_length=4000)
+
+
+class SkillData(BaseModel):
+    key: str = Field(default="", max_length=60)
+    name: str = Field(default="", max_length=60)
+    summary: str = Field(default="", max_length=200)
+    instructions: str = Field(min_length=1, max_length=4000)
+    custom: bool = False
 
 
 class MemoryData(BaseModel):
@@ -128,6 +138,7 @@ class Manifest(BaseModel):
     brand: BrandData
     fonts: FontsData = Field(default_factory=FontsData)
     logos: list[str] = Field(default_factory=list)
+    skills: list[SkillData] = Field(default_factory=list)
     team: list[AgentData] = Field(default_factory=list)
     memory: list[MemoryData] = Field(default_factory=list)
     channels: list[ChannelData] = Field(default_factory=list)
@@ -166,6 +177,24 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
                 notes.append(f"Pominięto nieznany {label}: {value}.")
         setattr(brand, field, keys)
 
+    own_skills: list[SkillData] = []
+    for skill in manifest.skills:
+        if skill.key in SKILLS_BY_KEY and not skill.custom:
+            own_skills.append(skill)
+            continue
+        if len(skill.name.strip()) < 2:
+            notes.append("Pominięto własny skill bez nazwy.")
+            continue
+        taken = set(SKILLS_BY_KEY) | {item.key for item in own_skills}
+        new_key = skill.key if OWN_KEY.match(skill.key) and skill.key not in taken else skills.custom_key(skill.name, taken)
+        for agent in manifest.team:
+            if agent.skills and skill.key in agent.skills:
+                agent.skills = [new_key if key == skill.key else key for key in agent.skills]
+        skill.key, skill.custom, skill.name = new_key, True, skill.name.strip()
+        own_skills.append(skill)
+    manifest.skills = own_skills
+    known_skills = set(SKILLS_BY_KEY) | {skill.key for skill in own_skills if skill.custom}
+
     team = []
     for agent in manifest.team:
         if agent.key not in AGENTS_BY_KEY:
@@ -176,10 +205,10 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
         agent.model = agent.model if agent.model in MODEL_CHOICES else "auto"
         agent.collaboration = agent.collaboration if agent.collaboration in COLLABORATION else "single"
         if agent.skills is not None:
-            unknown = [key for key in agent.skills if key not in SKILLS_BY_KEY]
+            unknown = [key for key in agent.skills if key not in known_skills]
             if unknown:
                 notes.append(f"{AGENTS_BY_KEY[agent.key].name}: pominięto nieznane skille {', '.join(unknown)}.")
-            agent.skills = [key for key in dict.fromkeys(agent.skills) if key in SKILLS_BY_KEY]
+            agent.skills = [key for key in dict.fromkeys(agent.skills) if key in known_skills]
         agent.instructions = (agent.instructions or "").strip() or None
         team.append(agent)
     manifest.team = team
@@ -243,6 +272,7 @@ def summary(manifest: Manifest) -> dict:
         "brand": manifest.brand.model_dump(),
         "team": [{"key": a.key, "name": AGENTS_BY_KEY[a.key].name, "custom_instructions": bool(a.instructions)}
                  for a in manifest.team],
+        "skills": [s.name for s in manifest.skills if s.custom],
         "memory": [m.text for m in manifest.memory],
         "channels": [c.model_dump() for c in manifest.channels],
         "fonts": [name for name in (manifest.fonts.heading, manifest.fonts.body) if name],
@@ -270,6 +300,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         MemoryEntry.brand_id == brand.id, MemoryEntry.source != "brand_dna")).all()
     channels = session.exec(select(Channel).where(Channel.brand_id == brand.id)).all()
     assets = media.assets_of(session, brand.id) if with_media else []
+    brand_skills = session.exec(select(BrandSkill).where(BrandSkill.brand_id == brand.id)).all()
     return Manifest(
         app_version=__version__,
         brand=BrandData.model_validate(brand.model_dump()),
@@ -277,6 +308,8 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
                         heading_file=f"branding/{kit.heading_file}" if kit.heading_file else "",
                         body_file=f"branding/{kit.body_file}" if kit.body_file else ""),
         logos=[f"branding/logo-{kind}.png" for kind in branding.LOGOS if branding.logo_path(data_dir, brand.id, kind)],
+        skills=[SkillData(key=s.key, name=s.name, summary=s.summary, instructions=s.instructions, custom=s.custom)
+                for s in brand_skills],
         team=[AgentData(key=m.agent_key, enabled=m.enabled, model=m.model, collaboration=m.collaboration,
                         skills=list(m.skills), instructions=m.instructions) for m in members],
         memory=[MemoryData(text=m.text, kind=m.kind, status=m.status) for m in memory],
@@ -349,6 +382,9 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
     session.add(brand)
     session.flush()
 
+    for skill in manifest.skills:
+        session.add(BrandSkill(brand_id=brand.id, key=skill.key, custom=skill.custom, name=skill.name,
+                               summary=skill.summary, instructions=skill.instructions))
     if manifest.team:
         for agent in manifest.team:
             defaults = AGENTS_BY_KEY[agent.key]
@@ -439,6 +475,7 @@ def transfer_prompt() -> str:
                                                                 "accent": "#RRGGBB"},
                   "platforms": [], "formats": []},
         "fonts": {"heading": "", "body": ""},
+        "skills": [{"key": "wlasny-krotka-nazwa", "name": "", "summary": "", "instructions": ""}],
         "team": [{"key": "", "instructions": "", "skills": []}],
         "memory": [{"text": ""}],
         "channels": [{"platform": "", "role": "own albo competitor", "address": "link do profilu"}],
@@ -455,6 +492,8 @@ Zasady:
 - brand.platforms: z listy: {keys(PLATFORMS)}. brand.formats: z listy: {keys(FORMATS)}.
 - team: tylko role z listy poniżej, które pasują do ról z projektu. W „instructions” przepisz ustalone instrukcje tej roli
   (maks. 4000 znaków). „skills”: klucze z listy skilli poniżej.
+- skills: WŁASNE skille z projektu (np. pliki SKILL.md, stałe procedury), których nie ma na liście skilli poniżej.
+  key zaczyna się od „wlasny-”, instructions to treść skilla (maks. 4000 znaków). Przypisz je rolom w team.skills.
 - memory: ważne, trwałe zasady i fakty o marce (np. „Nie pokazujemy twarzy dzieci”), każda jako osobny wpis.
 - channels: konta marki (own) i konkurencji (competitor); platform z listy serwisów, address jako link.
 - fonts: nazwy fontów marki, jeśli je ustaliliśmy. topics.focus: na jakich tematach marka się skupia.

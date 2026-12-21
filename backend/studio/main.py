@@ -19,6 +19,7 @@ from studio.api import (
     memory,
     portable,
     reports,
+    skills,
     team,
     topics,
 )
@@ -43,7 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start_scheduler(app.state.jobs)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable)
+    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills)
     for module in routers:
         app.include_router(module.router)
 

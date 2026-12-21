@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field, field_validator
 
 from studio.catalog.agents import COLLABORATION, MODEL_CHOICES
 from studio.catalog.process import FORMAT_KEYS, LANGUAGE_KEYS, PLATFORM_KEYS, TONE_KEYS
-from studio.catalog.skills import SKILLS_BY_KEY
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 COLOR_KEYS = {"primary", "secondary", "accent"}
@@ -93,6 +92,7 @@ class TeamMemberUpdate(BaseModel):
     model: str | None = None
     collaboration: str | None = None
     skills: list[str] | None = None
+    instructions: str | None = Field(default=None, max_length=4000)
 
     @field_validator("model")
     @classmethod
@@ -108,12 +108,6 @@ class TeamMemberUpdate(BaseModel):
             raise ValueError("Nieznany tryb współpracy")
         return value
 
-    @field_validator("skills")
-    @classmethod
-    def _skills(cls, value: list[str] | None) -> list[str] | None:
-        if value is None:
-            return None
-        return _only_known(value, set(SKILLS_BY_KEY), "skille")
 
 
 class MemoryIn(BaseModel):

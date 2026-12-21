@@ -14,9 +14,8 @@ export type Agent = {
   collaboration: string;
   skills: string[];
   when_needed: string;
+  instructions: string;
 };
-
-export type Skill = { key: string; name: string; summary: string; agents: string[] };
 
 export type Provider = {
   key: string;
@@ -41,7 +40,6 @@ export type Catalog = {
   tones: Option[];
   groups: Group[];
   agents: Agent[];
-  skills: Skill[];
   collaboration: Record<string, string>;
   models: Record<string, string>;
   providers: Provider[];
@@ -75,6 +73,7 @@ export type TeamMember = {
   model: string;
   collaboration: string;
   skills: string[];
+  instructions: string | null;
   origin: string;
 };
 
@@ -247,3 +246,15 @@ export type TransferPreview = {
   };
   notes: string[];
 };
+
+export type BrandSkill = {
+  key: string;
+  name: string;
+  summary: string;
+  instructions: string;
+  default_instructions: string;
+  custom: boolean;
+  changed: boolean;
+  agents: string[];
+};
+export type CustomSkillInput = { name: string; summary: string; instructions: string; agents: string[] };

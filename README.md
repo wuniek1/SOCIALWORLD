@@ -1,4 +1,4 @@
-# AI Brand Studio 0.13.0
+# AI Brand Studio 0.14.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.13.0
+## Co działa w 0.14.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -36,6 +36,10 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).
 - Ustawienia agenta: włączenie, model, sposób pracy, skille, przywrócenie domyślnych.
+- Poziom Ekspert (Zespół): instrukcja roli każdego agenta do edycji dla marki (z przywróceniem instrukcji Studio).
+  Zakładka Skille: własne skille marki (nazwa, opis, instrukcja, np. z pliku SKILL.md, przypisanie do agentów)
+  oraz zmiana instrukcji skilli Studio dla tej marki. Agenci dostają te instrukcje w każdym zadaniu.
+  Instrukcje i skille przenoszą się w kopii marki i przy przeniesieniu z innego AI.
 - Pamięć marki: zasady z Brand DNA i dodane ręcznie, z włączaniem i wyłączaniem.
 - Integracje: klucze Claude, OpenAI, YouTube i Apify wpisywane w aplikacji, szyfrowane i sprawdzane u dostawcy.
 - Analiza w trzech zakładkach: Szukaj konkurencji, Obserwowane, Raporty. Wyniki wyszukiwania można wyczyścić

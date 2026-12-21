@@ -5,6 +5,7 @@ from sqlmodel import Session, select
 from studio.catalog.agents import AGENTS, AGENTS_BY_KEY, Agent
 from studio.models import Brand, ChangeLog, TeamMember, now
 from studio.schemas import TeamMemberUpdate
+from studio.services import skills
 
 
 def starter_agents(formats: list[str]) -> list[Agent]:
@@ -48,7 +49,16 @@ def update_member(session: Session, member: TeamMember, change: TeamMemberUpdate
     agent = AGENTS_BY_KEY[member.agent_key]
     if change.enabled is False and agent.core:
         raise ValueError(f"{agent.name} należy do rdzenia zespołu i pracuje zawsze.")
-    for field, value in change.model_dump(exclude_none=True).items():
+    values = change.model_dump(exclude_none=True)
+    if "skills" in values:
+        unknown = set(values["skills"]) - set(skills.by_key(session, member.brand_id))
+        if unknown:
+            raise ValueError(f"Nieznane skille: {', '.join(sorted(unknown))}")
+        values["skills"] = list(dict.fromkeys(values["skills"]))
+    if "instructions" in values:
+        text = values["instructions"].strip()
+        values["instructions"] = text if text and text != agent.instructions else None
+    for field, value in values.items():
         setattr(member, field, value)
     member.updated_at = now()
     session.add(member)
@@ -62,6 +72,7 @@ def reset_member(session: Session, member: TeamMember) -> TeamMember:
     member.model = "auto"
     member.collaboration = agent.collaboration
     member.skills = list(agent.skills)
+    member.instructions = None
     member.updated_at = now()
     session.add(member)
     session.add(ChangeLog(brand_id=member.brand_id, area="team",

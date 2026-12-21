@@ -299,3 +299,18 @@ class MediaAsset(SQLModel, table=True):
     description: str = ""
     tags: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     created_at: datetime = Field(default_factory=now)
+
+
+class BrandSkill(SQLModel, table=True):
+    """Skill marki: zmieniona instrukcja skilla z katalogu (custom=False) albo własny skill marki (custom=True)."""
+
+    __table_args__ = (UniqueConstraint("brand_id", "key"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    key: str
+    custom: bool = False
+    name: str = ""
+    summary: str = ""
+    instructions: str = ""
+    updated_at: datetime = Field(default_factory=now)

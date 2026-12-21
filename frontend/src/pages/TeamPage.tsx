@@ -1,20 +1,24 @@
 import { useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
 import { Badge, Button, ErrorNotice, Loading, PageHeader, Toggle } from "../components/ui";
 import { useLoad } from "../useLoad";
-import type { Agent, TeamMember } from "../types";
+import { SkillsPanel } from "../components/SkillsPanel";
+import type { Agent, BrandSkill, TeamMember } from "../types";
 
 export function TeamPage() {
   const { brand } = useOutletContext<BrandContext>();
   const { agents, groups } = useCatalog();
-  const { data: team, setData: setTeam, error } = useLoad(() => api.team(brand.id), [brand.id]);
+  const { data: team, setData: setTeam, error, reload: reloadTeam } = useLoad(() => api.team(brand.id), [brand.id]);
+  const { data: skills, setData: setSkills, error: skillsError } = useLoad(() => api.skills(brand.id), [brand.id]);
   const [actionError, setActionError] = useState("");
+  const [params, setParams] = useSearchParams();
+  const view = params.get("widok") === "skille" ? "skille" : "zespol";
 
-  if (error) return <ErrorNotice message={error} />;
-  if (!team) return <Loading />;
+  if (error || skillsError) return <ErrorNotice message={error || skillsError} />;
+  if (!team || !skills) return <Loading />;
 
   const replace = (member: TeamMember) =>
     setTeam(team.map((item) => (item.agent_key === member.agent_key ? member : item)));
@@ -35,16 +39,28 @@ export function TeamPage() {
     <>
       <PageHeader title="Zespół"
         lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń zespołu działa zawsze. Brakujące role dodasz w każdej grupie.`} />
+      <div className="tabs" role="tablist" aria-label="Zespół">
+        {([["zespol", "Zespół"], ["skille", "Skille"]] as const).map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
+            onClick={() => setParams({ widok: key })}>
+            {label}
+          </button>
+        ))}
+      </div>
       {actionError && <ErrorNotice message={actionError} />}
 
-      {groups.map((group) => (
+      {view === "skille" && (
+        <SkillsPanel brandId={brand.id} team={team} skills={skills}
+          onChange={async (next) => { setSkills(next); await reloadTeam(); }} />
+      )}
+      {view === "zespol" && groups.map((group) => (
         <section key={group.key} className="card">
           <h2>{group.name}</h2>
           <ul className="agent-list">
             {agents.filter((agent) => agent.group === group.key).map((agent) => {
               const member = memberOf(agent.key);
               return member ? (
-                <AgentRow key={agent.key} member={member} agent={agent}
+                <AgentRow key={agent.key} member={member} agent={agent} skills={skills}
                   onChange={(change) => run(() => api.updateAgent(brand.id, agent.key, change), replace)}
                   onReset={() => run(() => api.resetAgent(brand.id, agent.key), replace)} />
               ) : (
@@ -79,21 +95,25 @@ function AvailableRow({ agent, onAdd }: { agent: Agent; onAdd: () => void }) {
 type RowProps = {
   agent: Agent;
   member: TeamMember;
+  skills: BrandSkill[];
   onChange: (change: Partial<TeamMember>) => void;
   onReset: () => void;
 };
 
-function AgentRow({ agent, member, onChange, onReset }: RowProps) {
-  const { skills, models, collaboration } = useCatalog();
+function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
+  const { models, collaboration } = useCatalog();
   const [open, setOpen] = useState(false);
-  const fitting = skills.filter((skill) => skill.agents.includes(agent.key) || member.skills.includes(skill.key));
+  const fitting = skills.filter((skill) =>
+    skill.custom || skill.agents.includes(agent.key) || member.skills.includes(skill.key));
   const toggleSkill = (key: string) =>
     onChange({ skills: member.skills.includes(key) ? member.skills.filter((s) => s !== key) : [...member.skills, key] });
 
   return (
     <li className={`agent-row ${member.enabled ? "" : "agent-off"}`}>
       <div className="agent-main">
-        <strong>{agent.name} {agent.core && <Badge>Rdzeń</Badge>}</strong>
+        <strong>
+          {agent.name} {agent.core && <Badge>Rdzeń</Badge>} {member.instructions && <Badge tone="warn">Własna instrukcja</Badge>}
+        </strong>
         <span>{agent.duty}</span>
       </div>
       <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -125,14 +145,41 @@ function AgentRow({ agent, member, onChange, onReset }: RowProps) {
               {fitting.map((skill) => (
                 <label key={skill.key} className="check">
                   <input type="checkbox" checked={member.skills.includes(skill.key)} onChange={() => toggleSkill(skill.key)} />
-                  <span><strong>{skill.name}</strong> – {skill.summary}</span>
+                  <span>
+                    <strong>{skill.name}</strong>{skill.summary && ` – ${skill.summary}`}
+                    {skill.custom && <> <Badge>Własny</Badge></>}
+                  </span>
                 </label>
               ))}
             </fieldset>
           )}
-          <Button variant="quiet" onClick={onReset}>Przywróć domyślne</Button>
+          <InstructionsEditor key={member.instructions ?? "studio"} agent={agent} member={member} onSave={(instructions) => onChange({ instructions })} />
+          <Button variant="quiet" onClick={onReset}>Przywróć wszystkie ustawienia domyślne</Button>
         </div>
       )}
     </li>
+  );
+}
+
+type EditorProps = { agent: Agent; member: TeamMember; onSave: (instructions: string) => void };
+
+function InstructionsEditor({ agent, member, onSave }: EditorProps) {
+  const current = member.instructions ?? agent.instructions;
+  const [text, setText] = useState(current);
+  return (
+    <details className="expert" open={Boolean(member.instructions)}>
+      <summary>Instrukcja roli (dla zaawansowanych)</summary>
+      <p className="muted">
+        Tak agent rozumie swoją pracę. Brand DNA, pamięć marki i skille dopisujemy do niej same. Zmiana dotyczy tylko tej marki.
+      </p>
+      <textarea className="instructions" value={text} maxLength={4000} rows={8}
+        aria-label={`Instrukcja: ${agent.name}`} onChange={(e) => setText(e.target.value)} />
+      <div className="row">
+        <Button variant="secondary" disabled={text.trim() === current.trim()} onClick={() => onSave(text)}>Zapisz instrukcję</Button>
+        {member.instructions && (
+          <Button variant="quiet" onClick={() => { setText(agent.instructions); onSave(""); }}>Przywróć instrukcję Studio</Button>
+        )}
+      </div>
+    </details>
   );
 }

@@ -393,3 +393,13 @@ td a { font-weight: 600; }
 .transfer-preview { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .transfer-preview .notice ul { margin: 0.25rem 0 0; }
 .backup-row { align-items: center; margin-bottom: 0.75rem; }
+
+.expert { margin: 1rem 0; }
+.expert summary, .skill-card summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.instructions { width: 100%; font: inherit; font-size: 1rem; line-height: 1.5; padding: 0.75rem; border: 1.5px solid var(--line);
+  border-radius: 10px; margin: 0.5rem 0; resize: vertical; }
+.skill-card { border-top: 1px solid var(--line); padding: 0.25rem 0; }
+.skill-card[open] { padding-bottom: 1rem; }
+.skill-form { margin-top: 0.75rem; }
+.expert summary::before, .skill-card summary::before { content: "▸"; color: var(--muted); transition: transform 0.15s; }
+.expert[open] summary::before, .skill-card[open] summary::before { transform: rotate(90deg); }
