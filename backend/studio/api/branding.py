@@ -1,7 +1,7 @@
 """Branding marki: kolory, logo i fonty."""
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
@@ -10,6 +10,7 @@ from studio.schemas import COLOR_KEYS, HEX_COLOR
 from studio.services import branding
 from studio.services.branding import BrandingError
 from studio.services.elevenlabs import ElevenLabsClient, ElevenLabsError
+from studio.services.montage import CAPTION_STYLES
 
 router = APIRouter(prefix="/api/brands/{brand_id}/branding", tags=["branding"])
 
@@ -18,6 +19,10 @@ class StyleIn(BaseModel):
     colors: dict[str, str]
     heading_font: str = Field(default="", max_length=60)
     body_font: str = Field(default="", max_length=60)
+
+
+class CaptionStyleIn(BaseModel):
+    style: str = Field(max_length=20)
 
 
 class StyleNoteIn(BaseModel):
@@ -165,3 +170,23 @@ def style_image(name: str, brand: BrandDep, request: Request) -> FileResponse:
 def delete_style_image(name: str, brand: BrandDep, session: SessionDep, request: Request) -> dict:
     branding.remove_style_image(_data(request), brand.id, name)
     return _view(request, session, brand)
+
+
+@router.put("/caption-style")
+def save_caption_style(data: CaptionStyleIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    if data.style not in CAPTION_STYLES:
+        raise HTTPException(422, "Nie ma takiego stylu napisów.")
+    kit = branding.kit_of(session, brand.id)
+    kit.caption_style = data.style
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.get("/caption-preview/{style}")
+def caption_preview(style: str, brand: BrandDep, session: SessionDep, request: Request) -> Response:
+    try:
+        content = branding.caption_preview(_data(request), brand, branding.kit_of(session, brand.id), style)
+    except BrandingError as error:
+        raise HTTPException(404, str(error)) from error
+    return Response(content, media_type="image/png", headers={"Cache-Control": "no-cache"})

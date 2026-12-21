@@ -44,7 +44,6 @@ SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, z
 END_PAUSE = 0.6
 NO_MUSIC_PLAN = ("Rolka bez muzyki: muzyka przez API ElevenLabs wymaga płatnego planu. Po zmianie planu kliknij "
                  "„Dodaj muzykę”.")
-CAPTION_WORDS, CAPTION_CHARS = 4, 22
 
 
 class Shot(Tolerant):
@@ -208,6 +207,7 @@ def _reset(video: ProductionVideo, reset: str, scene: int | None, visual: str = 
     if reset == "voice":
         video.voice_file = ""
         plan.pop("captions", None)
+        plan.pop("words", None)
     if reset == "clip" and scene is not None:
         plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai", "visual": visual or s["visual"]}
                           if s["index"] == scene else s for s in plan.get("scenes", [])]
@@ -341,10 +341,10 @@ def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: Eleve
     usage.record_units(session, brand.id, "elevenlabs", "video_voice", len(narration), model="tts")
     video.voice_file = "lektor.mp3"
     (base / video.voice_file).write_bytes(audio)
-    timings, captions = timeline(scenes, alignment)
+    timings, words = timeline(scenes, alignment)
     for scene, duration in zip(scenes, timings, strict=True):
         scene["duration"] = duration
-    video.plan = {**video.plan, "scenes": scenes, "captions": captions}
+    video.plan = {**{k: v for k, v in video.plan.items() if k != "captions"}, "scenes": scenes, "words": words}
     _save(session, video)
 
 
@@ -374,7 +374,7 @@ def _first_voice(voices: ElevenLabsClient) -> str:
 
 
 def timeline(scenes: list[dict], alignment: dict) -> tuple[list[float], list[dict]]:
-    """Długość każdej sceny z czasów lektora i napisy po kilka słów, zgrane z głosem."""
+    """Długość każdej sceny i czasy słów z nagrania lektora (z nich powstają napisy w stylu marki)."""
     chars = alignment.get("characters", [])
     starts = alignment.get("character_start_times_seconds", [])
     ends = alignment.get("character_end_times_seconds", [])
@@ -402,24 +402,26 @@ def timeline(scenes: list[dict], alignment: dict) -> tuple[list[float], list[dic
         end = boundaries[index + 1] if index + 1 < len(scenes) else speech_end + END_PAUSE
         durations.append(round(max(end - boundaries[index], MIN_SCENE), 3))
 
-    captions, chunk = [], []
-    for word in words:
-        chunk.append(word)
-        text = " ".join(w["text"] for w in chunk)
-        if len(chunk) >= CAPTION_WORDS or len(text) >= CAPTION_CHARS or word["text"][-1] in ".!?":
-            captions.append(_caption(chunk))
-            chunk = []
-    if chunk:
-        captions.append(_caption(chunk))
-    for current, following in zip(captions, captions[1:], strict=False):
-        current["end"] = following["start"]  # napis zostaje do następnego, bez mrugania
-    return durations, captions
+    return durations, words
 
 
-def _caption(chunk: list[dict]) -> dict:
-    """Napis z kilku słów; words to czasy kolejnych słów, żeby podświetlać to, które właśnie pada."""
-    return {"text": " ".join(w["text"] for w in chunk), "start": chunk[0]["start"], "end": chunk[-1]["end"],
-            "words": [[w["start"], w["end"]] for w in chunk]}
+def words_of(plan: dict) -> list[dict]:
+    """Czasy słów lektora. Plany sprzed 0.24.0 mają gotowe napisy: słowa odtwarzamy z nich (bez czasów słów
+    rozkładamy je równo w czasie napisu)."""
+    if "words" in plan:
+        return plan["words"]
+    words = []
+    for caption in plan.get("captions", []):
+        texts = caption["text"].split()
+        step = (caption["end"] - caption["start"]) / max(len(texts), 1)
+        starts = [start for start, _ in caption.get("words", [])] or \
+            [caption["start"] + step * index for index in range(len(texts))]
+        if len(starts) != len(texts):
+            starts = [caption["start"] + step * index for index in range(len(texts))]
+        ends = [*starts[1:], caption["end"]]
+        words += [{"text": text, "start": start, "end": end} for text, start, end in zip(texts, starts, ends,
+                                                                                        strict=True)]
+    return words
 
 
 def _update_scene(session: Session, video: ProductionVideo, index: int, **fields) -> None:
@@ -503,9 +505,9 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
             shots.append(montage.Shot(media.path_of(data_dir, asset), asset.kind == "image", scene["duration"]))
         else:
             shots.append(montage.Shot(base / clip, False, scene["duration"]))
-    captions = [montage.Caption(c["text"], c["start"], c["end"], tuple(start for start, _ in c.get("words", [])))
-                for c in video.plan.get("captions", [])]
     kit = branding.kit_of(session, brand.id)
+    style = montage.CAPTION_STYLES.get(kit.caption_style, montage.CAPTION_STYLES[montage.DEFAULT_CAPTION_STYLE])
+    captions = montage.chunk_words(words_of(video.plan), style)
     font = branding.folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
     logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
     work = base / "montaz"
@@ -515,7 +517,8 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
     size, _ = size_of(item)
     video.duration = montage.assemble(shots, size, base / video.voice_file,
                                       base / video.music_file if video.music_file else None, captions, font, logo,
-                                      work, base / name, accent=brand.colors.get("accent", ""))
+                                      work, base / name, accent=brand.colors.get("accent", ""),
+                                      panel=brand.colors.get("primary", ""), caption_style=kit.caption_style)
     for old in base.glob("rolka-*.mp4"):
         if old.name != name:
             old.unlink()

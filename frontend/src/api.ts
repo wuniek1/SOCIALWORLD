@@ -194,6 +194,10 @@ export const api = {
   setVideoQuality: (id: string, quality: VideoQuality) =>
     request<ProductionOverview>(`/api/brands/${id}/production/settings/video-quality`,
       json("PUT", { video_quality: quality })),
+  saveCaptionStyle: (id: string, style: string) =>
+    request<Branding>(`/api/brands/${id}/branding/caption-style`, json("PUT", { style })),
+  captionPreviewUrl: (id: string, style: string, version: string) =>
+    `/api/brands/${id}/branding/caption-preview/${style}?v=${encodeURIComponent(version)}`,
   saveStyleNote: (id: string, note: string) =>
     request<Branding>(`/api/brands/${id}/branding/style-note`, json("PUT", { note })),
   uploadStyleImage: (id: string, file: File) =>

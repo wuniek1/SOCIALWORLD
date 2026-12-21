@@ -36,6 +36,7 @@ from studio.services import branding, media, skills
 from studio.services.ai import first_json
 from studio.services.channels import add_profile
 from studio.services.memory import sync_brand_dna
+from studio.services.montage import CAPTION_STYLES
 from studio.services.social import ProfileError
 from studio.services.team import create_starter_team
 
@@ -140,6 +141,7 @@ class Manifest(BaseModel):
     fonts: FontsData = Field(default_factory=FontsData)
     logos: list[str] = Field(default_factory=list)
     style_note: str = Field(default="", max_length=1500)
+    caption_style: str = Field(default="highlight", max_length=20)
     style_images: list[str] = Field(default_factory=list, max_length=branding.MAX_STYLE_IMAGES)
     skills: list[SkillData] = Field(default_factory=list)
     team: list[AgentData] = Field(default_factory=list)
@@ -312,6 +314,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
                         body_file=f"branding/{kit.body_file}" if kit.body_file else ""),
         logos=[f"branding/logo-{kind}.png" for kind in branding.LOGOS if branding.logo_path(data_dir, brand.id, kind)],
         style_note=kit.style_note,
+        caption_style=kit.caption_style,
         style_images=[f"branding/{path.name}" for path in branding.style_images(data_dir, brand.id)],
         skills=[SkillData(key=s.key, name=s.name, summary=s.summary, instructions=s.instructions, custom=s.custom)
                 for s in brand_skills],
@@ -416,7 +419,8 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
     if manifest.budget_usd is not None:
         session.add(BrandBudget(brand_id=brand.id, monthly_usd=manifest.budget_usd))
     kit = BrandKit(brand_id=brand.id, heading_font=manifest.fonts.heading, body_font=manifest.fonts.body,
-                   style_note=manifest.style_note)
+                   style_note=manifest.style_note,
+                   caption_style=manifest.caption_style if manifest.caption_style in CAPTION_STYLES else "highlight")
     session.add(kit)
     session.commit()
 

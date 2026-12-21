@@ -222,6 +222,8 @@ export type Branding = {
   font_choices: string[];
   voice: { id: string; name: string };
   style: { note: string; images: string[]; max_images: number };
+  caption_style: string;
+  caption_styles: { key: string; label: string; description: string }[];
 };
 export type Voice = { id: string; name: string; description: string };
 

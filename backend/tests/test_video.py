@@ -163,16 +163,15 @@ def test_deleting_project_removes_video(studio, url):
         assert session.exec(select(ProductionVideo)).all() == []
 
 
-def test_timeline_splits_scenes_and_captions():
+def test_timeline_gives_scene_lengths_and_word_times():
     scenes = [{"voice": "Twoje espresso jest kwaśne?"}, {"voice": "Zmień mielenie i temperaturę wody."}]
     text = " ".join(s["voice"] for s in scenes)
     times = [i * 0.1 for i in range(len(text))]
-    durations, captions = timeline(scenes, {"characters": list(text), "character_start_times_seconds": times,
-                                            "character_end_times_seconds": [t + 0.1 for t in times]})
+    durations, words = timeline(scenes, {"characters": list(text), "character_start_times_seconds": times,
+                                         "character_end_times_seconds": [t + 0.1 for t in times]})
     assert durations[0] == pytest.approx(2.8) and durations[1] == pytest.approx(6.2 + 0.6 - 2.8)
-    assert captions[0]["text"] == "Twoje espresso jest kwaśne?" and captions[0]["start"] == 0
-    assert captions[0]["end"] == captions[1]["start"]
-    assert all(len(c["text"].split()) <= 4 for c in captions)
+    assert [w["text"] for w in words][:4] == ["Twoje", "espresso", "jest", "kwaśne?"]
+    assert words[1]["start"] == pytest.approx(0.6)
 
 
 def test_quote_before_ordering_lists_only_paid_steps_to_do(studio, url):
@@ -288,16 +287,43 @@ def test_unknown_clip_price_is_shown_and_logged(studio, url, monkeypatch):
     assert logs and '"credits": 12' in logs[0].read_text()
 
 
-def test_captions_highlight_each_spoken_word(tmp_path):
+def test_caption_styles_chunk_words_and_highlight_each_spoken_word(tmp_path):
     scenes = [{"voice": "Twoje espresso jest kwaśne?"}, {"voice": "Zmień mielenie."}]
     text = " ".join(s["voice"] for s in scenes)
     times = [i * 0.1 for i in range(len(text))]
-    _, captions = timeline(scenes, {"characters": list(text), "character_start_times_seconds": times,
-                                    "character_end_times_seconds": [t + 0.1 for t in times]})
-    assert [len(c["words"]) for c in captions] == [4, 2] and captions[0]["words"][1][0] == pytest.approx(0.6)
+    _, words = timeline(scenes, {"characters": list(text), "character_start_times_seconds": times,
+                                 "character_end_times_seconds": [t + 0.1 for t in times]})
+    styles = montage.CAPTION_STYLES
+    assert [c.text for c in montage.chunk_words(words, styles["highlight"])] == \
+        ["Twoje espresso jest", "kwaśne?", "Zmień mielenie."]
+    assert [c.text for c in montage.chunk_words(words, styles["dynamic"])] == \
+        ["Twoje espresso", "jest kwaśne?", "Zmień mielenie."]
+    captions = montage.chunk_words(words, styles["calm"])
+    assert [c.text for c in captions] == ["Twoje espresso jest kwaśne?", "Zmień mielenie."]
+    assert captions[0].end == captions[1].start and captions[0].word_starts[1] == pytest.approx(0.6)
 
-    track = montage._caption_track(
-        [montage.Caption(c["text"], c["start"], c["end"], tuple(s for s, _ in c["words"])) for c in captions],
-        1080, None, "#E0A84B", 5.0, tmp_path).read_text()
+    track = montage._caption_track(captions, 1080, None, styles["panel"], "#E0A84B", "#1F3A2E", 5.0,
+                                   tmp_path).read_text()
     durations = [float(line.split()[1]) for line in track.splitlines() if line.startswith("duration")]
     assert sum(durations) == pytest.approx(5.0) and track.count("napis-0-") == 4
+
+
+def test_old_plans_keep_their_captions():
+    from studio.services.video import words_of
+
+    old = {"captions": [{"text": "Twoje espresso", "start": 0.0, "end": 1.0},
+                        {"text": "jest kwaśne?", "start": 1.0, "end": 2.0, "words": [[1.0, 1.3], [1.4, 2.0]]}]}
+    assert [(w["text"], w["start"]) for w in words_of(old)] == [("Twoje", 0.0), ("espresso", 0.5), ("jest", 1.0),
+                                                                ("kwaśne?", 1.4)]
+
+
+def test_brand_caption_style_and_preview(client, brand):
+    url = f"/api/brands/{brand['id']}/branding"
+    view = client.get(url).json()
+    assert view["caption_style"] == "highlight" and [s["key"] for s in view["caption_styles"]] == \
+        ["highlight", "dynamic", "calm", "panel"]
+    assert client.put(f"{url}/caption-style", json={"style": "neon"}).status_code == 422
+    assert client.put(f"{url}/caption-style", json={"style": "panel"}).json()["caption_style"] == "panel"
+    preview = client.get(f"{url}/caption-preview/dynamic")
+    assert preview.headers["content-type"] == "image/png" and preview.content.startswith(b"\x89PNG")
+    assert client.get(f"{url}/caption-preview/neon").status_code == 404

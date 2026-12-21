@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from studio.catalog.fonts import FONTS
 from studio.models import Brand, BrandKit
+from studio.services.montage import CAPTION_STYLES, caption_image
 
 LOGOS = {"main": "Logo główne", "dark": "Logo na ciemne tło", "icon": "Sygnet (ikona)"}
 FONT_ROLES = {"heading": "Nagłówki", "body": "Tekst"}
@@ -17,6 +18,7 @@ MAX_LOGO_BYTES = 15 * 1024 * 1024
 MAX_FONT_BYTES = 10 * 1024 * 1024
 MAX_LOGO_SIDE = 2000
 MAX_STYLE_IMAGES = 8
+PREVIEW_WORDS = ["Twoje", "espresso", "jest", "kwaśne?"]
 STYLE_SIDE = 1536
 STYLE_REFERENCES = 4  # tyle wzorców dostaje generator obrazów: więcej podnosi koszt, a styl i tak jest czytelny
 STYLE_NAME = re.compile(r"^styl-[0-9a-f]{8}\.jpg$")
@@ -99,6 +101,23 @@ def style_references(data_dir: Path, brand_id: str) -> list[bytes]:
     return [path.read_bytes() for path in style_images(data_dir, brand_id)[:STYLE_REFERENCES]]
 
 
+def caption_preview(data_dir: Path, brand: Brand, kit: BrandKit, style_key: str) -> bytes:
+    """Podgląd stylu napisów fontem i kolorami marki na ciemnym tle (jak w kadrze rolki)."""
+    if style_key not in CAPTION_STYLES:
+        raise BrandingError("Nie ma takiego stylu napisów.")
+    font = folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
+    style = CAPTION_STYLES[style_key]
+    caption = caption_image(PREVIEW_WORDS[:style.words], 1080, font, style, active=1,
+                            accent=brand.colors.get("accent", ""), panel=brand.colors.get("primary", ""))
+    background = Image.new("RGB", (1080, 420), (58, 52, 48))
+    gradient = Image.linear_gradient("L").resize((1080, 420)).convert("RGB")
+    background = Image.blend(background, gradient, 0.25)
+    background.paste(caption, (0, (420 - caption.height) // 2), caption)
+    buffer = io.BytesIO()
+    background.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
 def remove_logo(data_dir: Path, brand_id: str, kind: str) -> None:
     path = logo_path(data_dir, brand_id, kind)
     if path:
@@ -148,6 +167,9 @@ def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
                    "own_file": bool(getattr(kit, f"{role}_file"))} for role, label in FONT_ROLES.items()],
         "font_choices": list(FONTS),
         "voice": {"id": kit.voice_id, "name": kit.voice_name},
+        "caption_style": kit.caption_style,
+        "caption_styles": [{"key": key, "label": style.label, "description": style.description}
+                           for key, style in CAPTION_STYLES.items()],
         "style": {"note": kit.style_note, "images": [path.name for path in style_images(data_dir, brand.id)],
                   "max_images": MAX_STYLE_IMAGES},
     }

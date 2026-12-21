@@ -177,7 +177,8 @@ Materiał:
 Sprawdź:
 - czy obraz przyciąga uwagę od pierwszej klatki lub grafiki i pasuje do tekstu;
 - zgodność ze stylem marki (wzorce, opis stylu, kolory) i spójność między {unit};
-- czytelność tekstu i napisów: kontrast, wielkość, strefy zasłaniane przez aplikację serwisu;
+- czytelność tekstu i napisów: kontrast, wielkość, strefy zasłaniane przez aplikację serwisu (przyciski po
+  prawej, zakładki u góry, opis u dołu); napisy w rolkach: najwyżej kilka słów naraz, nie na twarzy;
 - błędy AI: zniekształcone dłonie i twarze, przypadkowe litery lub logo w obrazie, sztuczny wygląd;
 - jakość kompozycji i kadru.
 Zasady:

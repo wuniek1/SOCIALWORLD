@@ -34,6 +34,7 @@ export function BrandingPage() {
         </div>
       </section>
       <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />
+      <CaptionStyles brandId={brand.id} branding={data} onChange={setData} />
       <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
       <section>
         <h2 className="section-title">Własne pliki fontów</h2>
@@ -299,6 +300,48 @@ function VisualStyle({ brandId, style, onChange }: {
           {busy ? "Wgrywam…" : style.images.length ? "Dodaj wzorce" : "Wgraj wzorce stylu"}
         </Button>
       )}
+      {error && <ErrorNotice message={error} />}
+    </section>
+  );
+}
+
+function CaptionStyles({ brandId, branding, onChange }: {
+  brandId: string; branding: Branding; onChange: (b: Branding) => void;
+}) {
+  const [error, setError] = useState("");
+  // Podgląd zależy od fontu nagłówków i kolorów marki: po ich zmianie obrazki wczytują się na nowo.
+  const version = [branding.colors.primary, branding.colors.accent, ...branding.fonts.map((f) => f.name)].join("|");
+
+  async function choose(style: string) {
+    setError("");
+    try {
+      onChange(await api.saveCaptionStyle(brandId, style));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <section>
+      <h2 className="section-title">Napisy w rolkach</h2>
+      <p className="muted">
+        Styl obowiązuje we wszystkich rolkach marki: napisy pojawiają się słowo po słowie razem z lektorem, fontem
+        nagłówków i kolorami marki, z zapasem na przyciski serwisu po prawej. Zmiana stylu w gotowej rolce: „Zmontuj
+        ponownie” (bez kosztów).
+      </p>
+      <div className="caption-styles" role="radiogroup" aria-label="Styl napisów">
+        {branding.caption_styles.map((style) => {
+          const on = style.key === branding.caption_style;
+          return (
+            <button key={style.key} type="button" role="radio" aria-checked={on}
+              className={`card caption-style${on ? " caption-style-on" : ""}`} onClick={() => choose(style.key)}>
+              <img src={api.captionPreviewUrl(brandId, style.key, version)} alt={`Podgląd stylu ${style.label}`} />
+              <strong>{style.label}{on && " ✓"}</strong>
+              <span className="muted">{style.description}</span>
+            </button>
+          );
+        })}
+      </div>
       {error && <ErrorNotice message={error} />}
     </section>
   );

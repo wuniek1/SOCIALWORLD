@@ -14,7 +14,6 @@ FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FPS = 30
 MUSIC_VOLUME = 0.12  # muzyka pod lektorem: wyraźnie ciszej niż głos
 TARGET_LOUDNESS = -14  # LUFS, poziom zalecany przez serwisy wideo
-CAPTION_SIZE = 0.068  # wysokość liter względem szerokości kadru
 DEFAULT_ACCENT = (255, 214, 10, 255)  # podświetlenie słowa, gdy marka nie ma koloru akcentu
 
 
@@ -54,64 +53,123 @@ def _font(path: Path | None, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONTS / "DMSans-Bold.ttf"), size)
 
 
-def _rgb(color: str) -> tuple[int, int, int, int]:
+@dataclass(frozen=True)
+class CaptionStyle:
+    """Styl napisów marki: ile słów naraz, wielkość liter i sposób wyróżnienia słowa, które właśnie pada."""
+
+    label: str
+    description: str
+    words: int  # najwięcej słów na ekranie
+    chars: int  # najwięcej znaków na ekranie
+    size: float  # wysokość liter względem szerokości kadru
+    uppercase: bool = False
+    pop: float = 1.0  # powiększenie wypowiadanego słowa
+    highlight: bool = True  # wypowiadane słowo w kolorze akcentu; bez tego pozostałe słowa są przygaszone
+    panel: bool = False  # tekst na tle w kolorze marki
+
+
+CAPTION_STYLES = {
+    "highlight": CaptionStyle("Wyróżnienie", "Do 3 słów, wypowiadane słowo w kolorze akcentu. Edukacja i biznes.",
+                              3, 20, 0.068),
+    "dynamic": CaptionStyle("Dynamiczny", "1–2 słowa WERSALIKAMI, wypowiadane słowo większe i w kolorze akcentu. "
+                            "Energia, opinie, motywacja.", 2, 16, 0.078, uppercase=True, pop=1.14),
+    "calm": CaptionStyle("Spokojny", "Do 5 słów, zwykła pisownia, bez koloru: pozostałe słowa przygaszone. "
+                         "Lifestyle, wellness, poradniki.", 5, 30, 0.058, highlight=False),
+    "panel": CaptionStyle("Panel", "Do 4 słów na tle w kolorze marki, wypowiadane słowo w kolorze akcentu. "
+                          "Spójny wygląd jak w siatce profilu.", 4, 26, 0.062, panel=True),
+}
+DEFAULT_CAPTION_STYLE = "highlight"
+TEXT_AREA = 0.74  # szerokość napisów względem kadru: zapas na przyciski serwisu po prawej
+TEXT_CENTER = 0.47  # środek napisów lekko w lewo, z dala od przycisków polubień i komentarzy
+
+
+def _rgb(color: str, fallback: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
     value = color.lstrip("#")
-    if len(value) != 6:
-        return DEFAULT_ACCENT
     try:
-        return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16), 255
+        return (int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16), 255) if len(value) == 6 else fallback
     except ValueError:
-        return DEFAULT_ACCENT
+        return fallback
 
 
-def caption_image(words: list[str], width: int, font_path: Path | None, out: Path, active: int | None = None,
-                  accent: tuple[int, int, int, int] = (255, 255, 255, 255)) -> None:
-    """Napis: białe słowa z ciemnym obrysem, czytelne na każdym tle; słowo active w kolorze akcentu marki.
-    Płótno ma zawsze wysokość dwóch linii, żeby wszystkie klatki napisów miały ten sam rozmiar."""
-    size = round(width * CAPTION_SIZE)
-    font = _font(font_path, size)
+def caption_image(words: list[str], width: int, font_path: Path | None, style: CaptionStyle,
+                  active: int | None = None, accent: str = "", panel: str = "") -> Image.Image:
+    """Napis: słowa z ciemnym obrysem (albo na tle w kolorze marki); słowo active wyróżnione według stylu.
+    Płótno ma zawsze ten sam rozmiar (dwie linie), żeby klatki napisów składały się w jedną ścieżkę."""
+    size = round(width * style.size)
+    font, big = _font(font_path, size), _font(font_path, round(size * style.pop))
+    words = [word.upper() for word in words] if style.uppercase else words
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     space = probe.textlength(" ", font=font)
-    max_width = round(width * 0.86)
+
+    def length(index: int) -> float:
+        return probe.textlength(words[index], font=big if index == active else font)
+
     lines: list[list[int]] = [[]]
     for index in range(len(words)):
-        candidate = " ".join(words[i] for i in [*lines[-1], index])
-        if lines[-1] and probe.textlength(candidate, font=font) > max_width:
+        if lines[-1] and sum(length(i) for i in [*lines[-1], index]) + space * len(lines[-1]) > width * TEXT_AREA:
             lines.append([])
         lines[-1].append(index)
-    stroke = max(4, size // 10)
-    line_height = round(size * 1.25)
-    image = Image.new("RGBA", (width, line_height * 2 + stroke * 2), (0, 0, 0, 0))
+    stroke = 0 if style.panel else max(4, size // 10)
+    pad = round(size * 0.35) if style.panel else 0
+    line_height = round(size * style.pop * 1.22)
+    ascent = big.getmetrics()[0]
+    image = Image.new("RGBA", (width, line_height * 2 + (stroke + pad) * 2), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    for row, line in enumerate(lines[:2]):
-        line_width = sum(probe.textlength(words[i], font=font) for i in line) + space * (len(line) - 1)
-        x = (width - line_width) / 2
+    rows = [line for line in lines[:2] if line]
+    widths = [sum(length(i) for i in line) + space * (len(line) - 1) for line in rows]
+    if style.panel and rows:
+        half = max(widths) / 2 + pad
+        draw.rounded_rectangle((width * TEXT_CENTER - half, 0, width * TEXT_CENTER + half,
+                                line_height * len(rows) + pad * 2), radius=pad,
+                               fill=_rgb(panel, (20, 20, 24, 255))[:3] + (235,))
+    accent_color = _rgb(accent, DEFAULT_ACCENT)
+    for row, (line, line_width) in enumerate(zip(rows, widths, strict=True)):
+        x = width * TEXT_CENTER - line_width / 2
+        baseline = stroke + pad + row * line_height + ascent
         for i in line:
-            draw.text((x, stroke + row * line_height), words[i], font=font, anchor="la", stroke_width=stroke,
-                      fill=accent if i == active else (255, 255, 255, 255), stroke_fill=(10, 12, 16, 255))
-            x += probe.textlength(words[i], font=font) + space
-    image.save(out)
+            dimmed = not style.highlight and active is not None and i != active
+            fill = accent_color if style.highlight and i == active else (255, 255, 255, 140 if dimmed else 255)
+            draw.text((x, baseline), words[i], font=big if i == active else font, anchor="ls", fill=fill,
+                      stroke_width=stroke, stroke_fill=(10, 12, 16, 140 if dimmed else 255))
+            x += length(i) + space
+    return image
 
 
-def _caption_track(captions: list[Caption], width: int, font_path: Path | None, accent: str, total: float,
-                   workdir: Path) -> Path:
-    """Napisy jako jedna ścieżka obrazów (concat ffmpeg): każde słowo podświetla się, gdy lektor je mówi.
+def chunk_words(words: list[dict], style: CaptionStyle) -> list[Caption]:
+    """Napisy z czasów słów lektora: po kilka słów według stylu, koniec zdania zamyka napis."""
+    captions, chunk = [], []
+    for word in words:
+        chunk.append(word)
+        text = " ".join(w["text"] for w in chunk)
+        if len(chunk) >= style.words or len(text) >= style.chars or word["text"][-1] in ".!?":
+            captions.append(chunk)
+            chunk = []
+    if chunk:
+        captions.append(chunk)
+    return [Caption(" ".join(w["text"] for w in group), group[0]["start"],
+                    following[0]["start"] if following else group[-1]["end"],  # bez mrugania między napisami
+                    tuple(w["start"] for w in group))
+            for group, following in zip(captions, [*captions[1:], None], strict=True)]
+
+
+def _caption_track(captions: list[Caption], width: int, font_path: Path | None, style: CaptionStyle, accent: str,
+                   panel: str, total: float, workdir: Path) -> Path:
+    """Napisy jako jedna ścieżka obrazów (concat ffmpeg): każde słowo wyróżnia się, gdy lektor je mówi.
     Jedno wejście zamiast nakładki na każdy napis: długa rolka nie rozdmuchuje polecenia ffmpeg."""
-    color = _rgb(accent)
     blank = workdir / "napis-pusty.png"
-    caption_image([], width, font_path, blank)
+    caption_image([], width, font_path, style).save(blank)
     segments: list[tuple[Path, float]] = []
     position = 0.0
     for number, caption in enumerate(captions):
         if caption.start > position:
             segments.append((blank, caption.start - position))
         words = caption.text.split()
-        timed = len(caption.word_starts) == len(words)  # napisy sprzed 0.23.0 nie mają czasów słów
+        timed = len(caption.word_starts) == len(words)
         starts = caption.word_starts if timed else (caption.start,)
         for index, start in enumerate(starts):
             end = starts[index + 1] if index + 1 < len(starts) else caption.end
             png = workdir / f"napis-{number}-{index}.png"
-            caption_image(words, width, font_path, png, index if timed else None, color)
+            caption_image(words, width, font_path, style, index if timed else None, accent, panel).save(png)
             segments.append((png, end - max(start, position)))
             position = max(position, end)
     if position < total:
@@ -124,7 +182,8 @@ def _caption_track(captions: list[Caption], width: int, font_path: Path | None, 
 
 
 def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],
-             caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "") -> float:
+             caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "",
+             panel: str = "", caption_style: str = DEFAULT_CAPTION_STYLE) -> float:
     """Składa MP4 i zwraca jego długość w sekundach."""
     width, height = size
     total = round(sum(shot.duration for shot in shots), 3)
@@ -144,8 +203,9 @@ def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path 
     stream, position = "base", len(shots)
     if captions:
         caption_y = round(height * (0.62 if height > width else 0.78))
-        inputs += ["-f", "concat", "-safe", "0", "-i", str(_caption_track(captions, width, caption_font, accent,
-                                                                            total, workdir))]
+        inputs += ["-f", "concat", "-safe", "0", "-i", str(_caption_track(
+            captions, width, caption_font, CAPTION_STYLES.get(caption_style, CAPTION_STYLES[DEFAULT_CAPTION_STYLE]),
+            accent, panel, total, workdir))]
         filters.append(f"[{position}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[captions]")
         filters.append(f"[{stream}][captions]overlay=x=0:y={caption_y}:eof_action=pass[withcaptions]")
         stream, position = "withcaptions", position + 1
