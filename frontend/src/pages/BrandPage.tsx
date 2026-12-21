@@ -6,7 +6,7 @@ import {
   AudienceSection, BasicsSection, ChannelsSection, VoiceSection, applyChange, missingFor, type BrandChange,
 } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
-import { Button, ErrorNotice, PageHeader } from "../components/ui";
+import { Button, ErrorNotice, PageHeader, Toggle } from "../components/ui";
 import type { Brand, BrandInput } from "../types";
 
 function inputOf(brand: Brand): BrandInput {
@@ -75,7 +75,26 @@ function BrandSummary({ brand, onEdit }: { brand: Brand; onEdit: () => void }) {
           <p className="pre">{brand.voice_avoid || "Jeszcze nic. Dodaj zasady w edycji."}</p>
         </div>
       </div>
+      <BrandBackup brandId={brand.id} />
     </>
+  );
+}
+
+function BrandBackup({ brandId }: { brandId: string }) {
+  const [withMedia, setWithMedia] = useState(false);
+  return (
+    <section className="card">
+      <h2>Kopia marki</h2>
+      <p>
+        Plik ZIP z Brand DNA, brandingiem, zespołem, pamięcią marki, kontami i ustawieniami. Przeniesiesz go na inny
+        komputer w <Link to="/przenies">Przenieś markę</Link>. Klucze API nie trafiają do pliku.
+      </p>
+      <div className="row backup-row">
+        <Toggle checked={withMedia} onChange={setWithMedia} label="Dołącz materiały z Produkcji" />
+        <span>Dołącz materiały z Produkcji (plik może być duży)</span>
+      </div>
+      <a className="button button-secondary" href={api.exportUrl(brandId, withMedia)} download>Zapisz kopię marki</a>
+    </section>
   );
 }
 

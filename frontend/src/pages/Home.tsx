@@ -17,14 +17,22 @@ export function Home() {
           W kilku krokach opiszesz markę, a Studio dobierze zespół, który ją poprowadzi: od analizy, przez tematy,
           po gotowe materiały.
         </p>
-        <Link to="/nowa-marka" className="button button-primary button-large">Utwórz pierwszą markę</Link>
+        <div className="row">
+          <Link to="/nowa-marka" className="button button-primary button-large">Utwórz pierwszą markę</Link>
+          <Link to="/przenies" className="button button-secondary button-large">Przenieś istniejącą markę</Link>
+        </div>
       </section>
     );
   }
 
   return (
     <>
-      <PageHeader title="Twoje marki" action={<Link to="/nowa-marka" className="button button-primary">Dodaj markę</Link>} />
+      <PageHeader title="Twoje marki" action={
+        <div className="row">
+          <Link to="/przenies" className="button button-secondary">Przenieś markę</Link>
+          <Link to="/nowa-marka" className="button button-primary">Dodaj markę</Link>
+        </div>
+      } />
       <ul className="brand-list">
         {brands.map((brand) => {
           const done = brand.progress.filter((step) => step.state === "done").length;

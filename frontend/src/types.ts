@@ -235,3 +235,15 @@ export type MediaLibrary = {
   free_space: number;
   accept: string[];
 };
+
+export type ImportResult = { brand_id: string; name: string; notes: string[] };
+export type TransferPreview = {
+  summary: {
+    brand: BrandInput;
+    team: { key: string; name: string; custom_instructions: boolean }[];
+    memory: string[];
+    channels: { platform: string; role: string; address: string }[];
+    fonts: string[];
+  };
+  notes: string[];
+};

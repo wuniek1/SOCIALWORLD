@@ -1,6 +1,6 @@
 import type {
-  AccountInput, Brand, BrandInput, Branding, CostSummary, FontRole, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, VideoRow,
+  AccountInput, Brand, BrandInput, Branding, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  TeamMember, TransferPreview, VideoRow,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -143,6 +143,12 @@ export const api = {
   mediaUrl: (id: string, asset: number, download = false) =>
     `/api/brands/${id}/media/${asset}/file${download ? "?download=true" : ""}`,
   mediaThumbUrl: (id: string, asset: number) => `/api/brands/${id}/media/${asset}/thumb`,
+  exportUrl: (id: string, withMedia: boolean) => `/api/brands/${id}/export?media=${withMedia}`,
+  importBrand: (file: File, onProgress: (share: number) => void) =>
+    sendWithProgress<ImportResult>("/api/import", file, onProgress),
+  transferPrompt: () => request<{ prompt: string }>("/api/transfer/prompt"),
+  previewTransfer: (text: string) => request<TransferPreview>("/api/transfer/preview", json("POST", { text })),
+  transfer: (text: string) => request<ImportResult>("/api/transfer", json("POST", { text })),
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
   prices: () => request<PriceList>("/api/costs/prices"),
   setPrice: (key: string, usd: number | null) =>

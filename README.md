@@ -1,4 +1,4 @@
-# AI Brand Studio 0.12.0
+# AI Brand Studio 0.13.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.12.0
+## Co działa w 0.13.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -25,6 +25,13 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Zdjęcia dostają miniatury i wymiary, filmy i audio odtwarzają się w podglądzie (z przewijaniem). Opis i tagi,
   filtr rodzaju, wyszukiwanie po nazwie, opisie i tagach, pobieranie, usuwanie z potwierdzeniem.
   Pliki leżą w data/brands/<marka>/media.
+- Przenoszenie marki (ekran startowy → Przenieś markę), zawsze jako nowa marka, bez nadpisywania:
+  - z innego AI: Studio daje polecenie do wklejenia w projekcie w ChatGPT, Claude itp. Tamto AI opisuje markę,
+    role (agentów) z instrukcjami, skille, pamięć marki, konta i fonty w formacie Studio. Odpowiedź wklejasz w Studio,
+    które ją sprawdza, pokazuje podgląd i uwagi (np. pominięte nieznane role), a potem tworzy markę. Bez kosztów API.
+  - z pliku: kopia marki (ZIP) z przycisku „Zapisz kopię marki” na stronie marki: Brand DNA, branding z plikami logo
+    i fontów, zespół, pamięć marki, konta, ustawienia tematów i wyszukiwania, budżet, opcjonalnie materiały.
+    Klucze API nigdy nie trafiają do pliku. Import sprawdza każdy plik z archiwum (obrazy, fonty, materiały).
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie kont powstanie razem z krokiem Publikacja).
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).

@@ -385,3 +385,11 @@ td a { font-weight: 600; }
 .media-dialog h2 { margin: 0; overflow-wrap: anywhere; }
 .media-dialog .media-preview { aspect-ratio: auto; max-height: 42vh; object-fit: contain; margin: 1rem 0 0.5rem; }
 .media-dialog audio { width: 100%; margin: 1rem 0 0.5rem; }
+
+.transfer-steps { padding-left: 1.25rem; display: grid; gap: 1.25rem; }
+.transfer-steps .row { margin-top: 0.5rem; }
+.prompt-box { white-space: pre-wrap; max-height: 320px; overflow: auto; background: #f6f5f1; padding: 1rem;
+  border-radius: 8px; font-size: 0.9rem; }
+.transfer-preview { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.transfer-preview .notice ul { margin: 0.25rem 0 0; }
+.backup-row { align-items: center; margin-bottom: 0.75rem; }

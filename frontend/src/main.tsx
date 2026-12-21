@@ -16,6 +16,7 @@ import { PlannedStep } from "./pages/PlannedStep";
 import { ProductionPage } from "./pages/ProductionPage";
 import { TeamPage } from "./pages/TeamPage";
 import { TopicsPage } from "./pages/TopicsPage";
+import { TransferPage } from "./pages/TransferPage";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -28,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="nowa-marka" element={<BrandWizard />} />
             <Route path="ustawienia" element={<IntegrationsPage />} />
             <Route path="koszty" element={<CostsPage />} />
+            <Route path="przenies" element={<TransferPage />} />
           </Route>
           <Route path="marka/:brandId" element={<BrandLayout />}>
             <Route index element={<Navigate to="marka" replace />} />
