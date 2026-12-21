@@ -25,6 +25,7 @@ class ProjectIn(BaseModel):
     format: str
     platform: str
     topic_id: int | None = None
+    segment_id: int | None = None  # dla kogo: segment odbiorców marki
 
     @field_validator("format")
     @classmethod
@@ -112,7 +113,7 @@ def create(data: ProjectIn, brand: BrandDep, session: SessionDep, request: Reque
             raise HTTPException(404, "Nie ma takiego tematu.")
     try:
         item = production.create(request.app.state.jobs, brand.id, data.title.strip(), data.brief.strip(),
-                                 data.format, data.platform, data.topic_id)
+                                 data.format, data.platform, data.topic_id, data.segment_id)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
     return session.get(ProductionItem, item.id)

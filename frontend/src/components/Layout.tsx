@@ -60,6 +60,7 @@ export function BrandLayout() {
           </ol>
           <p className="nav-title">Marka</p>
           <NavLink to="branding" className="nav-link"><span className="nav-icon" aria-hidden>◆</span>Branding</NavLink>
+          <NavLink to="odbiorcy" className="nav-link"><span className="nav-icon" aria-hidden>◎</span>Odbiorcy</NavLink>
           <NavLink to="konta" className="nav-link"><span className="nav-icon" aria-hidden>@</span>Moje konta</NavLink>
           <NavLink to="zespol" className="nav-link"><span className="nav-icon" aria-hidden>◎</span>Zespół</NavLink>
           <NavLink to="pamiec" className="nav-link"><span className="nav-icon" aria-hidden>✦</span>Pamięć marki</NavLink>

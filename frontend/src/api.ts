@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, PublicationMetrics, PublicationResult, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -227,6 +227,33 @@ export const api = {
     request<{ usd: number | null }>(`/api/brands/${id}/production/${item}/images/${image}/animate/quote`),
   motionUrl: (id: string, item: number, image: number, version: string, download = false) =>
     `/api/brands/${id}/production/${item}/images/${image}/motion?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
+  segments: (id: string) => request<Segment[]>(`/api/brands/${id}/audience`),
+  createSegment: (id: string, data: SegmentInput) => request<Segment[]>(`/api/brands/${id}/audience`, json("POST", data)),
+  updateSegment: (id: string, segment: number, data: SegmentInput) =>
+    request<Segment[]>(`/api/brands/${id}/audience/${segment}`, json("PUT", data)),
+  acceptSegment: (id: string, segment: number) =>
+    request<Segment[]>(`/api/brands/${id}/audience/${segment}/accept`, json("POST")),
+  deleteSegment: (id: string, segment: number) =>
+    request<Segment[]>(`/api/brands/${id}/audience/${segment}`, json("DELETE")),
+  proposeSegments: (id: string) => request<Segment[]>(`/api/brands/${id}/audience/propose`, json("POST")),
+  importSegments: (id: string, file: File) =>
+    request<{ added: number; notes: string[]; segments: Segment[] }>(`/api/brands/${id}/audience/import`,
+      { ...upload(file), method: "POST" }),
+  segmentsCsvUrl: (id: string) => `/api/brands/${id}/audience/export.csv`,
+  partners: (id: string) => request<PartnersOverview>(`/api/brands/${id}/audience/partners`),
+  savePartner: (id: string, data: PartnerInput, partner?: number) =>
+    request<PartnersOverview>(`/api/brands/${id}/audience/partners${partner ? `/${partner}` : ""}`,
+      json(partner ? "PUT" : "POST", data)),
+  deletePartner: (id: string, partner: number) =>
+    request<PartnersOverview>(`/api/brands/${id}/audience/partners/${partner}`, json("DELETE")),
+  assessPartner: (id: string, partner: number) =>
+    request<PartnersOverview>(`/api/brands/${id}/audience/partners/${partner}/assess`, json("POST")),
+  partnersFromCandidates: (id: string, candidateIds: number[]) =>
+    request<PartnersOverview>(`/api/brands/${id}/audience/partners/from-candidates`, json("POST", { candidate_ids: candidateIds })),
+  importPartners: (id: string, file: File) =>
+    request<PartnersOverview & { added: number; notes: string[] }>(`/api/brands/${id}/audience/partners/import`,
+      { ...upload(file), method: "POST" }),
+  partnersCsvUrl: (id: string) => `/api/brands/${id}/audience/partners/export.csv`,
   publishing: (id: string) => request<PublishingOverview>(`/api/brands/${id}/publishing`),
   schedulePublication: (id: string, data: { item_id: number; platform: string; scheduled_at: string; channel_id: number | null }) =>
     request<PublishingOverview>(`/api/brands/${id}/publishing`, json("POST", data)),

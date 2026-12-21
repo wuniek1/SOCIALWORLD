@@ -432,7 +432,30 @@ export type ProductionOverview = {
   video_quality: VideoQuality;
   stats: { approved: number; without_changes: number };
 };
-export type ProjectInput = { title: string; brief: string; format: string; platform: string; topic_id?: number };
+export type ProjectInput = {
+  title: string; brief: string; format: string; platform: string; topic_id?: number; segment_id?: number | null;
+};
+export type AdTargeting = Record<string, string | string[]>;
+export type Segment = {
+  id: number;
+  name: string;
+  persona: string;
+  age_min: number | null;
+  age_max: number | null;
+  genders: string[];
+  locations: string[];
+  interests: string[];
+  pains: string[];
+  motivations: string[];
+  platforms: string[];
+  angles: string[];
+  exclusions: string[];
+  priority: number;
+  source: "user" | "agent" | "import";
+  status: "active" | "proposed";
+  targeting: { meta: AdTargeting; tiktok: AdTargeting; hint: string };
+};
+export type SegmentInput = Omit<Segment, "id" | "source" | "status" | "targeting">;
 
 export type Publication = {
   id: number;
@@ -468,4 +491,29 @@ export type PublicationResult = {
   vs_median: number | null;
   engagement: number | null;
   hook: string;
+};
+
+export type Partner = {
+  id: number;
+  name: string;
+  kind: string;
+  platform: string;
+  url: string;
+  followers: number | null;
+  niche: string;
+  email: string;
+  stage: string;
+  segment_ids: number[];
+  fit_score: number | null;
+  fit_reason: string;
+  ideas: string[];
+  notes: string;
+  last_contact: string | null;
+};
+export type PartnerInput = Omit<Partner, "id" | "fit_score" | "fit_reason" | "ideas">;
+export type PartnersOverview = {
+  partners: Partner[];
+  stages: Record<string, string>;
+  kinds: Record<string, string>;
+  candidates: { id: number; title: string; platform: string; followers: number | null; url: string; reason: string }[];
 };

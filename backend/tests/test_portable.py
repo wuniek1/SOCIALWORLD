@@ -23,6 +23,7 @@ def fill_brand(client, brand):
     client.put(f"{base}/branding", json={"colors": {"primary": "#112233"}, "heading_font": "Fraunces", "body_font": ""})
     client.put(f"{base}/branding/logos/main", files={"file": ("logo.png", png(), "image/png")})
     client.put(f"{base}/branding/style-note", json={"note": "Ciepłe światło, ziarno filmu"})
+    client.post(f"{base}/audience", json={"name": "Studenci", "interests": ["kawa"], "age_min": 19})
     client.post(f"{base}/branding/style-images", files={"file": ("wzor.png", png(), "image/png")})
     client.put(f"{base}/branding/fonts/body", files={"file": ("Moj_Font.ttf", b"\x00\x01\x00\x00" + b"\x00" * 40, "font/ttf")})
     asset = client.post(f"{base}/media", files={"file": ("rolka.mp4", MP4, "video/mp4")}).json()
@@ -55,6 +56,7 @@ def test_export_and_import_restore_the_brand(client, brand):
     assert [f["name"] for f in view["fonts"]] == ["Fraunces", "Moj Font"]
     assert view["logos"][0]["present"] is True
     assert view["style"]["note"] == "Ciepłe światło, ziarno filmu" and len(view["style"]["images"]) == 1
+    assert [(s["name"], s["interests"]) for s in client.get(f"{new}/audience").json()] == [("Studenci", ["kawa"])]
     assets = client.get(f"{new}/media").json()["assets"]
     assert [(a["filename"], a["description"], a["tags"]) for a in assets] == [("rolka.mp4", "Zaplecze", ["kawa"])]
     costs = {b["name"]: b["budget"] for b in client.get("/api/costs").json()["brands"]}

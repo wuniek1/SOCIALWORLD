@@ -97,6 +97,17 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_dopasowanie":
+            report = {"score": "82%", "reason": "Ton i odbiorcy zbliżeni do marki.", "segment_ids": ["1", 99],
+                      "ideas": ["Wspólna rolka o porannej kawie", "Recenzja młynka"]}
+        elif tool == "zapisz_segmenty":
+            report = {"segments": [
+                {"name": "Młodzi tatusiowie", "persona": "Ojciec 25–35 lat, pierwsze dziecko, mało czasu.",
+                 "age_min": "35", "age_max": 25, "genders": "mężczyźni", "locations": ["Polska"],
+                 "interests": "rodzicielstwo; kawa; sport", "pains": ["brak czasu"], "platforms": ["instagram", "tiktok"],
+                 "angles": ["szybkie triki"], "exclusions": ["osoby poniżej 18 lat"], "priority": 1},
+                {"name": "Kawowi pasjonaci", "persona": "Lubi testować sprzęt.", "interests": ["espresso"],
+                 "priority": 2}]}
         elif tool == "zapisz_wnioski":
             report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta."},
                                    {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie."}]}

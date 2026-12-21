@@ -23,6 +23,7 @@ from studio.catalog.process import FORMATS, LANGUAGES, PLATFORMS, TONES
 from studio.catalog.skills import SKILLS, SKILLS_BY_KEY
 from studio.catalog.voice import VoiceSettings
 from studio.models import (
+    AudienceSegment,
     Brand,
     BrandBudget,
     BrandKit,
@@ -35,8 +36,9 @@ from studio.models import (
     TopicSettings,
 )
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import branding, media, skills
+from studio.services import audiences, branding, media, skills
 from studio.services.ai import first_json
+from studio.services.audiences import SegmentIn
 from studio.services.channels import add_profile
 from studio.services.memory import sync_brand_dna
 from studio.services.montage import CAPTION_STYLES
@@ -159,6 +161,7 @@ class Manifest(BaseModel):
     discovery: DiscoveryData | None = None
     budget_usd: float | None = Field(default=None, ge=0)
     media: list[MediaData] = Field(default_factory=list)
+    segments: list[SegmentIn] = Field(default_factory=list, max_length=audiences.MAX_SEGMENTS)
 
 
 def _option(value: str, options) -> str | None:
@@ -339,6 +342,8 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         budget_usd=budget.monthly_usd if budget else None,
         media=[MediaData(file=f"media/{a.stored}", filename=a.filename, description=a.description, tags=a.tags)
                for a in assets],
+        segments=[SegmentIn.model_validate(s.model_dump())
+                  for s in audiences.segments_of(session, brand.id, include_proposed=False)],
     )
 
 
@@ -430,6 +435,8 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
         session.add(DiscoveryProfile(brand_id=brand.id, **manifest.discovery.model_dump()))
     if manifest.budget_usd is not None:
         session.add(BrandBudget(brand_id=brand.id, monthly_usd=manifest.budget_usd))
+    for segment in manifest.segments:
+        session.add(AudienceSegment(brand_id=brand.id, source="import", **segment.model_dump()))
     kit = BrandKit(brand_id=brand.id, heading_font=manifest.fonts.heading, body_font=manifest.fonts.body,
                    style_note=manifest.style_note,
                    caption_style=manifest.caption_style if manifest.caption_style in CAPTION_STYLES else "highlight",

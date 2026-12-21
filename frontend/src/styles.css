@@ -550,3 +550,33 @@ td a { font-weight: 600; }
 .insights { margin-top: 1rem; }
 .insight-list { margin: 0.5rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
 .insight-list li span { margin-right: 0.5rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.4rem; }
+.segment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; }
+.segment-card { display: grid; gap: 0.5rem; align-content: start; }
+.segment-card header, .partner-card header { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; }
+.segment-card header div, .partner-card header div { display: grid; }
+.segment-card h3 { margin: 0; }
+.segment-card p { margin: 0; }
+.segment-avatar { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: var(--accent-soft); color: var(--accent); }
+.segment-proposed { border-style: dashed; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.2rem; }
+.chip-static { background: #f1efe9; border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.88rem; }
+.targeting { display: grid; gap: 0.5rem; background: #faf8f3; border-radius: 8px; padding: 0.75rem; }
+.targeting dl { margin: 0; display: grid; gap: 0.2rem; }
+.targeting dl div { display: grid; grid-template-columns: 11rem 1fr; gap: 0.5rem; }
+.targeting dt { color: var(--muted, #667); }
+.targeting dd { margin: 0; }
+.segment-form, .partner-form { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.segment-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem 1rem; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 0.75rem; overflow-x: auto; margin-top: 0.75rem; }
+.board-column { background: #f1efe9; border-radius: 10px; padding: 0.6rem; display: grid; gap: 0.5rem; align-content: start; min-height: 8rem; }
+.board-column h3 { margin: 0.2rem 0.2rem 0.3rem; font-size: 0.95rem; }
+.partner-card { display: grid; gap: 0.45rem; padding: 0.7rem; }
+.partner-card select { width: 100%; }
+.partner-actions { gap: 0 0.6rem; flex-wrap: wrap; }
+.partner-actions .button { padding: 0.15rem 0; font-size: 0.88rem; min-height: 0; }
+.partner-details { display: grid; gap: 0.3rem; font-size: 0.92rem; }
+.partner-details ul { margin: 0; padding-left: 1.1rem; }
+.candidate-pick { list-style: none; padding: 0; display: grid; gap: 0.4rem; }
+.candidate-pick li { display: grid; gap: 0.1rem; }

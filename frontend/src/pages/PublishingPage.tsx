@@ -4,6 +4,7 @@ import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
 import { useOnNotification } from "../components/Notifications";
+import { PlatformMark } from "../components/PlatformMark";
 import { Badge, Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
 import { formatDateTime, formatNumber } from "../format";
 import { useLoad } from "../useLoad";
@@ -127,13 +128,6 @@ function Calendar({ brand, onPublished }: { brand: Brand; onPublished: () => Pro
       )}
     </>
   );
-}
-
-const PLATFORM_MARKS: Record<string, string> = { instagram: "IG", tiktok: "TT", youtube: "YT", facebook: "FB", linkedin: "in" };
-
-function PlatformMark({ platform }: { platform: string }) {
-  const catalog = useCatalog();
-  return <span className={`platform-mark platform-${platform}`} title={nameOf(catalog.platforms, platform)}>{PLATFORM_MARKS[platform] ?? platform}</span>;
 }
 
 function ScheduleCard({ brand, item, accounts, onSchedule }: {

@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from studio import __version__
 from studio.api import (
+    audience,
     branding,
     brands,
     catalog,
@@ -49,7 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due, publishing_service.check_due])
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, production, publishing)
+    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, production, publishing)
     for module in routers:
         app.include_router(module.router)
 

@@ -176,9 +176,26 @@ function FormatPlatform({ brand, format, platform, onFormat, onPlatform }: {
   );
 }
 
+/** Dla kogo: segment odbiorców marki (z zakładki Odbiorcy); bez wyboru agent pisze do całej grupy marki. */
+function SegmentSelect({ brandId, value, onChange }: { brandId: string; value: number | null; onChange: (id: number | null) => void }) {
+  const { data } = useLoad(() => api.segments(brandId), [brandId]);
+  const active = (data ?? []).filter((segment) => segment.status === "active");
+  if (active.length === 0) return null;
+  return (
+    <label className="field">
+      <span className="field-label">Dla kogo</span>
+      <select value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+        <option value="">Cała grupa docelowa</option>
+        {active.map((segment) => <option key={segment.id} value={segment.id}>{segment.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; onCreate: (input: ProjectInput) => Promise<void> }) {
   const [format, setFormat] = useState(brand.formats[0]);
   const [platform, setPlatform] = useState(brand.platforms[0]);
+  const [segment, setSegment] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const brief = [topic.summary, topic.why_now && `Dlaczego teraz: ${topic.why_now}`, topic.idea?.hook && `Pomysł: ${topic.idea.hook}`]
     .filter(Boolean).join("\n");
@@ -192,9 +209,10 @@ function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; 
       </div>
       <div className="row project-options">
         <FormatPlatform brand={brand} format={format} platform={platform} onFormat={setFormat} onPlatform={setPlatform} />
+        <SegmentSelect brandId={brand.id} value={segment} onChange={setSegment} />
         <Button disabled={busy} onClick={async () => {
           setBusy(true);
-          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id });
+          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id, segment_id: segment });
           setBusy(false);
         }}>Napisz szkic</Button>
       </div>
@@ -204,7 +222,8 @@ function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; 
 
 function NewProject({ brand, onCreate }: { brand: Brand; onCreate: (input: ProjectInput) => Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState({ title: "", brief: "", format: brand.formats[0], platform: brand.platforms[0] });
+  const [value, setValue] = useState<ProjectInput>({ title: "", brief: "", format: brand.formats[0],
+    platform: brand.platforms[0], segment_id: null });
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent) {
@@ -228,6 +247,7 @@ function NewProject({ brand, onCreate }: { brand: Brand; onCreate: (input: Proje
       <div className="row project-options">
         <FormatPlatform brand={brand} format={value.format} platform={value.platform}
           onFormat={(format) => setValue({ ...value, format })} onPlatform={(platform) => setValue({ ...value, platform })} />
+        <SegmentSelect brandId={brand.id} value={value.segment_id ?? null} onChange={(segment_id) => setValue({ ...value, segment_id })} />
       </div>
       {error && <ErrorNotice message={error} />}
       <div className="row">

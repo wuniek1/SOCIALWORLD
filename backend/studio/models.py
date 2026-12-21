@@ -1,6 +1,6 @@
 """Tabele bazy danych. Każda marka ma własny zespół, pamięć i historię zmian."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 from sqlalchemy import JSON, Column, UniqueConstraint
@@ -372,6 +372,7 @@ class ProductionItem(SQLModel, table=True):
     review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     alternative: dict = Field(default_factory=dict, sa_column=Column(JSON))  # druga propozycja: content i review
+    segment_id: int | None = Field(default=None, foreign_key="audiencesegment.id")  # dla kogo jest materiał
     edited: bool = False
     auto_approved: bool = False
     created_at: datetime = Field(default_factory=now)
@@ -449,4 +450,49 @@ class Publication(SQLModel, table=True):
     post_url: str = ""
     published_at: datetime | None = None
     metrics: dict = Field(default_factory=dict, sa_column=Column(JSON))  # wpisane ręcznie, gdy serwis ich nie daje
+    created_at: datetime = Field(default_factory=now)
+
+
+class AudienceSegment(SQLModel, table=True):
+    """Segment odbiorców marki (persona): do pisania treści pod odbiorcę i do targetowania reklam."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    name: str
+    persona: str = ""  # krótki opis osoby: kim jest, w jakiej sytuacji
+    age_min: int | None = None
+    age_max: int | None = None
+    genders: list = Field(default_factory=list, sa_column=Column(JSON))  # "kobiety", "mężczyźni"; puste: wszyscy
+    locations: list = Field(default_factory=list, sa_column=Column(JSON))
+    interests: list = Field(default_factory=list, sa_column=Column(JSON))
+    pains: list = Field(default_factory=list, sa_column=Column(JSON))  # problemy i obawy
+    motivations: list = Field(default_factory=list, sa_column=Column(JSON))
+    platforms: list = Field(default_factory=list, sa_column=Column(JSON))
+    angles: list = Field(default_factory=list, sa_column=Column(JSON))  # jak do nich mówić: kąty treści
+    exclusions: list = Field(default_factory=list, sa_column=Column(JSON))  # kogo wykluczyć w reklamach
+    priority: int = 2  # 1 najważniejszy
+    source: str = "user"  # user | agent | import
+    status: str = "active"  # active | proposed | archived
+    created_at: datetime = Field(default_factory=now)
+
+
+class Partner(SQLModel, table=True):
+    """Twórca, marka albo medium do współpracy, z etapem w lejku współprac i oceną dopasowania."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    name: str
+    kind: str = "creator"  # creator | brand | media
+    platform: str = ""
+    url: str = ""
+    followers: int | None = None
+    niche: str = ""
+    email: str = ""
+    stage: str = "idea"  # idea | contacted | talks | active | done | rejected
+    segment_ids: list = Field(default_factory=list, sa_column=Column(JSON))
+    fit_score: int | None = None
+    fit_reason: str = ""
+    ideas: list = Field(default_factory=list, sa_column=Column(JSON))  # pomysły na współpracę od agenta
+    notes: str = ""
+    last_contact: date | None = None
     created_at: datetime = Field(default_factory=now)

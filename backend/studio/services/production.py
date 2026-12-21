@@ -8,8 +8,8 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.agents import COLLABORATION
 from studio.catalog.process import FORMATS, PLATFORMS
-from studio.models import Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
-from studio.services import costs, diagnostics, graphics, llm, media, notifications, usage
+from studio.models import AudienceSegment, Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
+from studio.services import audiences, costs, diagnostics, graphics, llm, media, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
@@ -135,15 +135,18 @@ def author_for(session: Session, brand_id: str, format_key: str) -> str:
 
 
 def create(context: JobContext, brand_id: str, title: str, brief: str, format_key: str, platform: str,
-           topic_id: int | None = None) -> ProductionItem:
+           topic_id: int | None = None, segment_id: int | None = None) -> ProductionItem:
     with Session(context.engine) as session:
         author = author_for(session, brand_id, format_key)
         problem = llm.missing(session, context.box, brand_id, [author, *CHECKS])
         if problem:
             raise JobError(problem)
         costs.ensure_budget(session, brand_id)
+        segment = session.get(AudienceSegment, segment_id) if segment_id else None
+        if segment_id and (segment is None or segment.brand_id != brand_id):
+            raise JobError("Nie ma takiego segmentu odbiorców.")
         item = ProductionItem(brand_id=brand_id, topic_id=topic_id, title=title, brief=brief, format=format_key,
-                              platform=platform, author=author)
+                              platform=platform, author=author, segment_id=segment_id)
         session.add(item)
         session.commit()
         session.refresh(item)
@@ -202,6 +205,7 @@ def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None
         f"Przygotuj tekst materiału: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.",
         f"Temat: {item.title}",
         f"Brief: {item.brief or 'brak dodatkowych wskazówek'}",
+        *_audience(session, item),
         f"Wypełnij: hook (pierwsze zdanie albo kadr), {shape} caption (opis posta), hashtags, cta, notes "
         "(wskazówki realizacyjne dla nagrania albo grafiki).",
         "materials: id materiałów z biblioteki marki, które warto wykorzystać (tylko z listy poniżej).",
@@ -214,6 +218,15 @@ def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None
     if item.review.get("issues") and item.feedback:
         lines.append("Uwagi kontroli do poprzedniej wersji: " + "; ".join(item.review["issues"]))
     return "\n".join([*lines, *(extra or [])])
+
+
+def _audience(session: Session, item: ProductionItem) -> list[str]:
+    """Persona, dla której powstaje materiał: agent pisze jej językiem i o jej problemach."""
+    segment = session.get(AudienceSegment, item.segment_id) if item.segment_id else None
+    if segment is None:
+        return []
+    return ["Piszesz dla tego segmentu odbiorców (dobierz hak, przykłady i język do tej osoby):",
+            audiences.describe(segment)]
 
 
 def _draft_text(content: dict) -> str:

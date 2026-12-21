@@ -1,4 +1,4 @@
-# AI Brand Studio 0.32.0
+# AI Brand Studio 0.33.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.32.0
+## Co działa w 0.33.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -89,6 +89,13 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   przed zleceniem), a warstwa z tekstem, akcentem i logo wjeżdża na nie według animacji marki (Branding →
   Animacja grafik: Spokojna albo Dynamiczna). Klip żywego tła zostaje zapisany: po zmianie tekstu albo układu
   „Animuj z żywym tłem” nie wymaga nowego zlecenia.
+- Odbiorcy (Marka → Odbiorcy): Segmenty i persony – Strateg proponuje 3–5 segmentów z Brand DNA i danych z Analizy
+  (do akceptacji), można je dodać ręcznie albo z CSV; każdy ma ściągę targetowania reklam Meta Ads i TikTok Ads
+  (wiek, płeć, lokalizacje, zainteresowania, wykluczenia, kopiowanie). Projekty w Produkcji mają pole „Dla kogo”:
+  agent pisze pod wybraną personę. Partnerzy i twórcy – lejek współprac (Pomysł → Kontakt → Rozmowy → Współpraca →
+  Zakończona), ocena dopasowania przez Stratega (0–100, pasujące segmenty, pomysły na współpracę), dodawanie kont z
+  wyszukiwania konkurencji, import i eksport CSV. Segmenty są w kopii marki (ZIP). Dane o odbiorcach prosto z
+  serwisów (demografia obserwujących) dojdą razem z połączeniem kont przez OAuth.
 - Publikacja (krok 5): Kalendarz – zatwierdzone materiały planujesz na serwis, termin i konto marki; po terminie
   przychodzi powiadomienie. „Pakiet (ZIP)” ma rolkę, grafiki, animacje i opis z CTA, hashtagami i przypomnieniem o
   oznaczeniu treści AI; „Kopiuj opis” wkleja go od razu. Po publikacji wklejasz adres posta. Wyniki – opublikowane
