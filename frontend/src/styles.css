@@ -403,3 +403,12 @@ td a { font-weight: 600; }
 .skill-form { margin-top: 0.75rem; }
 .expert summary::before, .skill-card summary::before { content: "▸"; color: var(--muted); transition: transform 0.15s; }
 .expert[open] summary::before, .skill-card[open] summary::before { transform: rotate(90deg); }
+
+.agent-skills { font-size: 0.95rem; color: var(--muted); }
+.agent-skill-list { margin: 1rem 0; }
+.agent-skill-list ul { list-style: none; padding: 0; margin: 0.25rem 0 0.75rem; }
+.agent-skill-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+.add-skill { align-items: flex-end; }
+.add-skill .field { margin: 0; min-width: 280px; }
+.add-skill select { min-height: 44px; font-size: 1rem; width: 100%; }

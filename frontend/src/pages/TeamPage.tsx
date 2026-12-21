@@ -103,10 +103,7 @@ type RowProps = {
 function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
   const { models, collaboration } = useCatalog();
   const [open, setOpen] = useState(false);
-  const fitting = skills.filter((skill) =>
-    skill.custom || skill.agents.includes(agent.key) || member.skills.includes(skill.key));
-  const toggleSkill = (key: string) =>
-    onChange({ skills: member.skills.includes(key) ? member.skills.filter((s) => s !== key) : [...member.skills, key] });
+  const assigned = member.skills.map((key) => skills.find((skill) => skill.key === key)).filter((s) => s !== undefined);
 
   return (
     <li className={`agent-row ${member.enabled ? "" : "agent-off"}`}>
@@ -115,6 +112,9 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
           {agent.name} {agent.core && <Badge>Rdzeń</Badge>} {member.instructions && <Badge tone="warn">Własna instrukcja</Badge>}
         </strong>
         <span>{agent.duty}</span>
+        <span className="agent-skills">
+          Skille: {assigned.length ? assigned.map((skill) => skill.name).join(", ") : "brak"}
+        </span>
       </div>
       <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Zwiń" : "Ustawienia"}
@@ -139,20 +139,8 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
               </select>
             </label>
           </div>
-          {fitting.length > 0 && (
-            <fieldset className="skills">
-              <legend className="field-label">Skille</legend>
-              {fitting.map((skill) => (
-                <label key={skill.key} className="check">
-                  <input type="checkbox" checked={member.skills.includes(skill.key)} onChange={() => toggleSkill(skill.key)} />
-                  <span>
-                    <strong>{skill.name}</strong>{skill.summary && ` – ${skill.summary}`}
-                    {skill.custom && <> <Badge>Własny</Badge></>}
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
+          <AgentSkills agent={agent} assigned={assigned} skills={skills}
+            onChange={(keys) => onChange({ skills: keys })} />
           <InstructionsEditor key={member.instructions ?? "studio"} agent={agent} member={member} onSave={(instructions) => onChange({ instructions })} />
           <Button variant="quiet" onClick={onReset}>Przywróć wszystkie ustawienia domyślne</Button>
         </div>
@@ -181,5 +169,57 @@ function InstructionsEditor({ agent, member, onSave }: EditorProps) {
         )}
       </div>
     </details>
+  );
+}
+
+type SkillsProps = { agent: Agent; assigned: BrandSkill[]; skills: BrandSkill[]; onChange: (keys: string[]) => void };
+
+function AgentSkills({ agent, assigned, skills, onChange }: SkillsProps) {
+  const [choice, setChoice] = useState("");
+  const keys = assigned.map((skill) => skill.key);
+  const available = skills.filter((skill) => !keys.includes(skill.key));
+  const suggested = available.filter((skill) => skill.agents.includes(agent.key));
+  const own = available.filter((skill) => skill.custom);
+  const other = available.filter((skill) => !skill.custom && !skill.agents.includes(agent.key));
+  const group = (label: string, list: BrandSkill[]) => list.length > 0 && (
+    <optgroup label={label}>
+      {list.map((skill) => <option key={skill.key} value={skill.key}>{skill.name}</option>)}
+    </optgroup>
+  );
+
+  return (
+    <section className="agent-skill-list" aria-label={`Skille: ${agent.name}`}>
+      <p className="field-label">Skille</p>
+      {assigned.length === 0 && <p className="muted">Ten agent nie ma jeszcze skilli.</p>}
+      <ul>
+        {assigned.map((skill) => (
+          <li key={skill.key}>
+            <span>
+              <strong>{skill.name}</strong> {skill.custom && <Badge>Własny</Badge>}
+              {skill.summary && <span className="muted"> – {skill.summary}</span>}
+            </span>
+            <Button variant="quiet" onClick={() => onChange(keys.filter((key) => key !== skill.key))}
+              aria-label={`Odejmij skill ${skill.name}`}>Odejmij</Button>
+          </li>
+        ))}
+      </ul>
+      {available.length > 0 && (
+        <div className="row add-skill">
+          <label className="field">
+            <span className="field-label">Dodaj skill</span>
+            <select value={choice} onChange={(e) => setChoice(e.target.value)}>
+              <option value="">Wybierz skill…</option>
+              {group("Polecane dla tej roli", suggested)}
+              {group("Własne skille marki", own)}
+              {group("Pozostałe skille Studio", other)}
+            </select>
+          </label>
+          <Button variant="secondary" disabled={!choice} onClick={() => { onChange([...keys, choice]); setChoice(""); }}>
+            Dodaj
+          </Button>
+        </div>
+      )}
+      <p className="muted">Treść skilli zmienisz w zakładce Skille.</p>
+    </section>
   );
 }
