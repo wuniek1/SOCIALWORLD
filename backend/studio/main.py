@@ -1,15 +1,16 @@
 """Punkt wejścia: składa API i serwuje zbudowany interfejs."""
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from studio import __version__
-from studio.api import brands, catalog, channels, discovery, integrations, memory, reports, team, topics
+from studio.api import brands, catalog, channels, costs, discovery, integrations, memory, reports, team, topics
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
+from studio.services.costs import BudgetExceeded
 from studio.services.secrets import SecretBox
 from studio.services.topic_jobs import JobContext, start_scheduler
 
@@ -28,8 +29,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start_scheduler(app.state.jobs)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    for module in (catalog, brands, team, memory, integrations, channels, discovery, reports, topics):
+    for module in (catalog, brands, team, memory, integrations, channels, discovery, reports, topics, costs):
         app.include_router(module.router)
+
+    @app.exception_handler(BudgetExceeded)
+    def budget_exceeded(_request: Request, error: BudgetExceeded) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(error)})
 
     @app.get("/api/health")
     def health() -> dict:

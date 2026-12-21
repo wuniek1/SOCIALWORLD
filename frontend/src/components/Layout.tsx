@@ -53,6 +53,7 @@ export function BrandLayout() {
           <NavLink to="pamiec" className="nav-link"><span className="nav-icon" aria-hidden>✦</span>Pamięć marki</NavLink>
           <p className="nav-title">Studio</p>
           <NavLink to="/ustawienia" className="nav-link"><span className="nav-icon" aria-hidden>⚙</span>Integracje</NavLink>
+          <NavLink to="/koszty" className="nav-link"><span className="nav-icon" aria-hidden>$</span>Koszty</NavLink>
         </nav>
         <p className="version">Wersja {version}</p>
       </aside>
@@ -70,7 +71,10 @@ export function PlainLayout() {
     <div className="plain">
       <header className="topbar">
         <NavLink to="/" className="logo">AI Brand Studio</NavLink>
-        <NavLink to="/ustawienia" className="topbar-link">Integracje</NavLink>
+        <nav className="topbar-nav">
+          <NavLink to="/ustawienia" className="topbar-link">Integracje</NavLink>
+          <NavLink to="/koszty" className="topbar-link">Koszty</NavLink>
+        </nav>
       </header>
       <main className="page page-narrow">
         <Outlet />

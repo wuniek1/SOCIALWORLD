@@ -98,12 +98,17 @@ def _explain(response: httpx.Response) -> str:
     return f"YouTube odpowiedział błędem (kod {response.status_code}). Spróbuj później."
 
 
+QUOTA_COST = {"search": 100}
+
+
 class YouTubeClient:
     def __init__(self, api_key: str, http: httpx.Client):
         self._key = api_key
         self._http = http
+        self.units = 0
 
     def _get(self, resource: str, **params) -> list[dict]:
+        self.units += QUOTA_COST.get(resource, 1)
         try:
             response = self._http.get(f"{API}/{resource}", params={**params, "key": self._key})
         except httpx.HTTPError as error:

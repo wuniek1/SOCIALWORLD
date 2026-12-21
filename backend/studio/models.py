@@ -204,6 +204,7 @@ class Usage(SQLModel, table=True):
     input_tokens: int = 0
     output_tokens: int = 0
     web_searches: int = 0
+    units: int = 0
     created_at: datetime = Field(default_factory=now)
 
 
@@ -258,3 +259,17 @@ class Topic(SQLModel, table=True):
     verification_note: str = ""
     status: str = "new"
     created_at: datetime = Field(default_factory=now)
+
+
+class PriceOverride(SQLModel, table=True):
+    """Cena wpisana przez użytkownika w miejsce domyślnej z cennika (USD)."""
+
+    key: str = Field(primary_key=True)
+    value: float
+
+
+class BrandBudget(SQLModel, table=True):
+    """Miesięczny budżet marki w USD; brak wartości oznacza brak limitu."""
+
+    brand_id: str = Field(foreign_key="brand.id", primary_key=True)
+    monthly_usd: float | None = None

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.models import CompetitorCandidate, now
-from studio.services import discovery
+from studio.services import costs, discovery, usage
 from studio.services.claude import ClaudeClient
 from studio.services.youtube import YouTubeClient
 
@@ -68,13 +68,12 @@ def run(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDe
     claude_key = connected_secret(session, box, "anthropic")
     if not youtube_key and not claude_key:
         raise HTTPException(409, "Podłącz w Integracjach Claude albo YouTube, żeby wyszukiwać konkurencję.")
+    costs.ensure_budget(session, brand.id)
     profile = discovery.profile_for(session, brand)
     with request.app.state.http() as http:
-        result = discovery.run(
-            session, brand, profile,
-            YouTubeClient(youtube_key, http) if youtube_key else None,
-            ClaudeClient(claude_key, http) if claude_key else None,
-        )
+        youtube = YouTubeClient(youtube_key, http) if youtube_key else None
+        result = discovery.run(session, brand, profile, youtube, ClaudeClient(claude_key, http) if claude_key else None)
+        usage.record_clients(session, brand.id, "discovery", youtube=youtube)
         response = {"candidates": [c.model_dump() for c in result.candidates], "notes": result.notes}
     session.commit()
     return response

@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, CostSummary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, VideoRow,
 } from "./types";
 
@@ -94,6 +94,12 @@ export const api = {
     request<TopicSettings>(`/api/brands/${id}/topics/settings`, json("PUT", settings)),
   runTopics: (id: string) => request<TopicRun>(`/api/brands/${id}/topics/run`, json("POST")),
   latestTopicRun: (id: string) => request<TopicRun | null>(`/api/brands/${id}/topics/runs/latest`),
+  costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
+  prices: () => request<PriceList>("/api/costs/prices"),
+  setPrice: (key: string, usd: number | null) =>
+    request<PriceList>(`/api/costs/prices/${encodeURIComponent(key)}`, json("PUT", { usd })),
+  setBudget: (id: string, monthly_usd: number | null) =>
+    request<{ monthly_usd: number | null }>(`/api/brands/${id}/budget`, json("PUT", { monthly_usd })),
   topics: (id: string, status?: TopicStatus) =>
     request<Topic[]>(`/api/brands/${id}/topics${status ? `?status=${status}` : ""}`),
   setTopicStatus: (id: string, topic: number, status: TopicStatus) =>

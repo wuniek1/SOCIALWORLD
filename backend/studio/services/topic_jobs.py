@@ -16,7 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
 from studio.models import Brand, TopicRun, now
-from studio.services import diagnostics, topics
+from studio.services import costs, diagnostics, topics
 from studio.services.ai import AIError
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
@@ -61,6 +61,7 @@ def start(context: JobContext, brand_id: str, trigger: str) -> TopicRun:
             raise JobError("Podłącz Claude w Integracjach, żeby Łowca trendów mógł szukać tematów.")
         if running(session, brand_id):
             raise JobError("Przegląd tematów już trwa. Poczekaj na wynik.")
+        costs.ensure_budget(session, brand_id)
         run = TopicRun(brand_id=brand_id, trigger=trigger)
         session.add(run)
         session.commit()
@@ -117,7 +118,7 @@ def start_scheduler(context: JobContext) -> threading.Thread:
             for brand_id in brand_ids:
                 try:
                     start(context, brand_id, "schedule")
-                except JobError:
+                except (JobError, costs.BudgetExceeded):
                     continue
             time.sleep(CHECK_EVERY_SECONDS)
 

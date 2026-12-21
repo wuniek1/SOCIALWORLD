@@ -193,3 +193,16 @@ export type Topic = {
   status: TopicStatus;
   created_at: string;
 };
+
+export type BudgetState = "no_limit" | "ok" | "warning" | "exceeded";
+export type CostLine = { key: string; name: string; spent: number };
+export type CostSummary = {
+  month: string;
+  total: number;
+  brands: { id: string; name: string; spent: number; budget: number | null; state: BudgetState }[];
+  providers: CostLine[];
+  purposes: CostLine[];
+  youtube_units_today: number;
+};
+export type PriceRow = { key: string; label: string; unit: string; default: number; usd: number; changed: boolean };
+export type PriceList = { checked_on: string; prices: PriceRow[] };

@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.models import ChangeLog, Report, now
-from studio.services import analysis_report, diagnostics, pdf
+from studio.services import analysis_report, costs, diagnostics, pdf
 from studio.services.claude import ClaudeClient, ClaudeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/reports", tags=["reports"])
@@ -35,6 +35,7 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request, box: S
     key = connected_secret(session, box, "anthropic")
     if key is None:
         raise HTTPException(409, "Podłącz Claude w Integracjach, żeby Łowca trendów mógł przygotować raport.")
+    costs.ensure_budget(session, brand.id)
     try:
         with request.app.state.http() as http:
             content, data = analysis_report.write(session, brand, ClaudeClient(key, http),

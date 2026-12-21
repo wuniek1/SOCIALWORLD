@@ -78,6 +78,7 @@ class ApifyClient:
     def __init__(self, token: str, http: httpx.Client):
         self._token = token
         self._http = http
+        self.results: dict[str, int] = {}
 
     def _run(self, platform: str, payload: dict) -> list[dict]:
         url = API.format(actor=ACTORS[platform])
@@ -90,7 +91,9 @@ class ApifyClient:
         if not response.is_success:
             raise ApifyError(_explain(response.status_code))
         items = response.json()
-        return items if isinstance(items, list) else []
+        items = items if isinstance(items, list) else []
+        self.results[platform] = self.results.get(platform, 0) + len(items)
+        return items
 
     def profiles(self, platform: str, names: dict[str, str]) -> dict[str, ProfileData]:
         """Dane wielu profili jednego serwisu. Klucz: identyfikator profilu w aplikacji."""

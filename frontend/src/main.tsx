@@ -6,6 +6,7 @@ import { BrandLayout, PlainLayout } from "./components/Layout";
 import { AnalysisPage } from "./pages/AnalysisPage";
 import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
+import { CostsPage } from "./pages/CostsPage";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { MemoryPage } from "./pages/MemoryPage";
@@ -24,6 +25,7 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<Home />} />
             <Route path="nowa-marka" element={<BrandWizard />} />
             <Route path="ustawienia" element={<IntegrationsPage />} />
+            <Route path="koszty" element={<CostsPage />} />
           </Route>
           <Route path="marka/:brandId" element={<BrandLayout />}>
             <Route index element={<Navigate to="marka" replace />} />

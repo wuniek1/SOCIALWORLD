@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret, youtube_client
 from studio.catalog.process import PLATFORM_DATA
 from studio.models import Channel
-from studio.services import apify
+from studio.services import apify, costs, usage
 from studio.services import channels as service
 from studio.services.apify import ApifyClient
 from studio.services.social import ProfileError, detect_platform
@@ -44,6 +44,7 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
         if platform == "youtube" and connected_secret(session, box, "youtube"):
             with youtube_client(request, session, box) as youtube:
                 channel = service.add_channel(session, brand, data.address, data.role, youtube)
+                usage.record_clients(session, brand.id, "channel_add", youtube=youtube)
         else:
             channel = service.add_profile(session, brand, platform, data.address, data.role)
     except (YouTubeError, ProfileError) as error:
@@ -53,7 +54,7 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
     return channel
 
 
-def _sync(session: SessionDep, request: Request, box: SecretBoxDep, channels: list[Channel]) -> list[str]:
+def _sync(session: SessionDep, request: Request, box: SecretBoxDep, brand_id: str, channels: list[Channel]) -> list[str]:
     """Odświeża kanały źródłami, które są podłączone. Zwraca uwagi o tych, których nie dało się odświeżyć."""
     youtube_key = connected_secret(session, box, "youtube")
     apify_key = connected_secret(session, box, "apify")
@@ -66,10 +67,13 @@ def _sync(session: SessionDep, request: Request, box: SecretBoxDep, channels: li
             else:
                 notes.add("Podłącz YouTube w Integracjach, żeby pobierać dane kanałów YouTube.")
         profiles = [c for c in channels if c.platform in apify.SUPPORTED]
-        if profiles and apify_key:
-            service.sync_profiles(session, profiles, ApifyClient(apify_key, http))
+        scraper = ApifyClient(apify_key, http) if profiles and apify_key else None
+        if scraper:
+            costs.ensure_budget(session, brand_id)
+            service.sync_profiles(session, profiles, scraper)
         elif profiles:
             notes.add("Podłącz Apify w Integracjach, żeby pobierać dane z Instagrama, TikToka i Facebooka.")
+        usage.record_clients(session, brand_id, "sync", youtube=youtube, apify=scraper)
     return sorted(notes)
 
 
@@ -77,7 +81,7 @@ def _sync(session: SessionDep, request: Request, box: SecretBoxDep, channels: li
 def sync_all(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep,
              role: str | None = None) -> dict:
     channels = [c for c in service.channels_of(session, brand.id) if role is None or c.role == role]
-    notes = _sync(session, request, box, channels)
+    notes = _sync(session, request, box, brand.id, channels)
     session.commit()
     return {"channels": [c for c in service.channels_of(session, brand.id) if role is None or c.role == role],
             "notes": notes}
@@ -88,7 +92,7 @@ def sync_one(channel_id: int, brand: BrandDep, session: SessionDep, request: Req
     channel = _channel(session, brand.id, channel_id)
     if channel.platform == "linkedin":
         raise HTTPException(409, NOTES["linkedin"])
-    notes = _sync(session, request, box, [channel])
+    notes = _sync(session, request, box, brand.id, [channel])
     if notes:
         raise HTTPException(409, notes[0])
     session.commit()

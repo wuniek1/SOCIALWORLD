@@ -329,3 +329,18 @@ td a { font-weight: 600; }
 .sources { padding-left: 1.1rem; margin: 0 0 0.5rem; }
 .score-parts { font-size: 0.9rem; }
 @media (max-width: 700px) { .topic { grid-template-columns: 1fr; } }
+
+.topbar-nav { display: flex; gap: 1rem; }
+.month-switch { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.month-switch strong { min-width: 11ch; text-align: center; font-size: 1.15rem; }
+.cost-total .cost-big { font-size: 2.25rem; font-weight: 700; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
+.budget { margin-bottom: 1rem; }
+.budget header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.budget-form { align-items: flex-end; margin-top: 0.75rem; }
+.budget-form .field { margin: 0; max-width: 240px; }
+.meter { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ok); }
+.meter-warning span { background: var(--warn); }
+.meter-exceeded span { background: var(--error); }
+.cost-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 2rem; }
+.price-input { width: 7rem; text-align: right; min-height: 44px; }

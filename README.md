@@ -1,4 +1,4 @@
-# AI Brand Studio 0.9.2
+# AI Brand Studio 0.10.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,10 +12,10 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.9.2
+## Co działa w 0.10.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
-- Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie do publikacji w 0.9.2).
+- Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie kont powstanie razem z krokiem Publikacja).
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).
 - Ustawienia agenta: włączenie, model, sposób pracy, skille, przywrócenie domyślnych.
@@ -33,11 +33,18 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   (kierunek, dowody, dopasowanie do marki), wnioski, konkurencję w liczbach, luki, formaty, pomysły, następne kroki
   i przypomnienia o odpowiedzialnej komunikacji. Liczby pochodzą z danych aplikacji; tematy bez źródła https są pomijane.
   Raport powstaje w dwóch etapach: research z wyszukiwaniem w sieci (notatki), potem formularz ze schematem JSON
-  (narzędzie zapisz_raport, bez wymuszania tool_choice, którego część modeli nie obsługuje; jedna ponowna prośba,
-  gdy model odpowie tekstem). Wynik zawsze przechodzi walidację schematu. Nieudana próba zapisuje surową odpowiedź w data/logs,
+  (narzędzie zapisz_raport, bez wymuszania tool_choice, którego część modeli nie obsługuje; błędny formularz wraca
+  do modelu z opisem błędu, najwyżej 3 próby). Wynik zawsze przechodzi walidację schematu. Nieudana próba zapisuje surową odpowiedź w data/logs,
   a błąd API pokazuje wyjaśnienie Claude i zapisuje diagnostykę (model, narzędzia, odpowiedź API; bez klucza).
 - Agenci pracują na instrukcjach zapisanych jako dane: Brand DNA + pamięć marki + instrukcja roli + włączone skille.
   Każde wywołanie modelu zapisuje zużycie tokenów i wyszukiwań.
+- Koszty (Studio → Koszty): suma miesiąca, koszt każdej marki, podział na usługi (Claude, OpenAI, Apify, YouTube)
+  i zadania. Zapisywane jest zużycie wszystkich usług: tokeny i wyszukiwania modeli, wyniki pobrane przez Apify,
+  jednostki dziennego limitu YouTube. Koszt liczy się z cennika (ceny dostawców z 21 grudnia 2026), który można
+  zmienić w aplikacji; zmiana przelicza też poprzednie miesiące.
+- Budżet marki: miesięczny limit w USD. Od 80% ekran ostrzega, a po wyczerpaniu Studio nie uruchamia przeglądu tematów
+  (także porannego), raportu, wyszukiwania konkurencji ani odświeżania przez Apify. Odświeżanie YouTube działa dalej,
+  bo jest bezpłatne.
 - Dane z Instagrama, TikToka i Facebooka przez Apify (token w Integracjach), jedno uruchomienie aktora na serwis
   dla wszystkich profili: obserwujący, liczba postów i ostatnie materiały z reakcjami (TikTok i Facebook także
   wyświetlenia). Wynik materiału względem mediany konta liczony z wyświetleń, a na Instagramie z reakcji.

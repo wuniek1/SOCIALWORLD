@@ -9,3 +9,8 @@ export const formatDate = (value: string) => dateFormat.format(new Date(value));
 export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value));
 export const formatRatio = (value: number | null) =>
   value == null ? "—" : `${value.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}×`;
+export const formatUsd = (value: number) =>
+  new Intl.NumberFormat("pl-PL", {
+    style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: value > 0 && value < 0.1 ? 3 : 2,
+  }).format(value);
+export const decimalText = (value: number | null) => (value == null ? "" : String(value).replace(".", ","));
