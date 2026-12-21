@@ -4,7 +4,7 @@ import zipfile
 import pytest
 from PIL import Image
 
-from tests import fake_claude, fake_openai
+from tests import fake_claude, fake_media, fake_openai
 
 SLIDES = [{"headline": "Błąd 1: mielenie", "body": "Za grubo zmielona kawa."},
           {"headline": "Błąd 2: temperatura", "body": "Woda poniżej 90°C."}]
@@ -46,6 +46,8 @@ def test_carousel_images_are_composed_in_brand_size(ready, url):
     assert fake_openai.image_calls[0]["model"] == "gpt-image-2.5-flare"
     assert images[0]["prompt"] == "Warm coffee scene 1, no text"
     assert picture(client, f"{url}/{item['id']}/images/{images[0]['id']}").size == (1080, 1350)
+
+    assert "references" not in fake_openai.image_calls[0]  # bez wzorców stylu: zwykłe generowanie
 
     archive = zipfile.ZipFile(io.BytesIO(client.get(f"{url}/{item['id']}/images.zip").content))
     assert archive.namelist() == ["kwasne-espresso-1.png", "kwasne-espresso-2.png"]
@@ -106,3 +108,14 @@ def test_deleting_project_removes_images(ready, url):
     assert folder.exists()
     assert client.delete(f"{url}/{item['id']}").status_code == 204
     assert not folder.exists()
+
+
+def test_brand_style_references_guide_backgrounds(ready, url, brand):
+    client, item = ready
+    for _ in range(5):
+        client.post(f"/api/brands/{brand['id']}/branding/style-images",
+                    files={"file": ("wzor.png", fake_media.photo(), "image/png")})
+    client.post(f"{url}/{item['id']}/images")
+    assert [call["references"] for call in fake_openai.image_calls] == [4, 4]  # najwyżej 4 wzorce na obraz
+    assert fake_openai.image_calls[0]["prompt"].startswith("The attached images are brand style references only.")
+

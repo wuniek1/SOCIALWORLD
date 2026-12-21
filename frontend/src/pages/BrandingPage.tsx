@@ -33,6 +33,7 @@ export function BrandingPage() {
           ))}
         </div>
       </section>
+      <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />
       <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
       <section>
         <h2 className="section-title">Własne pliki fontów</h2>
@@ -232,6 +233,71 @@ function VoicePicker({ brandId, current, onChange }: {
             ))}
           </select>
         </label>
+      )}
+      {error && <ErrorNotice message={error} />}
+    </section>
+  );
+}
+
+function VisualStyle({ brandId, style, onChange }: {
+  brandId: string; style: Branding["style"]; onChange: (b: Branding) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState(style.note);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const room = style.max_images - style.images.length;
+
+  async function run(action: () => Promise<Branding>) {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await action());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function add(files: File[]) {
+    for (const file of files.slice(0, room)) await run(() => api.uploadStyleImage(brandId, file));
+    if (input.current) input.current.value = "";
+  }
+
+  return (
+    <section>
+      <h2 className="section-title">Styl wizualny</h2>
+      <p className="muted">
+        Wzorce i opis stylu prowadzą wszystkie obrazy marki: tła grafik i kadry, od których zaczyna się każda scena
+        wideo. Wgraj 3–{style.max_images} obrazów, które wyglądają jak Twoja marka (zdjęcia, kadry, moodboard).
+        Generator bierze z nich światło, kolory i nastrój, a nie treść. Liczą się pierwsze 4.
+      </p>
+      <form className="card style-note" onSubmit={(e) => { e.preventDefault(); run(() => api.saveStyleNote(brandId, note)); }}>
+        <label className="field">
+          <span className="field-label">Opis stylu</span>
+          <textarea value={note} maxLength={1500} rows={3} onChange={(e) => setNote(e.target.value)}
+            placeholder="np. Naturalne, ciepłe światło dzienne, ziarno filmu 35 mm, kadry z bliska, dużo przestrzeni. Bez neonów, bez stockowych uśmiechów." />
+        </label>
+        <Button type="submit" variant="secondary" disabled={busy || note.trim() === style.note}>Zapisz opis</Button>
+      </form>
+      <ul className="style-gallery">
+        {style.images.map((name, index) => (
+          <li key={name}>
+            <img src={api.styleImageUrl(brandId, name)} alt={`Wzorzec ${index + 1}`} />
+            <div className="row">
+              <span className="muted">{index < 4 ? `Wzorzec ${index + 1}` : "Zapasowy"}</span>
+              <Button variant="quiet" disabled={busy} onClick={() => run(() => api.deleteStyleImage(brandId, name))}>Usuń</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+        onChange={(e) => add(Array.from(e.target.files ?? []))} />
+      {room > 0 && (
+        <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? "Wgrywam…" : style.images.length ? "Dodaj wzorce" : "Wgraj wzorce stylu"}
+        </Button>
       )}
       {error && <ErrorNotice message={error} />}
     </section>

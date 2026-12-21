@@ -185,11 +185,20 @@ export const api = {
   videoQuote: (id: string, item: number, reset = "", scene?: number) =>
     request<VideoQuote>(`/api/brands/${id}/production/${item}/video/quote?${new URLSearchParams(
       { reset, ...(scene === undefined ? {} : { scene: String(scene) }) })}`),
+  frameUrl: (id: string, item: number, scene: number, version: string) =>
+    `/api/brands/${id}/production/${item}/video/scenes/${scene}/frame?v=${encodeURIComponent(version)}`,
   videoUrl: (id: string, item: number, version: string, download = false) =>
     `/api/brands/${id}/production/${item}/video/file?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
   setVideoQuality: (id: string, quality: VideoQuality) =>
     request<ProductionOverview>(`/api/brands/${id}/production/settings/video-quality`,
       json("PUT", { video_quality: quality })),
+  saveStyleNote: (id: string, note: string) =>
+    request<Branding>(`/api/brands/${id}/branding/style-note`, json("PUT", { note })),
+  uploadStyleImage: (id: string, file: File) =>
+    request<Branding>(`/api/brands/${id}/branding/style-images`, { ...upload(file), method: "POST" }),
+  deleteStyleImage: (id: string, name: string) =>
+    request<Branding>(`/api/brands/${id}/branding/style-images/${name}`, json("DELETE")),
+  styleImageUrl: (id: string, name: string) => `/api/brands/${id}/branding/style-images/${name}`,
   voices: (id: string) => request<Voice[]>(`/api/brands/${id}/branding/voices`),
   saveVoice: (id: string, voice: { voice_id: string; voice_name: string }) =>
     request<Branding>(`/api/brands/${id}/branding/voice`, json("PUT", voice)),

@@ -210,3 +210,35 @@ def test_free_elevenlabs_plan_makes_reel_without_music_and_music_can_be_added(st
     reel = client.post(f"{url}/{item['id']}/video/music").json()["video"]
     assert reel["ready"] and reel["music_note"] == ""
     assert [c["path"] for c in fake_media.elevenlabs_calls] == ["/v1/music"] and fake_media.higgsfield_calls == []
+
+
+def test_with_openai_each_scene_starts_from_a_brand_style_frame(studio, url, brand, monkeypatch):
+    from tests import fake_openai
+
+    client = studio
+    client.put("/api/integrations/openai", json={"secret": "sk-openai-good"})
+    monkeypatch.setattr(fake_openai, "needs_verification", False)
+    fake_openai.image_calls.clear()
+    fake_media.uploads.clear()
+    client.post(f"/api/brands/{brand['id']}/branding/style-images",
+                files={"file": ("wzor.png", fake_media.photo(), "image/png")})
+    item = project(client, url)
+
+    quote = client.get(f"{url}/{item['id']}/video/quote").json()
+    frames = [line for line in quote["lines"] if line["label"].startswith("Kadr w stylu marki")]
+    assert len(frames) == 2 and frames[0]["usd"] > 0
+
+    reel = client.post(f"{url}/{item['id']}/video").json()["video"]
+    assert reel["ready"]
+    assert [c["model"] for c in fake_media.higgsfield_calls] == ["kling-video/v3.0/std/image-to-video"] * 2
+    body = fake_media.higgsfield_calls[0]["body"]
+    assert body["image_url"].startswith("https://storage.higgsfield.test/") and "aspect_ratio" not in body
+    assert [(u["type"]) for u in fake_media.uploads] == ["image/png", "image/png"]
+    assert [(c["size"], c["references"]) for c in fake_openai.image_calls] == [("1024x1536", 1)] * 2
+    assert fake_openai.image_calls[0]["prompt"].endswith("First frame of a video shot. Close-up of sour espresso face, warm light")
+    costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
+    assert costs["video_frame"] > 0
+    assert all(scene["frame"] for scene in reel["scenes"])
+    assert client.get(f"{url}/{item['id']}/video/scenes/1/frame").headers["content-type"] == "image/png"
+    assert client.get(f"{url}/{item['id']}/video/scenes/9/frame").status_code == 404
+

@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import re
 
 import httpx
 from PIL import Image
@@ -33,6 +34,14 @@ def handler(request: httpx.Request) -> httpx.Response:
         image_calls.append(body)
         return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"])}],
                                          "usage": {"input_tokens": 60, "output_tokens": 1600}})
+    if request.url.path == "/v1/images/edits":  # obraz ze wzorcami stylu marki (multipart)
+        content = request.read()
+        field = lambda name: re.search(rb'name="' + name + rb'"\r\n\r\n([^\r]*)', content).group(1).decode()  # noqa: E731
+        body = {"model": field(b"model"), "size": field(b"size"), "prompt": field(b"prompt"),
+                "references": content.count(b'name="image[]"')}
+        image_calls.append(body)
+        return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"])}],
+                                         "usage": {"input_tokens": 1200, "output_tokens": 1600}})
     body = json.loads(request.content)
     form = body.get("text", {}).get("format", {})
     if form.get("type") == "json_schema":

@@ -20,6 +20,10 @@ class StyleIn(BaseModel):
     body_font: str = Field(default="", max_length=60)
 
 
+class StyleNoteIn(BaseModel):
+    note: str = Field(default="", max_length=1500)
+
+
 class VoiceIn(BaseModel):
     voice_id: str = Field(default="", max_length=64)
     voice_name: str = Field(default="", max_length=120)
@@ -128,4 +132,36 @@ def save_voice(data: VoiceIn, brand: BrandDep, session: SessionDep, request: Req
     kit.voice_id, kit.voice_name = data.voice_id.strip(), data.voice_name.strip()
     session.add(kit)
     session.commit()
+    return _view(request, session, brand)
+
+
+@router.put("/style-note")
+def save_style_note(data: StyleNoteIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    kit = branding.kit_of(session, brand.id)
+    kit.style_note = data.note.strip()
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.post("/style-images")
+async def upload_style_image(file: UploadFile, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    try:
+        branding.save_style_image(_data(request), brand.id, await _read(file, branding.MAX_LOGO_BYTES))
+    except BrandingError as error:
+        raise HTTPException(422, str(error)) from error
+    return _view(request, session, brand)
+
+
+@router.get("/style-images/{name}")
+def style_image(name: str, brand: BrandDep, request: Request) -> FileResponse:
+    path = branding.style_image(_data(request), brand.id, name)
+    if not path:
+        raise HTTPException(404, "Nie ma takiego wzorca.")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@router.delete("/style-images/{name}")
+def delete_style_image(name: str, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    branding.remove_style_image(_data(request), brand.id, name)
     return _view(request, session, brand)

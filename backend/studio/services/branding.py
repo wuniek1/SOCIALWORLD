@@ -1,6 +1,8 @@
-"""Branding marki: logo w trzech wersjach i fonty (z listy albo z własnego pliku)."""
+"""Branding marki: logo w trzech wersjach, fonty (z listy albo z własnego pliku) i styl wizualny ze wzorcami."""
 
 import io
+import re
+import secrets
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -14,6 +16,10 @@ FONT_ROLES = {"heading": "Nagłówki", "body": "Tekst"}
 MAX_LOGO_BYTES = 15 * 1024 * 1024
 MAX_FONT_BYTES = 10 * 1024 * 1024
 MAX_LOGO_SIDE = 2000
+MAX_STYLE_IMAGES = 8
+STYLE_SIDE = 1536
+STYLE_REFERENCES = 4  # tyle wzorców dostaje generator obrazów: więcej podnosi koszt, a styl i tak jest czytelny
+STYLE_NAME = re.compile(r"^styl-[0-9a-f]{8}\.jpg$")
 FONT_SIGNATURES = {b"\x00\x01\x00\x00": ".ttf", b"true": ".ttf", b"OTTO": ".otf"}
 
 
@@ -51,6 +57,46 @@ def save_logo(data_dir: Path, brand_id: str, kind: str, content: bytes) -> None:
     target = folder(data_dir, brand_id)
     target.mkdir(parents=True, exist_ok=True)
     picture.save(target / f"logo-{kind}.png")
+
+
+def style_images(data_dir: Path, brand_id: str) -> list[Path]:
+    """Wzorce stylu wizualnego marki, od najstarszego."""
+    return sorted(folder(data_dir, brand_id).glob("styl-*.jpg"), key=lambda path: (path.stat().st_mtime, path.name))
+
+
+def style_image(data_dir: Path, brand_id: str, name: str) -> Path | None:
+    path = folder(data_dir, brand_id) / name
+    return path if STYLE_NAME.match(name) and path.is_file() else None
+
+
+def save_style_image(data_dir: Path, brand_id: str, content: bytes) -> str:
+    """Wzorzec zapisujemy jako JPG (najdłuższy bok do 1536 px): lżejszy dla generatora i bez metadanych."""
+    if len(style_images(data_dir, brand_id)) >= MAX_STYLE_IMAGES:
+        raise BrandingError(f"Marka ma już {MAX_STYLE_IMAGES} wzorców. Usuń jeden, żeby dodać nowy.")
+    if len(content) > MAX_LOGO_BYTES:
+        raise BrandingError("Plik jest za duży. Wzorzec może mieć najwyżej 15 MB.")
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            image.load()
+            picture = image.convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise BrandingError("To nie jest obraz. Wgraj JPG, PNG albo WebP.") from error
+    picture.thumbnail((STYLE_SIDE, STYLE_SIDE))
+    target = folder(data_dir, brand_id)
+    target.mkdir(parents=True, exist_ok=True)
+    name = f"styl-{secrets.token_hex(4)}.jpg"
+    picture.save(target / name, quality=90)
+    return name
+
+
+def remove_style_image(data_dir: Path, brand_id: str, name: str) -> None:
+    path = style_image(data_dir, brand_id, name)
+    if path:
+        path.unlink()
+
+
+def style_references(data_dir: Path, brand_id: str) -> list[bytes]:
+    return [path.read_bytes() for path in style_images(data_dir, brand_id)[:STYLE_REFERENCES]]
 
 
 def remove_logo(data_dir: Path, brand_id: str, kind: str) -> None:
@@ -102,6 +148,8 @@ def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
                    "own_file": bool(getattr(kit, f"{role}_file"))} for role, label in FONT_ROLES.items()],
         "font_choices": list(FONTS),
         "voice": {"id": kit.voice_id, "name": kit.voice_name},
+        "style": {"note": kit.style_note, "images": [path.name for path in style_images(data_dir, brand.id)],
+                  "max_images": MAX_STYLE_IMAGES},
     }
 
 
@@ -114,4 +162,6 @@ def describe(brand: Brand, kit: BrandKit) -> list[str]:
     fonts = [f"{FONT_ROLES[r].lower()} {getattr(kit, f'{r}_font')}" for r in FONT_ROLES if getattr(kit, f"{r}_font")]
     if fonts:
         lines.append("Fonty: " + ", ".join(fonts) + ".")
+    if kit.style_note:
+        lines.append(f"Styl wizualny (obowiązuje w każdej grafice i ujęciu wideo): {kit.style_note}")
     return lines

@@ -288,6 +288,7 @@ class BrandKit(SQLModel, table=True):
     body_file: str = ""
     voice_id: str = ""
     voice_name: str = ""
+    style_note: str = ""
 
 
 class MediaAsset(SQLModel, table=True):

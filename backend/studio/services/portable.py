@@ -138,6 +138,8 @@ class Manifest(BaseModel):
     brand: BrandData
     fonts: FontsData = Field(default_factory=FontsData)
     logos: list[str] = Field(default_factory=list)
+    style_note: str = Field(default="", max_length=1500)
+    style_images: list[str] = Field(default_factory=list, max_length=branding.MAX_STYLE_IMAGES)
     skills: list[SkillData] = Field(default_factory=list)
     team: list[AgentData] = Field(default_factory=list)
     memory: list[MemoryData] = Field(default_factory=list)
@@ -308,6 +310,8 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
                         heading_file=f"branding/{kit.heading_file}" if kit.heading_file else "",
                         body_file=f"branding/{kit.body_file}" if kit.body_file else ""),
         logos=[f"branding/logo-{kind}.png" for kind in branding.LOGOS if branding.logo_path(data_dir, brand.id, kind)],
+        style_note=kit.style_note,
+        style_images=[f"branding/{path.name}" for path in branding.style_images(data_dir, brand.id)],
         skills=[SkillData(key=s.key, name=s.name, summary=s.summary, instructions=s.instructions, custom=s.custom)
                 for s in brand_skills],
         team=[AgentData(key=m.agent_key, enabled=m.enabled, model=m.model, collaboration=m.collaboration,
@@ -330,7 +334,7 @@ def export_zip(session: Session, data_dir: Path, brand: Brand, with_media: bool)
     with open(handle, "wb") as raw, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(MANIFEST, manifest.model_dump_json(indent=2))
         folder = branding.folder(data_dir, brand.id)
-        for inner in [*manifest.logos, manifest.fonts.heading_file, manifest.fonts.body_file]:
+        for inner in [*manifest.logos, *manifest.style_images, manifest.fonts.heading_file, manifest.fonts.body_file]:
             if inner:
                 archive.write(folder / inner.split("/", 1)[1], inner)
         for item in manifest.media:
@@ -410,7 +414,8 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
         session.add(DiscoveryProfile(brand_id=brand.id, **manifest.discovery.model_dump()))
     if manifest.budget_usd is not None:
         session.add(BrandBudget(brand_id=brand.id, monthly_usd=manifest.budget_usd))
-    kit = BrandKit(brand_id=brand.id, heading_font=manifest.fonts.heading, body_font=manifest.fonts.body)
+    kit = BrandKit(brand_id=brand.id, heading_font=manifest.fonts.heading, body_font=manifest.fonts.body,
+                   style_note=manifest.style_note)
     session.add(kit)
     session.commit()
 
@@ -430,6 +435,14 @@ def _import_files(session: Session, data_dir: Path, brand: Brand, kit: BrandKit,
             branding.save_logo(data_dir, brand.id, kind, archive.read(info))
         except branding.BrandingError as error:
             notes.append(f"{branding.LOGOS[kind]}: {error}")
+    for inner in manifest.style_images:
+        info = _entry(archive, inner, branding.MAX_LOGO_BYTES)
+        if info is None:
+            continue
+        try:
+            branding.save_style_image(data_dir, brand.id, archive.read(info))
+        except branding.BrandingError as error:
+            notes.append(f"Wzorzec stylu: {error}")
     for role in branding.FONT_ROLES:
         inner = getattr(manifest.fonts, f"{role}_file")
         info = _entry(archive, inner, branding.MAX_FONT_BYTES) if inner else None

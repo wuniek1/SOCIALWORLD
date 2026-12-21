@@ -15,6 +15,9 @@ T = TypeVar("T")
 
 API = "https://api.openai.com/v1/responses"
 IMAGES_API = "https://api.openai.com/v1/images/generations"
+IMAGE_EDITS_API = "https://api.openai.com/v1/images/edits"
+STYLE_HINT = ("The attached images are brand style references only. Match their lighting, color grading, mood, "
+              "texture and photographic style; do not copy their subjects, layout, text or logos.\n\n")
 MODEL = "gpt-6.3-astra"
 IMAGE_MODEL = "gpt-image-2.5-flare"
 
@@ -111,16 +114,26 @@ class OpenAIClient:
                                                     "Odpowiedz ponownie samym poprawnym obiektem JSON zgodnym ze schematem."}]
         raise StructuredError(f"GPT nie wypełnił poprawnie formularza: {problem}", completion)
 
-    def image(self, prompt: str, size: str, quality: str = "medium") -> tuple[bytes, Completion]:
-        """Jeden obraz PNG z Image API i zużycie tokenów (koszt liczony z cennika)."""
-        payload = {"model": IMAGE_MODEL, "prompt": prompt, "size": size, "quality": quality, "n": 1}
+    def image(self, prompt: str, size: str, quality: str = "medium",
+              references: list[bytes] | None = None) -> tuple[bytes, Completion]:
+        """Jeden obraz PNG z Image API i zużycie tokenów (koszt liczony z cennika). Z wzorcami stylu marki
+        obraz powstaje przez /images/edits: wzorce są wskazówką stylu, nie kadrem do przerobienia."""
+        payload = {"model": IMAGE_MODEL, "prompt": prompt, "size": size, "quality": quality}
+        headers = {"Authorization": f"Bearer {self._key}"}
         try:
-            response = self._http.post(IMAGES_API, json=payload, timeout=httpx.Timeout(300.0),
-                                       headers={"Authorization": f"Bearer {self._key}"})
+            if references:
+                payload["prompt"] = STYLE_HINT + prompt
+                files = [("image[]", (f"wzorzec-{index}.jpg", content, "image/jpeg"))
+                         for index, content in enumerate(references, 1)]
+                response = self._http.post(IMAGE_EDITS_API, data={**payload, "n": "1"}, files=files,
+                                           timeout=httpx.Timeout(300.0), headers=headers)
+            else:
+                response = self._http.post(IMAGES_API, json={**payload, "n": 1}, timeout=httpx.Timeout(300.0),
+                                           headers=headers)
         except httpx.HTTPError as error:
             raise OpenAIError("Brak połączenia z OpenAI. Sprawdź internet.") from error
         if not response.is_success:
-            raise OpenAIError(_explain(response), f"model: {IMAGE_MODEL}\nrozmiar: {size}\n"
+            raise OpenAIError(_explain(response), f"model: {IMAGE_MODEL}\nrozmiar: {size}\nwzorce: {len(references or [])}\n"
                                                   f"status: {response.status_code}\nodpowiedź API: {response.text[:4000]}")
         body = response.json()
         try:

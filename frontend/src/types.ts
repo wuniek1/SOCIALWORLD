@@ -221,6 +221,7 @@ export type Branding = {
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
   voice: { id: string; name: string };
+  style: { note: string; images: string[]; max_images: number };
 };
 export type Voice = { id: string; name: string; description: string };
 
@@ -348,6 +349,7 @@ export type VideoScene = {
   voice: string;
   visual: string;
   source: "ai" | "material";
+  frame: boolean;
   duration: number;
   status: "pending" | "done" | "failed";
   error: string;

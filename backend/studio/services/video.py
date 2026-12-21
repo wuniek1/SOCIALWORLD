@@ -6,6 +6,7 @@ więc nowe ujęcie albo ponowny montaż nie powtarzają płatnej pracy innych et
 
 import math
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import Field, field_validator
@@ -29,10 +30,15 @@ from studio.services.credentials import connected_secret
 from studio.services.elevenlabs import PAID_PLAN, ElevenLabsClient, ElevenLabsError
 from studio.services.higgsfield import HiggsfieldClient
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
+from studio.services.openai import IMAGE_MODEL, OpenAIClient
 from studio.services.prompts import system_prompt
 
 VIDEO_FORMATS = {"short_video", "long_video"}
 CLIP_MODEL = {"std": "kling-video/v3.0/std/text-to-video", "pro": "kling-video/v3.0/pro/text-to-video"}
+# Z podłączonym OpenAI każda scena dostaje najpierw kadr w stylu marki (wzorce z Brandingu), który Kling ożywia:
+# ujęcia wyglądają spójnie i jak marka, a nie jak przypadkowe klipy z opisu.
+FRAME_MODEL = {"std": "kling-video/v3.0/std/image-to-video", "pro": "kling-video/v3.0/pro/image-to-video"}
+FRAME_TOKENS = {"input": 1200, "output": 1600}  # do wyceny kadru: wzorce stylu na wejściu, obraz 1024×1536
 MIN_SCENE, MAX_CLIP = 1.5, 15
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
 END_PAUSE = 0.6
@@ -84,8 +90,9 @@ def folder(data_dir: Path, item: ProductionItem) -> Path:
 def view(video: ProductionVideo | None) -> dict | None:
     if video is None:
         return None
-    scenes = [{key: scene.get(key) for key in ("index", "voice", "visual", "source", "material_id", "duration",
-                                                 "status", "error")} for scene in video.plan.get("scenes", [])]
+    scenes = [{**{key: scene.get(key) for key in ("index", "voice", "visual", "source", "material_id", "duration",
+                                                    "status", "error")}, "frame": bool(scene.get("frame_file"))}
+              for scene in video.plan.get("scenes", [])]
     return {"id": video.id, "status": video.status, "stage": video.stage, "error": video.error, "scenes": scenes,
             "duration": video.duration, "ready": bool(video.video_file), "updated_at": video.updated_at,
         "music_note": video.plan.get("music_note", "")}
@@ -153,17 +160,24 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         if not video.voice_file:
             chars = len(" ".join(s["voice"] for s in scenes if s["voice"]))
             lines.append({"label": f"Lektor ElevenLabs ({chars} znaków)", "usd": chars * prices.get("elevenlabs:tts", 0)})
-        model = CLIP_MODEL[production.settings_for(session, item.brand_id).video_quality]
+        quality = production.settings_for(session, item.brand_id).video_quality
+        framed = connected_secret(session, context.box, "openai") is not None
+        model = (FRAME_MODEL if framed else CLIP_MODEL)[quality]
+        frame_usd = (FRAME_TOKENS["input"] * prices.get(f"{IMAGE_MODEL}:input", 0)
+                     + FRAME_TOKENS["output"] * prices.get(f"{IMAGE_MODEL}:output", 0))
         clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
         estimates: dict[int, float] = {}
         for part, duration in zip(scenes, durations, strict=True):
             if part["clip_file"] or part["source"] != "ai":
                 continue
-            body = _clip_body(item, part.get("visual") or "scene", duration)
+            body = _clip_body(item, part.get("visual") or "scene", duration,
+                              "https://example.com/kadr.png" if framed else "")
             try:
                 estimates.setdefault(body["duration"], clips.estimate(model, body))
             except AIError as error:
                 raise JobError(str(error)) from error
+            if framed:
+                lines.append({"label": f"Kadr w stylu marki, scena {part['index'] + 1} (OpenAI)", "usd": frame_usd})
             lines.append({"label": f"Klip AI, scena {part['index'] + 1} ({body['duration']} s)",
                           "usd": estimates[body["duration"]]})
         if not video.music_file and not video.plan.get("music_note") and (video.plan.get("music") or not planned):
@@ -179,10 +193,12 @@ def _speech_durations(scenes: list[dict]) -> list[float]:
     return durations
 
 
-def _clip_body(item: ProductionItem, visual: str, duration: float) -> dict:
-    _, ratio = size_of(item)
-    return {"prompt": visual, "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "aspect_ratio": ratio,
-            "sound": "off"}
+def _clip_body(item: ProductionItem, visual: str, duration: float, frame_url: str = "") -> dict:
+    """Klip z opisu albo, z kadrem, ożywienie kadru: proporcje wynikają wtedy z samego kadru."""
+    body = {"prompt": visual, "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "sound": "off"}
+    if frame_url:
+        return {**body, "image_url": frame_url}
+    return {**body, "aspect_ratio": size_of(item)[1]}
 
 
 def _reset(video: ProductionVideo, reset: str, scene: int | None) -> None:
@@ -221,10 +237,11 @@ def produce(context: JobContext, video_id: int) -> None:
                 _voice(session, brand, video, voices, base)
             pending = [s["index"] for s in video.plan["scenes"] if not s.get("clip_file")]
             if pending:
-                clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
+                tools = Tools(HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http),
+                              _painter(session, context, http), branding.style_references(context.data_dir, brand.id))
                 for index in pending:
                     _stage(session, video, f"Ujęcie {index + 1} z {len(video.plan['scenes'])}")
-                    _clip(session, context, brand, item, video, index, clips, base)
+                    _clip(session, context, brand, item, video, index, tools, base)
             failed = [s for s in video.plan["scenes"] if s.get("status") == "failed"]
             if failed:
                 raise AIError(f"Nie powstało {len(failed)} z {len(video.plan['scenes'])} ujęć. "
@@ -405,8 +422,36 @@ def _update_scene(session: Session, video: ProductionVideo, index: int, **fields
     _save(session, video)
 
 
+@dataclass(frozen=True)
+class Tools:
+    clips: HiggsfieldClient
+    painter: OpenAIClient | None  # bez OpenAI klipy powstają z samego opisu
+    references: list[bytes]
+
+
+def _painter(session: Session, context: JobContext, http) -> OpenAIClient | None:
+    key = connected_secret(session, context.box, "openai")
+    return OpenAIClient(key, http) if key else None
+
+
+def _frame(session: Session, brand: Brand, item: ProductionItem, index: int, visual: str, tools: Tools,
+           base: Path) -> tuple[str, str]:
+    """Pierwszy kadr sceny w stylu marki: nazwa pliku i publiczny adres kadru w Higgsfield."""
+    size, _ = size_of(item)
+    picture, completion = tools.painter.image(f"First frame of a video shot. {visual}",
+                                              "1536x1024" if size[0] > size[1] else "1024x1536",
+                                              references=tools.references)
+    usage.record(session, brand.id, "video_director", "video_frame", completion)
+    name = f"kadr-{index + 1}-{now():%Y%m%d%H%M%S}.png"
+    (base / name).write_bytes(picture)
+    for old in base.glob(f"kadr-{index + 1}-*.png"):
+        if old.name != name:
+            old.unlink()
+    return name, tools.clips.upload(picture, "image/png")
+
+
 def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionItem, video: ProductionVideo,
-          index: int, clips: HiggsfieldClient, base: Path) -> None:
+          index: int, tools: Tools, base: Path) -> None:
     scene = dict(video.plan["scenes"][index])
     if scene["source"] == "material":
         asset = next((a for a in media.assets_of(session, brand.id) if a.id == scene["material_id"]), None)
@@ -414,10 +459,13 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
             _update_scene(session, video, index, clip_file=f"material:{asset.id}", status="done", error="")
             return
         scene["source"] = "ai"  # materiał usunięto z biblioteki: ujęcie AI zamiast niego
-    body = _clip_body(item, scene["visual"], scene["duration"])
-    model = CLIP_MODEL[production.settings_for(session, brand.id).video_quality]
+    quality = production.settings_for(session, brand.id).video_quality
+    model = (FRAME_MODEL if tools.painter else CLIP_MODEL)[quality]
+    clips = tools.clips
     try:
         costs.ensure_budget(session, brand.id)
+        frame, frame_url = _frame(session, brand, item, index, scene["visual"], tools, base) if tools.painter else ("", "")
+        body = _clip_body(item, scene["visual"], scene["duration"], frame_url)
         price = clips.estimate(model, body)
         url = clips.generate(model, body, idempotency_key=f"studio-{video.id}-{index}-{now():%Y%m%d%H%M%S}")
         name = f"ujecie-{index + 1}-{now():%Y%m%d%H%M%S}.mp4"
@@ -426,7 +474,7 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
         for old in base.glob(f"ujecie-{index + 1}-*.mp4"):
             if old.name != name:
                 old.unlink()
-        _update_scene(session, video, index, source="ai", clip_file=name, status="done", error="")
+        _update_scene(session, video, index, source="ai", clip_file=name, frame_file=frame, status="done", error="")
     except (AIError, costs.BudgetExceeded) as error:
         if isinstance(error, AIError) and error.diagnostics:
             diagnostics.save(context.log_dir, "wideo", error.diagnostics)

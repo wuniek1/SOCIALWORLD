@@ -470,7 +470,8 @@ function Video({ brandId, item, act, quality, onQuality }: {
         <div>
           <h3>Wideo</h3>
           <p className="muted">
-            Reżyser wideo planuje ujęcia, ElevenLabs nagrywa lektora i muzykę, Higgsfield (Kling 3.0) tworzy klipy,
+            Reżyser wideo planuje ujęcia, OpenAI tworzy kadr każdej sceny w stylu marki (wzorce z Brandingu),
+            ElevenLabs nagrywa lektora i muzykę, Higgsfield (Kling 3.0) ożywia kadry,
             a Studio montuje rolkę z napisami i logo. Przed każdym płatnym zleceniem zobaczysz wycenę. Poprawka
             jednej sceny nie generuje ponownie pozostałych.
           </p>
@@ -548,24 +549,30 @@ function Video({ brandId, item, act, quality, onQuality }: {
       {video && video.scenes.length > 0 && (
         <ol className="video-scenes">
           {video.scenes.map((scene) => (
-            <li key={scene.index}>
-              <div>
-                <strong>Scena {scene.index + 1}</strong>
-                {scene.duration > 0 && <span className="muted"> · {scene.duration.toFixed(1).replace(".", ",")} s</span>}
-                <span className="muted"> · {scene.source === "material" ? "materiał z biblioteki" : "klip AI"}</span>
-                {scene.status === "done" && <Badge tone="ok">Gotowe</Badge>}
-                {scene.status === "failed" && <Badge tone="error">Błąd</Badge>}
-              </div>
-              {scene.voice && <p>„{scene.voice}”</p>}
-              <p className="muted">{scene.visual}</p>
-              {scene.error && <p className="status-error">{scene.error}</p>}
-              {!busy && !offer && scene.status !== "pending" && (
-                <Button variant="quiet" disabled={pricing}
-                  onClick={() => price(`Scena ${scene.index + 1}`, `/scenes/${scene.index}/again`, "clip", scene.index)}>
-                  {scene.status === "failed" ? "Spróbuj ponownie"
-                    : scene.source === "material" ? "Zamień na klip AI" : "Nowe ujęcie"}
-                </Button>
+            <li key={scene.index} className={scene.frame ? "with-frame" : ""}>
+              {scene.frame && (
+                <img className="scene-frame" src={api.frameUrl(brandId, item.id, scene.index, video.updated_at)}
+                  alt={`Kadr sceny ${scene.index + 1}`} />
               )}
+              <div className="scene-body">
+                <div>
+                  <strong>Scena {scene.index + 1}</strong>
+                  {scene.duration > 0 && <span className="muted"> · {scene.duration.toFixed(1).replace(".", ",")} s</span>}
+                  <span className="muted"> · {scene.source === "material" ? "materiał z biblioteki" : "klip AI"}</span>
+                  {scene.status === "done" && <Badge tone="ok">Gotowe</Badge>}
+                  {scene.status === "failed" && <Badge tone="error">Błąd</Badge>}
+                </div>
+                {scene.voice && <p>„{scene.voice}”</p>}
+                <p className="muted">{scene.visual}</p>
+                {scene.error && <p className="status-error">{scene.error}</p>}
+                {!busy && !offer && scene.status !== "pending" && (
+                  <Button variant="quiet" disabled={pricing}
+                    onClick={() => price(`Scena ${scene.index + 1}`, `/scenes/${scene.index}/again`, "clip", scene.index)}>
+                    {scene.status === "failed" ? "Spróbuj ponownie"
+                      : scene.source === "material" ? "Zamień na klip AI" : "Nowe ujęcie"}
+                  </Button>
+                )}
+              </div>
             </li>
           ))}
         </ol>

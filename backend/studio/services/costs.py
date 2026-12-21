@@ -23,6 +23,7 @@ PURPOSES = {
     "production_art": "Grafiki: opisy obrazów",
     "production_image": "Grafiki: obrazy",
     "video_plan": "Wideo: plan ujęć",
+    "video_frame": "Wideo: kadry w stylu marki",
     "video_voice": "Wideo: lektor",
     "video_clip": "Wideo: klipy AI",
     "video_music": "Wideo: muzyka",

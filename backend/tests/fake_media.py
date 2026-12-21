@@ -1,15 +1,19 @@
 """Atrapy Higgsfield (klipy wideo) i ElevenLabs (lektor, muzyka, głosy). Pliki tworzy prawdziwy ffmpeg."""
 
 import base64
+import io
 import json
 import subprocess
 from functools import cache
 
 import httpx
+from PIL import Image
 
 from studio.services import montage
 
 CLIP_HOST = "cdn.higgsfield.test"
+STORAGE_HOST = "storage.higgsfield.test"
+uploads: list[dict] = []
 CHAR_SECONDS = 0.05
 higgsfield_calls: list[dict] = []
 elevenlabs_calls: list[dict] = []
@@ -24,6 +28,13 @@ def clip_bytes() -> bytes:
                            "-movflags", "frag_keyframe+empty_moov", "pipe:1"], capture_output=True, check=True).stdout
 
 
+def photo() -> bytes:
+    """Zdjęcie PNG, np. wzorzec stylu marki."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (600, 400), (200, 150, 90)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
 @cache
 def tone(seconds: float) -> bytes:
     return subprocess.run([montage.ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i",
@@ -34,11 +45,22 @@ def tone(seconds: float) -> bytes:
 def higgsfield(request: httpx.Request) -> httpx.Response:
     if request.url.host == CLIP_HOST:
         return httpx.Response(200, content=clip_bytes())
+    if request.url.host == STORAGE_HOST:
+        assert "authorization" not in request.headers  # klucz nie trafia do magazynu plików
+        uploads.append({"type": request.headers["content-type"], "size": len(request.content)})
+        return httpx.Response(200)
     if request.headers.get("authorization") != "Key hf-id:hf-secret":
         return httpx.Response(401, json={"detail": "Invalid credentials"})
     path = request.url.path
     if path.startswith("/estimate/"):
         return httpx.Response(200, json={"usd": 0.36})
+    if path == "/files/generate-upload-url":
+        name = f"kadr-{len(uploads) + 1}.png"
+        return httpx.Response(200, json={"upload_url": f"https://{STORAGE_HOST}/up/{name}?sig=x",
+                                         "public_url": f"https://{STORAGE_HOST}/{name}",
+                                         "content_type": json.loads(request.content)["content_type"],
+                                         "upload_headers": {"Content-Type": "image/png",
+                                                            "x-amz-tagging": "retention=temporary"}})
     if path.startswith("/requests/"):
         if clip_state["result"] == "nsfw":
             return httpx.Response(200, json={"status": "nsfw", "request_id": "r1", "error": None})

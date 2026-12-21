@@ -272,6 +272,19 @@ def video_file(item_id: int, brand: BrandDep, session: SessionDep, request: Requ
                         content_disposition_type="attachment" if download else "inline")
 
 
+@router.get("/{item_id}/video/scenes/{index}/frame")
+def scene_frame(item_id: int, index: int, brand: BrandDep, session: SessionDep, request: Request) -> FileResponse:
+    """Kadr w stylu marki, od którego zaczyna się ujęcie sceny."""
+    item = _item(session, brand.id, item_id)
+    current = video.video_of(session, item.id)
+    scenes = current.plan.get("scenes", []) if current else []
+    name = scenes[index].get("frame_file", "") if 0 <= index < len(scenes) else ""
+    path = video.folder(request.app.state.settings.data_dir, item) / name if name else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Ta scena nie ma kadru.")
+    return FileResponse(path, media_type="image/png")
+
+
 def _slug(text: str) -> str:
     table = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
     return re.sub(r"[^a-z0-9]+", "-", text.translate(table).lower()).strip("-")[:50] or "projekt"

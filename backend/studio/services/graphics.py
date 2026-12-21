@@ -339,6 +339,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int]) -> None:
             return
         painter = OpenAIClient(connected_secret(session, context.box, "openai"), http)
         fonts, logos = _brand_assets(session, context.data_dir, brand)
+        references = branding.style_references(context.data_dir, brand.id)
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
         size = target_size(item.format, item.platform)
@@ -346,7 +347,8 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int]) -> None:
             image.prompt = visuals[image.index] if image.index < len(visuals) else visuals[-1]
             try:
                 costs.ensure_budget(session, brand.id)
-                background, completion = painter.image(image.prompt, "1536x1024" if size[0] > size[1] else "1024x1536")
+                background, completion = painter.image(image.prompt, "1536x1024" if size[0] > size[1] else "1024x1536",
+                                                       references=references)
                 usage.record(session, brand.id, "graphic_designer", "production_image", completion)
                 _remove(base, image)
                 stamp = now().strftime("%Y%m%d%H%M%S")

@@ -82,6 +82,20 @@ class HiggsfieldClient:
             delay = min(delay * 1.5, 10.0)
         raise HiggsfieldError("Higgsfield nie skończył klipu w 20 minut. Spróbuj ponownie.")
 
+    def upload(self, content: bytes, content_type: str) -> str:
+        """Plik wejściowy (np. pierwszy kadr) do magazynu Higgsfield; zwraca publiczny adres dla modelu."""
+        slot = self._call("POST", "files/generate-upload-url", {"content_type": content_type})
+        try:
+            # Do adresu magazynu nie wysyłamy klucza Higgsfield: tylko nagłówki, które wskazało API.
+            response = self._http.put(slot["upload_url"], content=content, headers=slot.get("upload_headers") or
+                                      {"Content-Type": content_type}, timeout=httpx.Timeout(120.0))
+        except httpx.HTTPError as error:
+            raise HiggsfieldError("Nie udało się wysłać kadru do Higgsfield. Sprawdź internet.") from error
+        if not response.is_success:
+            raise HiggsfieldError(f"Higgsfield nie przyjął kadru (kod {response.status_code}).",
+                                  f"PUT upload\nstatus: {response.status_code}\nodpowiedź: {response.text[:1000]}")
+        return slot["public_url"]
+
     def download(self, url: str) -> bytes:
         try:
             response = self._http.get(url, timeout=httpx.Timeout(300.0), follow_redirects=True)

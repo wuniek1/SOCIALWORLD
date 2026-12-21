@@ -80,3 +80,25 @@ def test_report_pdf_shows_logo(connect, brand, tmp_path):
     path = tmp_path / "raport.pdf"
     path.write_bytes(client.get(f"/api/brands/{brand['id']}/reports/{report['id']}/pdf").content)
     assert PdfReader(path).pages[0].images
+
+
+def test_visual_style_with_reference_images(client, brand):
+    view = client.put(f"{url(brand)}/style-note", json={"note": "  Ciepłe, naturalne światło. Bez neonów.  "}).json()
+    assert view["style"] == {"note": "Ciepłe, naturalne światło. Bez neonów.", "images": [], "max_images": 8}
+    with Session(client.app.state.engine) as session:
+        prompt = system_prompt(session, session.get(Brand, brand["id"]), "graphic_designer")
+    assert "Styl wizualny (obowiązuje w każdej grafice i ujęciu wideo): Ciepłe, naturalne światło." in prompt
+
+    for _ in range(8):
+        view = client.post(f"{url(brand)}/style-images", files={"file": ("wzor.png", png(3000, 2000), "image/png")}).json()
+    names = view["style"]["images"]
+    assert len(names) == 8 and all(name.startswith("styl-") and name.endswith(".jpg") for name in names)
+    stored = Image.open(io.BytesIO(client.get(f"{url(brand)}/style-images/{names[0]}").content))
+    assert stored.format == "JPEG" and stored.size == (1536, 1024)
+    full = client.post(f"{url(brand)}/style-images", files={"file": ("wzor.png", png(), "image/png")})
+    assert full.status_code == 422 and "8 wzorców" in full.json()["detail"]
+    assert client.post(f"{url(brand)}/style-images", files={"file": ("x.png", b"nie obraz", "image/png")}).status_code == 422
+    assert client.get(f"{url(brand)}/style-images/..%2Fbrand.json").status_code == 404
+
+    view = client.delete(f"{url(brand)}/style-images/{names[0]}").json()
+    assert names[0] not in view["style"]["images"] and len(view["style"]["images"]) == 7
