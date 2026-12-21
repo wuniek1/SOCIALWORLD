@@ -194,6 +194,12 @@ export const api = {
   setVideoQuality: (id: string, quality: VideoQuality) =>
     request<ProductionOverview>(`/api/brands/${id}/production/settings/video-quality`,
       json("PUT", { video_quality: quality })),
+  saveLayout: (id: string, style: string) =>
+    request<Branding>(`/api/brands/${id}/branding/layout`, json("PUT", { style })),
+  layoutPreviewUrl: (id: string, layout: string, version: string) =>
+    `/api/brands/${id}/branding/layout-preview/${layout}?v=${encodeURIComponent(version)}`,
+  recomposeImages: (id: string, item: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/recompose`, json("POST")),
   saveCaptionStyle: (id: string, style: string) =>
     request<Branding>(`/api/brands/${id}/branding/caption-style`, json("PUT", { style })),
   captionPreviewUrl: (id: string, style: string, version: string) =>

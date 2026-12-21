@@ -291,6 +291,7 @@ class BrandKit(SQLModel, table=True):
     voice_name: str = ""
     style_note: str = ""
     caption_style: str = "highlight"  # styl napisów w rolkach: klucz z montage.CAPTION_STYLES
+    graphic_layout: str = "panel"  # układ grafik: klucz z graphics.LAYOUTS
 
 
 class MediaAsset(SQLModel, table=True):

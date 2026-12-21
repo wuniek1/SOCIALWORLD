@@ -5,9 +5,10 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
+from studio.catalog.layouts import LAYOUTS
 from studio.models import now
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import branding
+from studio.services import branding, graphics
 from studio.services.branding import BrandingError
 from studio.services.elevenlabs import ElevenLabsClient, ElevenLabsError
 from studio.services.montage import CAPTION_STYLES
@@ -21,7 +22,7 @@ class StyleIn(BaseModel):
     body_font: str = Field(default="", max_length=60)
 
 
-class CaptionStyleIn(BaseModel):
+class StyleChoiceIn(BaseModel):
     style: str = Field(max_length=20)
 
 
@@ -173,7 +174,7 @@ def delete_style_image(name: str, brand: BrandDep, session: SessionDep, request:
 
 
 @router.put("/caption-style")
-def save_caption_style(data: CaptionStyleIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+def save_caption_style(data: StyleChoiceIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
     if data.style not in CAPTION_STYLES:
         raise HTTPException(422, "Nie ma takiego stylu napisów.")
     kit = branding.kit_of(session, brand.id)
@@ -190,3 +191,22 @@ def caption_preview(style: str, brand: BrandDep, session: SessionDep, request: R
     except BrandingError as error:
         raise HTTPException(404, str(error)) from error
     return Response(content, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
+@router.put("/layout")
+def save_layout(data: StyleChoiceIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    if data.style not in LAYOUTS:
+        raise HTTPException(422, "Nie ma takiego układu grafik.")
+    kit = branding.kit_of(session, brand.id)
+    kit.graphic_layout = data.style
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.get("/layout-preview/{layout}")
+def layout_preview(layout: str, brand: BrandDep, session: SessionDep, request: Request) -> Response:
+    if layout not in LAYOUTS:
+        raise HTTPException(404, "Nie ma takiego układu grafik.")
+    return Response(graphics.layout_preview(session, _data(request), brand, layout), media_type="image/png",
+                    headers={"Cache-Control": "no-cache"})

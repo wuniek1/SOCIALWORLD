@@ -180,6 +180,15 @@ def make_images(item_id: int, brand: BrandDep, session: SessionDep, request: Req
     return _with_images(session, item)
 
 
+@router.post("/{item_id}/images/recompose")
+def recompose_images(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Nakłada tekst na istniejące tła w aktualnym układzie i kolorach marki (bez kosztów)."""
+    item = _item(session, brand.id, item_id)
+    graphics.recompose(session, request.app.state.settings.data_dir, item)
+    session.expire_all()
+    return _with_images(session, session.get(ProductionItem, item.id))
+
+
 @router.post("/{item_id}/images/{image_id}/again", status_code=status.HTTP_202_ACCEPTED)
 def make_image_again(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request,
                      data: VisualIn | None = None) -> dict:

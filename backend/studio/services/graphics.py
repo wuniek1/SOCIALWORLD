@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import Field
 from sqlmodel import Session, col, select
 
+from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
 from studio.models import Brand, ProductionImage, ProductionItem, now
 from studio.services import branding, costs, diagnostics, llm, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
@@ -158,75 +159,162 @@ def _logo(logos: dict[str, Path | None], dark_panel: bool, box: tuple[int, int])
     return mark
 
 
+@dataclass(frozen=True)
+class Safe:
+    """Marginesy, których nie zasłaniają przyciski i opisy aplikacji, w pikselach."""
+
+    top: int
+    right: int
+    bottom: int
+    left: int
+
+
+def safe_area(size: tuple[int, int]) -> Safe:
+    width, height = size
+    margin = round(width * 0.07)
+    if height / width > 1.6:  # pion 9:16: zakładki u góry, opis u dołu, przyciski po prawej
+        return Safe(round(height * 0.12), round(width * 0.16), round(height * 0.2), margin)
+    return Safe(margin, margin, margin, margin)
+
+
+@dataclass
+class _Block:
+    head_font: ImageFont.FreeTypeFont
+    head_lines: list[str]
+    body_font: ImageFont.FreeTypeFont | None
+    body_lines: list[str]
+    gap: int
+
+    def height(self, draw: ImageDraw.ImageDraw) -> int:
+        lines = [(line, self.head_font) for line in self.head_lines] + \
+            [(line, self.body_font) for line in self.body_lines]
+        return sum(draw.textbbox((0, 0), line, font=font)[3] + self.gap for line, font in lines) + \
+            (self.gap if self.body_lines else 0)
+
+    def draw(self, draw: ImageDraw.ImageDraw, x: int, y: int, width: int, ink: tuple, center: bool = False) -> int:
+        for lines, font, alpha in ((self.head_lines, self.head_font, 255), (self.body_lines, self.body_font, 235)):
+            for line in lines:
+                left = x + (width - draw.textlength(line, font=font)) / 2 if center else x
+                draw.text((left, y), line, font=font, fill=(*ink, alpha))
+                y += draw.textbbox((0, 0), line, font=font)[3] + self.gap
+            y += self.gap if lines is self.head_lines and self.body_lines else 0
+        return y
+
+
+def _block(draw, card: Card, fonts: dict[str, Path | None], width: int, size: tuple[int, int], scale: float = 1.0,
+           head_lines: int = 3, uppercase: bool = False) -> _Block:
+    """Nagłówek i treść dopasowane do szerokości; miniatura (poziom) mieści tylko nagłówek."""
+    landscape = size[0] > size[1]
+    headline = card.headline.upper() if uppercase else card.headline
+    head_font, heads = _fit(draw, headline, fonts.get("heading"), "DMSans-Bold.ttf",
+                            round(size[0] * (0.06 if landscape else 0.075) * scale), width, head_lines)
+    body_font, bodies = (None, []) if landscape or not card.body else _fit(
+        draw, card.body, fonts.get("body"), "DMSans-Regular.ttf", round(size[0] * 0.04), width, 5)
+    return _Block(head_font, heads, body_font, bodies, round(size[1] * 0.012))
+
+
 def compose(background: bytes, size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path | None],
-            logos: dict[str, Path | None]) -> bytes:
-    """Gotowa grafika PNG: tło przycięte do rozmiaru, panel w kolorze marki z tekstem i logo, numer slajdu."""
+            logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT) -> bytes:
+    """Gotowa grafika PNG w układzie marki: tło przycięte do rozmiaru, tekst fontem marki, akcent, logo i numer
+    slajdu, poza strefami zasłanianymi przez aplikacje serwisów."""
     with Image.open(io.BytesIO(background)) as source:
         picture = _cover(source.convert("RGB"), size).convert("RGBA")
     width, height = size
-    margin = round(width * 0.07)
-    gap = round(height * 0.012)
+    safe = safe_area(size)
     primary = _rgb(brand.colors.get("primary", ""), "#1F3A2E")
     accent = _rgb(brand.colors.get("accent", ""), "#E0A84B")
-    dark_panel = _luminance(primary) < 0.4
-    ink = (255, 255, 255) if dark_panel else (20, 24, 30)
-    landscape = width > height
-    # W pionowym wideo dół ekranu zasłaniają opis i przyciski aplikacji: tekst musi być powyżej.
-    safe_bottom = round(height * 0.16) if height / width > 1.6 else 0
-
+    dark = _luminance(primary) < 0.4
     overlay = Image.new("RGBA", size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    logo = _logo(logos, dark_panel, (round(width * 0.22), round(height * (0.08 if landscape else 0.05))))
-    if card.headline or card.body:
-        text_width = width - 2 * margin
-        head_font, head_lines = _fit(draw, card.headline, fonts.get("heading"), "DMSans-Bold.ttf",
-                                     round(width * (0.06 if landscape else 0.075)), text_width, 2 if landscape else 3)
-        body_font, body_lines = (None, []) if landscape or not card.body else _fit(
-            draw, card.body, fonts.get("body"), "DMSans-Regular.ttf", round(width * 0.04), text_width, 5)
+    text_width = width - safe.left - safe.right
+    bar = (round(width * 0.12), max(6, round(height * 0.006)))
+    landscape = width > height
+    logo_box = (round(width * 0.22), round(height * (0.08 if landscape else 0.05)))
+    has_text = bool(card.headline or card.body)
+    layout = layout if layout in LAYOUTS else DEFAULT_LAYOUT
+    lines = 2 if landscape else 3
+    counter_font = _font(fonts.get("body"), "DMSans-Bold.ttf", round(width * 0.03))
+    counter_box = draw.textbbox((0, 0), card.counter, font=counter_font) if card.counter else (0, 0, 0, 0)
+    below_counter = safe.top + (counter_box[3] + 16 + round(height * 0.02) if card.counter else 0)
 
-        def line_height(line: str, font: ImageFont.FreeTypeFont) -> int:
-            return draw.textbbox((0, 0), line, font=font)[3]
-
+    if not has_text:
+        logo = _logo(logos, True, logo_box)
+        logo_position = (safe.left, safe.top) if logo else None
+    elif layout == "editorial":
+        shade = Image.linear_gradient("L").rotate(180).resize((width, round(height * 0.65)))
+        overlay.paste(Image.new("RGBA", shade.size, (0, 0, 0, 255)), (0, 0), shade.point(lambda v: v * 0.8))
+        logo = _logo(logos, True, logo_box)
+        logo_position = (safe.left, safe.top) if logo else None
+        y = max(below_counter, safe.top + (logo.height + round(height * 0.02) if logo else 0))
+        block = _block(draw, card, fonts, text_width, size, scale=1.2, head_lines=lines)
+        y = block.draw(draw, safe.left, y, text_width, (255, 255, 255))
+        draw.rectangle((safe.left, y, safe.left + bar[0], y + bar[1]), fill=(*accent, 255))
+    elif layout == "statement":
+        overlay.paste(Image.new("RGBA", size, (*primary, 165)), (0, 0))
+        ink = (255, 255, 255) if dark else (20, 24, 30)
+        block = _block(draw, card, fonts, text_width, size, scale=1.35, head_lines=lines + 1, uppercase=True)
+        total = block.height(draw) + bar[1] * 4
+        y = safe.top + (height - safe.top - safe.bottom - total) // 2
+        center = safe.left + text_width // 2
+        draw.rectangle((center - bar[0] // 2, y, center + bar[0] // 2, y + bar[1]), fill=(*accent, 255))
+        block.draw(draw, safe.left, y + bar[1] * 4, text_width, ink, center=True)
+        logo = _logo(logos, dark, logo_box)
+        logo_position = (center - logo.width // 2, height - safe.bottom - logo.height) if logo else None
+    elif layout == "split":
+        ink = (255, 255, 255) if dark else (20, 24, 30)
+        logo = _logo(logos, dark, logo_box)
+        if landscape:  # miniatura: obraz po lewej, pole marki po prawej
+            split = round(width * 0.56)
+            draw.rectangle((split, 0, width, height), fill=(*primary, 255))
+            inner = width - split - safe.left - safe.right
+            block = _block(draw, card, fonts, inner, size, scale=0.85, head_lines=4)
+            y = (height - block.height(draw)) // 2
+            draw.rectangle((split + safe.left, y - bar[1] * 4, split + safe.left + bar[0], y - bar[1] * 3),
+                           fill=(*accent, 255))
+            block.draw(draw, split + safe.left, y, inner, ink)
+            logo_position = (split + safe.left, safe.top) if logo else None
+        else:
+            block = _block(draw, card, fonts, text_width, size, head_lines=lines)
+            split = min(round(height * 0.58), height - safe.bottom - block.height(draw) - round(height * 0.08))
+            draw.rectangle((0, split, width, height), fill=(*primary, 255))
+            draw.rectangle((safe.left, split + round(height * 0.035), safe.left + bar[0],
+                            split + round(height * 0.035) + bar[1]), fill=(*accent, 255))
+            block.draw(draw, safe.left, split + round(height * 0.06), text_width, ink)
+            logo_position = (width - safe.right - logo.width, split + round(height * 0.025)) if logo else None
+    else:  # panel
+        ink = (255, 255, 255) if dark else (20, 24, 30)
+        logo = _logo(logos, dark, logo_box)
+        block = _block(draw, card, fonts, text_width, size, head_lines=lines)
+        margin, gap = safe.left, round(height * 0.012)
         header = max(logo.height if logo else 0, 8)
-        text_height = sum(line_height(line, head_font) + gap for line in head_lines)
-        text_height += sum(line_height(line, body_font) + gap for line in body_lines) + (gap if body_lines else 0)
-        top = height - (margin // 2 + header + gap * 2 + text_height + margin + safe_bottom)
+        top = height - (margin // 2 + header + gap * 2 + block.height(draw) + margin + safe.bottom - margin)
         draw.rectangle((0, top, width, height), fill=(*primary, 232))
-        bar_y = top + margin // 2 + header // 2 - 4
-        draw.rectangle((margin, bar_y, margin + round(width * 0.12), bar_y + 8), fill=(*accent, 255))
-        y = top + margin // 2 + header + gap * 2
-        for line in head_lines:
-            draw.text((margin, y), line, font=head_font, fill=ink)
-            y += line_height(line, head_font) + gap
-        y += gap
-        for line in body_lines:
-            draw.text((margin, y), line, font=body_font, fill=(*ink, 235))
-            y += line_height(line, body_font) + gap
-        logo_position = (width - margin - logo.width, top + margin // 2) if logo else None
-    else:
-        logo_position = (margin, margin) if logo else None
+        bar_y = top + margin // 2 + header // 2 - bar[1] // 2
+        draw.rectangle((margin, bar_y, margin + bar[0], bar_y + bar[1]), fill=(*accent, 255))
+        block.draw(draw, margin, top + margin // 2 + header + gap * 2, text_width, ink)
+        logo_position = (width - safe.right - logo.width, top + margin // 2) if logo else None
+
     if card.counter:
-        counter_font = _font(fonts.get("body"), "DMSans-Bold.ttf", round(width * 0.03))
-        box = draw.textbbox((0, 0), card.counter, font=counter_font)
-        x, y = width - margin - box[2] - 24, margin
-        draw.rounded_rectangle((x, y, x + box[2] + 24, y + box[3] + 16), radius=12, fill=(*primary, 220))
-        draw.text((x + 12, y + 4), card.counter, font=counter_font, fill=ink)
+        x, y = width - safe.right - counter_box[2] - 24, safe.top
+        draw.rounded_rectangle((x, y, x + counter_box[2] + 24, y + counter_box[3] + 16), radius=12,
+                               fill=(*primary, 220))
+        draw.text((x + 12, y + 4), card.counter, font=counter_font, fill=(255, 255, 255) if dark else (20, 24, 30))
     picture = Image.alpha_composite(picture, overlay)
     if logo and logo_position:
-        picture.alpha_composite(logo, logo_position)
-
+        picture.alpha_composite(logo, (round(logo_position[0]), round(logo_position[1])))
     output = io.BytesIO()
     picture.convert("RGB").save(output, "PNG")
     return output.getvalue()
 
 
-def _brand_assets(session: Session, data_dir: Path, brand: Brand) -> tuple[dict, dict]:
+def _brand_assets(session: Session, data_dir: Path, brand: Brand) -> tuple[dict, dict, str]:
+    """Fonty, logo i układ grafik marki."""
     kit = branding.kit_of(session, brand.id)
     base = branding.folder(data_dir, brand.id)
     fonts = {role: base / getattr(kit, f"{role}_file") if getattr(kit, f"{role}_file") else None
              for role in branding.FONT_ROLES}
     logos = {kind: branding.logo_path(data_dir, brand.id, kind) for kind in ("main", "dark")}
-    return fonts, logos
+    return fonts, logos, kit.graphic_layout
 
 
 def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
@@ -235,7 +323,7 @@ def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
     if not images:
         return
     brand = session.get(Brand, item.brand_id)
-    fonts, logos = _brand_assets(session, data_dir, brand)
+    fonts, logos, layout = _brand_assets(session, data_dir, brand)
     cards = cards_of(item)
     base = folder(data_dir, item)
     for image in images:
@@ -245,7 +333,7 @@ def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
             continue
         background = (base / image.background).read_bytes()
         (base / image.image).write_bytes(compose(background, target_size(item.format, item.platform),
-                                                 cards[image.index], brand, fonts, logos))
+                                                 cards[image.index], brand, fonts, logos, layout))
         image.updated_at = now()
         session.add(image)
     session.commit()
@@ -266,7 +354,7 @@ def remove_all(session: Session, data_dir: Path, item: ProductionItem) -> None:
 # --- generowanie ---------------------------------------------------------------------------------------------
 
 
-def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand) -> str:
+def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: str = DEFAULT_LAYOUT) -> str:
     colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items())
     slides = "\n".join(f"{i}. {card.headline} – {card.body}".strip(" –") or f"{i}. (zdjęcie bez tekstu)"
                        for i, card in enumerate(cards, 1))
@@ -280,7 +368,7 @@ Kolory marki: {colors or 'brak'}.
 Zasady dla każdego opisu (visual):
 - fotograficzna albo ilustracyjna scena pasująca do tekstu danej grafiki, w stylu spójnym dla całej serii;
 - żadnych napisów, liter, cyfr, logo ani znaków wodnych na obrazie;
-- spokojna dolna część kadru (ok. 40%) bez ważnych elementów, bo tam pojawi się tekst;
+- {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area};
 - kolorystyka zgodna z kolorami marki; bez rozpoznawalnych osób publicznych i bez twarzy dzieci."""
 
 
@@ -343,7 +431,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
             session.commit()
             return
         painter = OpenAIClient(connected_secret(session, context.box, "openai"), http)
-        fonts, logos = _brand_assets(session, context.data_dir, brand)
+        fonts, logos, layout = _brand_assets(session, context.data_dir, brand)
         references = branding.style_references(context.data_dir, brand.id)
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
@@ -360,7 +448,8 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
                 image.background = f"tlo-{image.index + 1}-{stamp}.png"
                 image.image = f"grafika-{image.index + 1}-{stamp}.png"
                 (base / image.background).write_bytes(background)
-                (base / image.image).write_bytes(compose(background, size, cards[image.index], brand, fonts, logos))
+                (base / image.image).write_bytes(compose(background, size, cards[image.index], brand, fonts, logos,
+                                                                  layout))
                 image.status, image.error = "done", ""
             except (AIError, costs.BudgetExceeded) as error:
                 if isinstance(error, AIError) and error.diagnostics:
@@ -380,7 +469,8 @@ def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: 
                    designer: Brain) -> list[str]:
     system = system_prompt(session, brand, "graphic_designer")
     try:
-        form, completion = designer.structured(system, art_prompt(item, cards, brand), "zapisz_obrazy",
+        layout = branding.kit_of(session, brand.id).graphic_layout
+        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout), "zapisz_obrazy",
                                              "Zapisuje opisy obrazów do wygenerowania.", ART_SCHEMA,
                                              ArtForm.model_validate)
     except StructuredError as error:
@@ -388,3 +478,23 @@ def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: 
         raise
     usage.record(session, brand.id, "graphic_designer", "production_art", completion)
     return [visual.visual for visual in form.images]
+
+
+PREVIEW_CARD = Card("3 błędy, przez które espresso jest kwaśne", "Za grubo zmielona kawa, za zimna woda i za krótki "
+                    "czas parzenia.", "1/5")
+
+
+def layout_preview(session: Session, data_dir: Path, brand: Brand, layout: str) -> bytes:
+    """Podgląd układu grafiki fontem, kolorami i logo marki na neutralnym tle."""
+    if layout not in LAYOUTS:
+        raise ValueError(layout)
+    fonts, logos, _ = _brand_assets(session, data_dir, brand)
+    backdrop = Image.linear_gradient("L").resize((1080, 1350)).convert("RGB")
+    backdrop = Image.blend(Image.new("RGB", (1080, 1350), (150, 120, 95)), backdrop, 0.45)
+    buffer = io.BytesIO()
+    backdrop.save(buffer, "PNG")
+    picture = Image.open(io.BytesIO(compose(buffer.getvalue(), (1080, 1350), PREVIEW_CARD, brand, fonts, logos, layout)))
+    picture.thumbnail((540, 675))
+    output = io.BytesIO()
+    picture.save(output, "PNG")
+    return output.getvalue()

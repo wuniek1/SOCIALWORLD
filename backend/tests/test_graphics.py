@@ -136,3 +136,44 @@ def test_visual_review_of_graphics_and_fix_with_new_prompt(ready, url):
     assert fake_openai.image_calls[-1]["prompt"] == "Dark moody espresso bar, low key light, empty lower third"
     assert len(fake_claude.requests) == asked  # bez nowego opisu od Grafika
     assert fixed["reviews"]["graphics"]["outdated"] is True
+
+
+def test_brand_layouts_preview_and_recompose_without_new_images(ready, url, brand):
+    from studio.catalog.layouts import LAYOUTS
+
+    client, item = ready
+    base = f"/api/brands/{brand['id']}/branding"
+    view = client.get(base).json()
+    assert view["graphic_layout"] == "panel" and [l["key"] for l in view["graphic_layouts"]] == list(LAYOUTS)
+    for key in LAYOUTS:
+        preview = client.get(f"{base}/layout-preview/{key}")
+        assert preview.headers["content-type"] == "image/png"
+        assert Image.open(io.BytesIO(preview.content)).size == (540, 675)
+    assert client.get(f"{base}/layout-preview/neon").status_code == 404
+    assert client.put(f"{base}/layout", json={"style": "neon"}).status_code == 422
+
+    images = client.post(f"{url}/{item['id']}/images").json()["images"]
+    before = picture(client, f"{url}/{item['id']}/images/{images[0]['id']}").tobytes()
+    assert client.put(f"{base}/layout", json={"style": "statement"}).json()["graphic_layout"] == "statement"
+    calls = len(fake_openai.image_calls)
+    redone = client.post(f"{url}/{item['id']}/images/recompose").json()["images"]
+    after = picture(client, f"{url}/{item['id']}/images/{redone[0]['id']}")
+    assert after.size == (1080, 1350) and after.tobytes() != before
+    assert len(fake_openai.image_calls) == calls  # nowy układ bez nowych, płatnych obrazów
+
+
+def test_every_layout_fits_every_size():
+    from studio.catalog.layouts import LAYOUTS
+    from studio.models import Brand
+    from studio.services import graphics
+
+    brand = Brand(id="b", name="Kawa", niche="kawa", colors={"primary": "#F4EDE4", "accent": "#C0392B"})
+    buffer = io.BytesIO()
+    Image.new("RGB", (1024, 1536), (90, 70, 50)).save(buffer, "PNG")
+    long = graphics.Card("Bardzo długi nagłówek " * 6, "Treść " * 60, "10/10")
+    for size in [(1080, 1350), (1080, 1920), (1280, 720)]:
+        for key in LAYOUTS:
+            result = graphics.compose(buffer.getvalue(), size, long, brand, {}, {}, key)
+            assert Image.open(io.BytesIO(result)).size == size
+    assert "górnej połowy kadru" in graphics.art_prompt(
+        type("Item", (), {"title": "T", "content": {}})(), [long], brand, "split")

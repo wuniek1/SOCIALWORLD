@@ -5,7 +5,7 @@ import { ColorsEditor } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
 import { Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
 import { useLoad } from "../useLoad";
-import type { Branding, FontRole, LogoKind, Voice } from "../types";
+import type { Branding, FontRole, LogoKind, StyleOption, Voice } from "../types";
 
 const LOGO_HINTS: Record<LogoKind, string> = {
   main: "Do raportów PDF, grafik i miniatur.",
@@ -34,6 +34,7 @@ export function BrandingPage() {
         </div>
       </section>
       <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />
+      <GraphicLayouts brandId={brand.id} branding={data} onChange={setData} />
       <CaptionStyles brandId={brand.id} branding={data} onChange={setData} />
       <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
       <section>
@@ -305,17 +306,19 @@ function VisualStyle({ brandId, style, onChange }: {
   );
 }
 
-function CaptionStyles({ brandId, branding, onChange }: {
-  brandId: string; branding: Branding; onChange: (b: Branding) => void;
+type ChoiceProps = { brandId: string; branding: Branding; onChange: (b: Branding) => void };
+
+/** Wybór jednego z gotowych stylów marki z podglądem rysowanym fontem, kolorami i logo marki. */
+function StyleChoice({ title, lead, options, current, preview, save, onChange, wide }: {
+  title: string; lead: string; options: StyleOption[]; current: string; preview: (key: string) => string;
+  save: (key: string) => Promise<Branding>; onChange: (b: Branding) => void; wide?: boolean;
 }) {
   const [error, setError] = useState("");
-  // Podgląd zależy od fontu nagłówków i kolorów marki: po ich zmianie obrazki wczytują się na nowo.
-  const version = [branding.colors.primary, branding.colors.accent, ...branding.fonts.map((f) => f.name)].join("|");
 
-  async function choose(style: string) {
+  async function choose(key: string) {
     setError("");
     try {
-      onChange(await api.saveCaptionStyle(brandId, style));
+      onChange(await save(key));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -323,26 +326,45 @@ function CaptionStyles({ brandId, branding, onChange }: {
 
   return (
     <section>
-      <h2 className="section-title">Napisy w rolkach</h2>
-      <p className="muted">
-        Styl obowiązuje we wszystkich rolkach marki: napisy pojawiają się słowo po słowie razem z lektorem, fontem
-        nagłówków i kolorami marki, z zapasem na przyciski serwisu po prawej. Zmiana stylu w gotowej rolce: „Zmontuj
-        ponownie” (bez kosztów).
-      </p>
-      <div className="caption-styles" role="radiogroup" aria-label="Styl napisów">
-        {branding.caption_styles.map((style) => {
-          const on = style.key === branding.caption_style;
+      <h2 className="section-title">{title}</h2>
+      <p className="muted">{lead}</p>
+      <div className={`style-choices${wide ? " style-choices-wide" : ""}`} role="radiogroup" aria-label={title}>
+        {options.map((option) => {
+          const on = option.key === current;
           return (
-            <button key={style.key} type="button" role="radio" aria-checked={on}
-              className={`card caption-style${on ? " caption-style-on" : ""}`} onClick={() => choose(style.key)}>
-              <img src={api.captionPreviewUrl(brandId, style.key, version)} alt={`Podgląd stylu ${style.label}`} />
-              <strong>{style.label}{on && " ✓"}</strong>
-              <span className="muted">{style.description}</span>
+            <button key={option.key} type="button" role="radio" aria-checked={on}
+              className={`card style-choice${on ? " style-choice-on" : ""}`} onClick={() => choose(option.key)}>
+              <img src={preview(option.key)} alt={`Podgląd: ${option.label}`} />
+              <strong>{option.label}{on && " ✓"}</strong>
+              <span className="muted">{option.description}</span>
             </button>
           );
         })}
       </div>
       {error && <ErrorNotice message={error} />}
     </section>
+  );
+}
+
+// Podgląd zależy od fontów, kolorów i logo marki: po ich zmianie obrazki wczytują się na nowo.
+const previewVersion = (branding: Branding) =>
+  [branding.colors.primary, branding.colors.accent, ...branding.fonts.map((f) => f.name),
+    ...branding.logos.map((l) => String(l.present))].join("|");
+
+function GraphicLayouts({ brandId, branding, onChange }: ChoiceProps) {
+  return (
+    <StyleChoice title="Układ grafik" options={branding.graphic_layouts} current={branding.graphic_layout}
+      lead="Układ obowiązuje we wszystkich grafikach marki: karuzelach, okładkach i miniaturach. Tekst omija strefy zasłaniane przez aplikacje serwisów. Nowy układ w gotowych grafikach: w projekcie „Zastosuj układ marki” (bez kosztów)."
+      preview={(key) => api.layoutPreviewUrl(brandId, key, previewVersion(branding))}
+      save={(key) => api.saveLayout(brandId, key)} onChange={onChange} />
+  );
+}
+
+function CaptionStyles({ brandId, branding, onChange }: ChoiceProps) {
+  return (
+    <StyleChoice title="Napisy w rolkach" options={branding.caption_styles} current={branding.caption_style} wide
+      lead="Styl obowiązuje we wszystkich rolkach marki: napisy pojawiają się słowo po słowie razem z lektorem, fontem nagłówków i kolorami marki, z zapasem na przyciski serwisu po prawej. Zmiana stylu w gotowej rolce: „Zmontuj ponownie” (bez kosztów)."
+      preview={(key) => api.captionPreviewUrl(brandId, key, previewVersion(branding))}
+      save={(key) => api.saveCaptionStyle(brandId, key)} onChange={onChange} />
   );
 }

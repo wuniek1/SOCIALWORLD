@@ -505,7 +505,8 @@ td a { font-weight: 600; }
 .chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; font: inherit; }
 .chip-on { background: var(--accent); color: #fff; border-color: transparent; }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
-.caption-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.75rem; }
-.caption-style { display: grid; gap: 0.4rem; text-align: left; font: inherit; cursor: pointer; padding: 0.75rem; }
-.caption-style img { width: 100%; border-radius: 6px; display: block; }
-.caption-style-on { outline: 2px solid var(--accent); }
+.style-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.75rem; }
+.style-choices-wide { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.style-choice { display: grid; gap: 0.4rem; align-content: start; text-align: left; font: inherit; cursor: pointer; padding: 0.75rem; }
+.style-choice img { width: 100%; border-radius: 6px; display: block; }
+.style-choice-on { outline: 2px solid var(--accent); }

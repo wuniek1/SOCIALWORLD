@@ -394,6 +394,11 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
         </div>
         <div className="row">
           {done > 0 && <a className="button button-secondary" href={api.imagesZipUrl(brandId, item.id)}>Pobierz wszystkie (ZIP)</a>}
+          {done > 0 && !busy && (
+            <Button variant="quiet" onClick={() => act(() => api.recomposeImages(brandId, item.id))}>
+              Zastosuj układ marki
+            </Button>
+          )}
           {missing > 0 && !busy && (
             <Button onClick={() => act(() => api.makeImages(brandId, item.id))}>
               {done === 0 ? `Przygotuj grafiki (${needed})` : `Przygotuj brakujące (${missing})`}
