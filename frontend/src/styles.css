@@ -346,3 +346,7 @@ td a { font-weight: 600; }
 .meter-exceeded span { background: var(--error); }
 .cost-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 2rem; }
 .price-input { width: 7rem; text-align: right; min-height: 44px; }
+.price-actions { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.price-ok, .price-error { margin: 0.25rem 0 0; font-size: 0.95rem; }
+.price-ok { color: var(--ok); }
+.price-error { color: var(--error); }

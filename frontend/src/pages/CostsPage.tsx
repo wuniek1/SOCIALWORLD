@@ -82,6 +82,12 @@ function Summary({ summary, editable, onChange }: SummaryProps) {
   );
 }
 
+/** Liczba wpisana z przecinkiem albo kropką; NaN, gdy to nie jest kwota (także puste pole i liczby ujemne). */
+function parseAmount(text: string): number {
+  const clean = text.trim().replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : NaN;
+}
+
 function stateOf(spent: number, budget: number | null): BudgetState {
   if (budget == null) return "no_limit";
   if (spent >= budget) return "exceeded";
@@ -99,8 +105,8 @@ function BrandBudget({ brand, editable, onSaved }: { brand: BrandRow; editable: 
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const amount = value.trim() === "" ? null : Number(value.replace(",", "."));
-    if (amount != null && (Number.isNaN(amount) || amount < 0)) return setError("Wpisz kwotę w dolarach, np. 20.");
+    const amount = value.trim() === "" ? null : parseAmount(value);
+    if (Number.isNaN(amount)) return setError("Wpisz kwotę w dolarach, np. 20.");
     setBusy(true);
     setError("");
     try {
@@ -183,7 +189,7 @@ function PriceTable({ onSaved }: { onSaved: () => void }) {
               <thead><tr><th>Pozycja</th><th>Za</th><th className="num">Cena (USD)</th><th /></tr></thead>
               <tbody>
                 {data.prices.map((price) => (
-                  <PriceEditor key={`${price.key}-${price.usd}`} price={price}
+                  <PriceEditor key={price.key} price={price}
                     onSaved={(list) => { setData(list); onSaved(); }} />
                 ))}
               </tbody>
@@ -197,30 +203,43 @@ function PriceTable({ onSaved }: { onSaved: () => void }) {
 
 function PriceEditor({ price, onSaved }: { price: PriceRow; onSaved: (list: PriceList) => void }) {
   const [value, setValue] = useState(decimalText(price.usd));
-  const [error, setError] = useState("");
-  const amount = Number(value.replace(",", "."));
-  const dirty = !Number.isNaN(amount) && amount !== price.usd;
+  const [message, setMessage] = useState({ text: "", error: false });
+  const [busy, setBusy] = useState(false);
+  const amount = parseAmount(value);
 
+  /** null przywraca cenę domyślną. */
   async function save(usd: number | null) {
-    setError("");
+    if (usd !== null && Number.isNaN(usd)) {
+      return setMessage({ text: "Wpisz samą liczbę, np. 4,5.", error: true });
+    }
+    setBusy(true);
     try {
-      onSaved(await api.setPrice(price.key, usd));
+      const list = await api.setPrice(price.key, usd);
+      setValue(decimalText(list.prices.find((p) => p.key === price.key)?.usd ?? null));
+      setMessage({ text: "Zapisano", error: false });
+      onSaved(list);
     } catch (e) {
-      setError((e as Error).message);
+      setMessage({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <tr>
-      <td>{price.label}{error && <ErrorNotice message={error} />}</td>
+      <td>{price.label}</td>
       <td className="muted">{price.unit}</td>
       <td className="num">
         <input className="price-input" inputMode="decimal" value={value} aria-label={`Cena: ${price.label}`}
-          onChange={(e) => setValue(e.target.value)} />
+          onChange={(e) => { setValue(e.target.value); setMessage({ text: "", error: false }); }}
+          onKeyDown={(e) => e.key === "Enter" && save(amount)} />
+        {message.text && <p className={message.error ? "price-error" : "price-ok"} role="status">{message.text}</p>}
       </td>
-      <td>
-        {dirty && <Button variant="secondary" onClick={() => save(amount)}>Zapisz</Button>}
-        {!dirty && price.changed && <Button variant="quiet" onClick={() => save(null)}>Przywróć {decimalText(price.default)}</Button>}
+      <td className="price-actions">
+        <Button variant="secondary" disabled={busy || amount === price.usd} onClick={() => save(amount)}>Zapisz</Button>
+        {price.changed && (
+          <Button variant="quiet" disabled={busy} onClick={() => save(null)}>Przywróć {decimalText(price.default)}</Button>
+        )}
       </td>
     </tr>
   );
