@@ -5,7 +5,7 @@ import { ColorsEditor } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
 import { Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
 import { useLoad } from "../useLoad";
-import type { Branding, FontRole, LogoKind } from "../types";
+import type { Branding, FontRole, LogoKind, Voice } from "../types";
 
 const LOGO_HINTS: Record<LogoKind, string> = {
   main: "Do raportów PDF, grafik i miniatur.",
@@ -44,6 +44,7 @@ export function BrandingPage() {
           ))}
         </div>
       </section>
+      <VoicePicker brandId={brand.id} current={data.voice} onChange={setData} />
     </>
   );
 }
@@ -183,5 +184,56 @@ function FontFile({ brandId, role, label, name, onChange }: FontProps) {
       </div>
       {error && <ErrorNotice message={error} />}
     </div>
+  );
+}
+
+function VoicePicker({ brandId, current, onChange }: {
+  brandId: string; current: Branding["voice"]; onChange: (b: Branding) => void;
+}) {
+  const [voices, setVoices] = useState<Voice[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function choose(id: string) {
+    const voice = voices?.find((v) => v.id === id);
+    run(async () => onChange(await api.saveVoice(brandId, { voice_id: id, voice_name: voice?.name ?? "" })));
+  }
+
+  return (
+    <section>
+      <h2 className="section-title">Głos lektora</h2>
+      <p className="muted">
+        Lektor rolek z ElevenLabs. Bez wyboru Studio użyje pierwszego głosu z Twojego konta.
+        Obecnie: <strong>{current.name || "pierwszy głos z konta"}</strong>.
+      </p>
+      {voices === null ? (
+        <Button variant="secondary" disabled={busy} onClick={() => run(async () => setVoices(await api.voices(brandId)))}>
+          {busy ? "Wczytuję…" : "Wybierz głos z ElevenLabs"}
+        </Button>
+      ) : (
+        <label className="field">
+          <span className="field-label">Głos</span>
+          <select value={current.id} disabled={busy} onChange={(e) => choose(e.target.value)}>
+            <option value="">Pierwszy głos z konta</option>
+            {voices.map((voice) => (
+              <option key={voice.id} value={voice.id}>{voice.name}{voice.description && ` – ${voice.description}`}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {error && <ErrorNotice message={error} />}
+    </section>
   );
 }

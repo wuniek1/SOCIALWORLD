@@ -220,7 +220,9 @@ export type Branding = {
   logos: { kind: LogoKind; label: string; present: boolean }[];
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
+  voice: { id: string; name: string };
 };
+export type Voice = { id: string; name: string; description: string };
 
 export type MediaKind = "image" | "video" | "audio" | "document";
 export type MediaAsset = {
@@ -339,11 +341,33 @@ export type ProductionItem = {
   auto_approved: boolean;
   updated_at: string;
   images: ProductionImage[];
+  video: ProductionVideo | null;
 };
+export type VideoScene = {
+  index: number;
+  voice: string;
+  visual: string;
+  source: "ai" | "material";
+  duration: number;
+  status: "pending" | "done" | "failed";
+  error: string;
+};
+export type ProductionVideo = {
+  id: number;
+  status: "generating" | "done" | "failed";
+  stage: string;
+  error: string;
+  scenes: VideoScene[];
+  duration: number;
+  ready: boolean;
+  updated_at: string;
+};
+export type VideoQuality = "std" | "pro";
 export type ProductionOverview = {
   items: ProductionItem[];
   waiting_topics: Topic[];
   approval: "manual" | "auto";
+  video_quality: VideoQuality;
   stats: { approved: number; without_changes: number };
 };
 export type ProjectInput = { title: string; brief: string; format: string; platform: string; topic_id?: number };

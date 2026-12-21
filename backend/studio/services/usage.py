@@ -29,3 +29,9 @@ def record_clients(session: Session, brand_id: str, purpose: str, youtube=None, 
     if apify is not None:
         for platform, count in apify.results.items():
             record_units(session, brand_id, "apify", purpose, count, model=platform)
+
+
+def record_usd(session: Session, brand_id: str, provider: str, purpose: str, usd: float, model: str = "") -> None:
+    """Zlecenie rozliczane przez dostawcę w dolarach (np. klip Higgsfield)."""
+    session.add(Usage(brand_id=brand_id, agent_key="", provider=provider, model=model, purpose=purpose, usd=usd))
+    session.commit()

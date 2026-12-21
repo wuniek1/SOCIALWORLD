@@ -22,8 +22,13 @@ PURPOSES = {
     "production_review": "Produkcja: kontrola",
     "production_art": "Grafiki: opisy obrazów",
     "production_image": "Grafiki: obrazy",
+    "video_plan": "Wideo: plan ujęć",
+    "video_voice": "Wideo: lektor",
+    "video_clip": "Wideo: klipy AI",
+    "video_music": "Wideo: muzyka",
 }
-PROVIDERS = {"anthropic": "Claude", "openai": "OpenAI", "apify": "Apify", "youtube": "YouTube"}
+PROVIDERS = {"anthropic": "Claude", "openai": "OpenAI", "apify": "Apify", "youtube": "YouTube",
+             "higgsfield": "Higgsfield", "elevenlabs": "ElevenLabs"}
 
 
 class BudgetExceeded(Exception):
@@ -37,11 +42,10 @@ def price_table(session: Session) -> dict[str, float]:
 
 
 def cost(usage: Usage, prices: dict[str, float]) -> float:
-    if usage.provider == "youtube":
-        return 0.0
-    if usage.provider == "apify":
-        return usage.units * prices.get(f"apify:{usage.model}", 0.0)
-    return (usage.input_tokens * prices.get(f"{usage.model}:input", 0.0)
+    """Koszt zapisu zużycia. usd to kwota podana przez dostawcę za zlecenie (Higgsfield)."""
+    if usage.provider in {"apify", "elevenlabs"}:
+        return usage.usd + usage.units * prices.get(f"{usage.provider}:{usage.model}", 0.0)
+    return (usage.usd + usage.input_tokens * prices.get(f"{usage.model}:input", 0.0)
             + usage.output_tokens * prices.get(f"{usage.model}:output", 0.0)
             + usage.web_searches * prices.get(f"{usage.provider}:web_search", 0.0))
 

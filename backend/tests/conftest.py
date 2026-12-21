@@ -43,7 +43,8 @@ def connect(client, monkeypatch):
     fake_youtube.install(client.app)
 
     def _connect(*providers):
-        keys = {"youtube": "AIza-good", "anthropic": "sk-ant-good", "openai": "sk-openai-good"}
+        keys = {"youtube": "AIza-good", "anthropic": "sk-ant-good", "openai": "sk-openai-good",
+                "higgsfield": "hf-id:hf-secret", "elevenlabs": "el-good-key"}
         for provider in providers:
             client.put(f"/api/integrations/{provider}", json={"secret": keys[provider]})
         return client

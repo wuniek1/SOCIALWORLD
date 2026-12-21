@@ -17,6 +17,7 @@ class Provider:
 
 CATEGORIES = {
     "ai": "Modele AI",
+    "media": "Wideo, głos i muzyka",
     "data": "Dane i analityka",
 }
 
@@ -29,6 +30,14 @@ PROVIDERS: tuple[Provider, ...] = (
              "Weryfikacja tematów i źródeł w sieci (GPT), druga opinia przy scenariuszach.",
              "Klucz API zaczynający się od sk-.",
              "https://platform.openai.com/api-keys"),
+    Provider("higgsfield", "Higgsfield", "media",
+             "Klipy wideo AI do rolek (Kling 3.0). Płatne w Higgsfield za udany klip, osobno od planu na higgsfield.ai.",
+             "Klucz API w postaci ID:SECRET z open.higgsfield.ai (API Keys). Wymaga doładowania salda API.",
+             "https://open.higgsfield.ai/api-keys"),
+    Provider("elevenlabs", "ElevenLabs", "media",
+             "Polski lektor do rolek i muzyka z licencją komercyjną. Płatne za znaki i minuty muzyki.",
+             "Klucz API z ustawień ElevenLabs (uprawnienia: Text to Speech, Voices, Music).",
+             "https://elevenlabs.io/app/settings/api-keys"),
     Provider("youtube", "YouTube", "data",
              "Wyszukiwanie filmów i statystyki publicznych kanałów.",
              "Klucz YouTube Data API v3 z Google Cloud.",

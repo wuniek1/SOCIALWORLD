@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production
+from studio.services import graphics, production, video
 from studio.services.jobs import JobError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/production", tags=["production"])
@@ -49,6 +49,10 @@ class ApprovalIn(BaseModel):
     approval: str = Field(pattern="^(manual|auto)$")
 
 
+class QualityIn(BaseModel):
+    video_quality: str = Field(pattern="^(std|pro)$")
+
+
 def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
     item = session.get(ProductionItem, item_id)
     if item is None or item.brand_id != brand_id:
@@ -57,7 +61,8 @@ def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
 
 
 def _with_images(session: SessionDep, item: ProductionItem) -> dict:
-    return {**item.model_dump(), "images": graphics.images_of(session, item.id)}
+    return {**item.model_dump(), "images": graphics.images_of(session, item.id),
+            "video": video.view(video.video_of(session, item.id))}
 
 
 def _overview(session: SessionDep, brand_id: str) -> dict:
@@ -65,6 +70,7 @@ def _overview(session: SessionDep, brand_id: str) -> dict:
         "items": [_with_images(session, item) for item in production.items_of(session, brand_id)],
         "waiting_topics": production.waiting_topics(session, brand_id),
         "approval": production.settings_for(session, brand_id).approval,
+        "video_quality": production.settings_for(session, brand_id).video_quality,
         "stats": production.approval_stats(session, brand_id),
     }
 
@@ -133,6 +139,10 @@ def delete(item_id: int, brand: BrandDep, session: SessionDep, request: Request)
     images = graphics.images_of(session, item.id)
     if item.status == "generating" or any(image.status == "generating" for image in images):
         raise HTTPException(409, "Agenci właśnie pracują nad tym materiałem. Poczekaj na wynik.")
+    current = video.video_of(session, item.id)
+    if current and current.status == "generating":
+        raise HTTPException(409, "Wideo właśnie powstaje. Poczekaj na wynik.")
+    video.remove_all(session, item)
     graphics.remove_all(session, request.app.state.settings.data_dir, item)
     session.delete(item)
     session.commit()
@@ -189,6 +199,59 @@ def images_zip(item_id: int, brand: BrandDep, session: SessionDep, request: Requ
     name = f"{_slug(item.title)}-grafiki.zip"
     return Response(buffer.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.put("/settings/video-quality")
+def set_video_quality(data: QualityIn, brand: BrandDep, session: SessionDep) -> dict:
+    settings = production.settings_for(session, brand.id)
+    settings.video_quality = data.video_quality
+    session.add(settings)
+    session.commit()
+    return _overview(session, brand.id)
+
+
+def _start_video(item_id: int, brand, session, request: Request, reset: str = "", scene: int | None = None) -> dict:
+    item = _item(session, brand.id, item_id)
+    try:
+        video.start(request.app.state.jobs, item.id, reset, scene)
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+    session.expire_all()
+    return _with_images(session, session.get(ProductionItem, item.id))
+
+
+@router.post("/{item_id}/video", status_code=status.HTTP_202_ACCEPTED)
+def make_video(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Przygotowuje wideo: tylko etapy, których jeszcze brakuje (po błędzie kończy od miejsca przerwania)."""
+    return _start_video(item_id, brand, session, request)
+
+
+@router.post("/{item_id}/video/scenes/{index}/again", status_code=status.HTTP_202_ACCEPTED)
+def make_scene_again(item_id: int, index: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _start_video(item_id, brand, session, request, "clip", index)
+
+
+@router.post("/{item_id}/video/voice/again", status_code=status.HTTP_202_ACCEPTED)
+def make_voice_again(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _start_video(item_id, brand, session, request, "voice")
+
+
+@router.post("/{item_id}/video/montage", status_code=status.HTTP_202_ACCEPTED)
+def make_montage_again(item_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _start_video(item_id, brand, session, request, "montage")
+
+
+@router.get("/{item_id}/video/file")
+def video_file(item_id: int, brand: BrandDep, session: SessionDep, request: Request,
+               download: bool = False) -> FileResponse:
+    item = _item(session, brand.id, item_id)
+    current = video.video_of(session, item.id)
+    path = video.folder(request.app.state.settings.data_dir, item) / current.video_file \
+        if current and current.video_file else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Wideo jeszcze nie jest gotowe.")
+    return FileResponse(path, media_type="video/mp4", filename=f"{_slug(item.title)}.mp4",
+                        content_disposition_type="attachment" if download else "inline")
 
 
 def _slug(text: str) -> str:

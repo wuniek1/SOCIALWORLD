@@ -1,0 +1,171 @@
+import subprocess
+
+import httpx
+import pytest
+from sqlmodel import Session, select
+
+from studio.models import ProductionVideo
+from studio.services import connections, montage
+from studio.services.video import timeline
+from tests import fake_claude, fake_media, fake_youtube
+
+
+@pytest.fixture
+def url(brand):
+    return f"/api/brands/{brand['id']}/production"
+
+
+@pytest.fixture
+def studio(connect, monkeypatch):
+    monkeypatch.setattr(fake_claude, "video_material", None)
+    monkeypatch.setitem(fake_media.clip_state, "result", "completed")
+    fake_media.higgsfield_calls.clear()
+    fake_media.elevenlabs_calls.clear()
+    return connect("anthropic", "higgsfield", "elevenlabs")
+
+
+def project(client, url):
+    return client.post(url, json={"title": "Kwaśne espresso", "format": "short_video", "platform": "instagram"}).json()
+
+
+def probe(path) -> str:
+    return subprocess.run([montage.ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True).stderr
+
+
+def test_integrations_check_keys(client):
+    assert {p["key"] for p in client.get("/api/catalog").json()["providers"]} >= {"higgsfield", "elevenlabs"}
+    def check(provider, secret):
+        return connections.check(provider, secret, httpx.Client(transport=httpx.MockTransport(fake_youtube.route)))
+
+    assert check("higgsfield", "hf-id:hf-secret").ok
+    assert not check("higgsfield", "zly:klucz").ok
+    assert check("elevenlabs", "el-good-key").ok
+
+
+def test_needs_video_project_and_keys(connect, url):
+    client = connect("anthropic")
+    graphics = client.post(url, json={"title": "Grafika", "format": "graphics", "platform": "instagram"}).json()
+    assert "krótkiego i długiego wideo" in client.post(f"{url}/{graphics['id']}/video").json()["detail"]
+    item = project(client, url)
+    assert "Podłącz ElevenLabs" in client.post(f"{url}/{item['id']}/video").json()["detail"]
+
+
+def test_full_reel_is_planned_voiced_generated_and_assembled(studio, url):
+    client = studio
+    item = project(client, url)
+    result = client.post(f"{url}/{item['id']}/video")
+    assert result.status_code == 202, result.text
+    reel = result.json()["video"]
+    assert reel["status"] == "done" and reel["ready"] and reel["stage"] == ""
+    assert [s["source"] for s in reel["scenes"]] == ["ai", "ai"]
+    assert all(s["duration"] >= 1.5 for s in reel["scenes"])
+
+    calls = fake_media.higgsfield_calls
+    assert [c["model"] for c in calls] == ["kling-video/v3.0/std/text-to-video"] * 2
+    assert calls[0]["body"]["aspect_ratio"] == "9:16" and calls[0]["body"]["sound"] == "off"
+    assert 3 <= calls[0]["body"]["duration"] <= 15 and calls[0]["body"]["prompt"].startswith("Close-up")
+    voice = next(c for c in fake_media.elevenlabs_calls if "with-timestamps" in c["path"])
+    assert voice["path"] == "/v1/text-to-speech/v-ola/with-timestamps"  # pierwszy głos z konta
+    assert voice["body"]["text"].startswith("Twoje espresso jest kwaśne?")
+    music = next(c for c in fake_media.elevenlabs_calls if c["path"] == "/v1/music")
+    assert music["body"]["force_instrumental"] is True and music["body"]["model_id"] == "music_v2_5"
+
+    response = client.get(f"{url}/{item['id']}/video/file")
+    assert response.headers["content-type"] == "video/mp4"
+    path = client.app.state.settings.data_dir / "reel.mp4"
+    path.write_bytes(response.content)
+    info = probe(path)
+    assert "1080x1920" in info and "h264" in info and "aac" in info
+
+    costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
+    assert costs["video_clip"] == pytest.approx(0.72)
+    assert costs["video_voice"] > 0 and costs["video_music"] > 0 and costs["video_plan"] > 0
+    note = client.get("/api/notifications").json()["items"][0]
+    assert note["title"] == "Wideo gotowe: Kwaśne espresso"
+
+
+def test_library_material_replaces_ai_clip(studio, url, brand, monkeypatch):
+    client = studio
+    asset = client.post(f"/api/brands/{brand['id']}/media",
+                        files={"file": ("ekspres.mp4", fake_media.clip_bytes(), "video/mp4")}).json()
+    monkeypatch.setattr(fake_claude, "video_material", asset["id"])
+    item = project(client, url)
+    reel = client.post(f"{url}/{item['id']}/video").json()["video"]
+    assert [s["source"] for s in reel["scenes"]] == ["ai", "material"] and reel["ready"]
+    assert len(fake_media.higgsfield_calls) == 1
+
+
+def test_scene_again_and_montage_reuse_paid_work(studio, url):
+    client = studio
+    item = project(client, url)
+    client.post(f"{url}/{item['id']}/video")
+    fake_media.elevenlabs_calls.clear()
+    fake_media.higgsfield_calls.clear()
+
+    again = client.post(f"{url}/{item['id']}/video/scenes/1/again").json()["video"]
+    assert again["ready"] and len(fake_media.higgsfield_calls) == 1 and fake_media.elevenlabs_calls == []
+    client.post(f"{url}/{item['id']}/video/montage")
+    assert len(fake_media.higgsfield_calls) == 1 and fake_media.elevenlabs_calls == []
+    client.post(f"{url}/{item['id']}/video/voice/again")
+    assert [c["path"] for c in fake_media.elevenlabs_calls] == ["/v1/text-to-speech/v-ola/with-timestamps"]
+    assert len(fake_media.higgsfield_calls) == 1
+    folder = client.app.state.settings.data_dir / "brands" / item["brand_id"] / "production" / str(item["id"]) / "wideo"
+    assert len(list(folder.glob("rolka-*.mp4"))) == 1 and len(list(folder.glob("ujecie-*.mp4"))) == 2
+
+
+def test_failed_clip_is_reported_and_resumed(studio, url, monkeypatch):
+    client = studio
+    item = project(client, url)
+    monkeypatch.setitem(fake_media.clip_state, "result", "nsfw")
+    reel = client.post(f"{url}/{item['id']}/video").json()["video"]
+    assert reel["status"] == "failed" and "Nie powstało 2 z 2 ujęć" in reel["error"]
+    assert all("filtr bezpieczeństwa" in s["error"] for s in reel["scenes"])
+    assert client.get("/api/notifications").json()["items"][0]["tone"] == "error"
+
+    monkeypatch.setitem(fake_media.clip_state, "result", "completed")
+    fake_media.elevenlabs_calls.clear()
+    resumed = client.post(f"{url}/{item['id']}/video").json()["video"]
+    assert resumed["ready"] and [c["path"] for c in fake_media.elevenlabs_calls] == ["/v1/music"]
+
+
+def test_no_balance_and_budget(studio, url, brand, monkeypatch):
+    client = studio
+    item = project(client, url)
+    monkeypatch.setitem(fake_media.clip_state, "result", "broke")
+    reel = client.post(f"{url}/{item['id']}/video").json()["video"]
+    assert "Za mało środków na koncie API Higgsfield" in reel["scenes"][0]["error"]
+    client.put(f"/api/brands/{brand['id']}/budget", json={"monthly_usd": 0})
+    assert "budżet" in client.post(f"{url}/{item['id']}/video").json()["detail"]
+
+
+def test_pro_quality_and_brand_voice(studio, url, brand):
+    client = studio
+    voices = client.get(f"/api/brands/{brand['id']}/branding/voices").json()
+    assert [v["name"] for v in voices] == ["Ola", "Adam"]
+    client.put(f"/api/brands/{brand['id']}/branding/voice", json={"voice_id": "v-adam", "voice_name": "Adam"})
+    assert client.put(f"{url}/settings/video-quality", json={"video_quality": "pro"}).json()["video_quality"] == "pro"
+    item = project(client, url)
+    client.post(f"{url}/{item['id']}/video")
+    assert fake_media.higgsfield_calls[0]["model"] == "kling-video/v3.0/pro/text-to-video"
+    assert "/v-adam/" in fake_media.elevenlabs_calls[0]["path"]
+
+
+def test_deleting_project_removes_video(studio, url):
+    client = studio
+    item = project(client, url)
+    client.post(f"{url}/{item['id']}/video")
+    assert client.delete(f"{url}/{item['id']}").status_code == 204
+    with Session(client.app.state.engine) as session:
+        assert session.exec(select(ProductionVideo)).all() == []
+
+
+def test_timeline_splits_scenes_and_captions():
+    scenes = [{"voice": "Twoje espresso jest kwaśne?"}, {"voice": "Zmień mielenie i temperaturę wody."}]
+    text = " ".join(s["voice"] for s in scenes)
+    times = [i * 0.1 for i in range(len(text))]
+    durations, captions = timeline(scenes, {"characters": list(text), "character_start_times_seconds": times,
+                                            "character_end_times_seconds": [t + 0.1 for t in times]})
+    assert durations[0] == pytest.approx(2.8) and durations[1] == pytest.approx(6.2 + 0.6 - 2.8)
+    assert captions[0]["text"] == "Twoje espresso jest kwaśne?" and captions[0]["start"] == 0
+    assert captions[0]["end"] == captions[1]["start"]
+    assert all(len(c["text"].split()) <= 4 for c in captions)

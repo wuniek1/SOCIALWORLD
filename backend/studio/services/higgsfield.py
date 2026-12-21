@@ -1,0 +1,92 @@
+"""Klient Higgsfield API: klipy wideo AI (Kling 3.0) dla rolek.
+
+Zlecenie jest asynchroniczne: POST na ścieżkę modelu zwraca request_id, potem odpytujemy stan aż do końca.
+Płacimy tylko za udane zlecenia; koszt sprawdzamy wcześniej przez /estimate. Pliki znikają po 7 dniach,
+więc Studio od razu je pobiera.
+"""
+
+import random
+import time
+
+import httpx
+
+from studio.services.ai import AIError
+
+API = "https://api.higgsfield.ai"
+TERMINAL = {"completed", "failed", "nsfw", "canceled"}
+MAX_WAIT_SECONDS = 20 * 60
+
+
+class HiggsfieldError(AIError):
+    """Błąd Higgsfield z komunikatem dla użytkownika."""
+
+
+def _explain(response: httpx.Response) -> str:
+    try:
+        detail = str(response.json().get("detail", "")).strip()
+    except ValueError:
+        detail = ""
+    if response.status_code == 401:
+        return "Higgsfield odrzucił klucz. Sprawdź go w Integracjach (postać ID:SECRET)."
+    if response.status_code in (402, 403) or "balance" in detail.lower() or "insufficient" in detail.lower():
+        return "Za mało środków na koncie API Higgsfield. Doładuj saldo na open.higgsfield.ai."
+    if response.status_code == 404:
+        return "Higgsfield nie udostępnia tego modelu dla Twojego konta."
+    if response.status_code == 429:
+        return "Higgsfield chwilowo ogranicza liczbę zleceń. Spróbuj za chwilę."
+    if response.status_code >= 500:
+        return "Higgsfield jest chwilowo niedostępny. Spróbuj za chwilę."
+    return f"Higgsfield odrzucił zlecenie (kod {response.status_code}){': ' + detail if detail else '.'}"
+
+
+class HiggsfieldClient:
+    def __init__(self, key: str, http: httpx.Client, sleep=time.sleep):
+        self._headers = {"Authorization": f"Key {key}"}
+        self._http = http
+        self._sleep = sleep
+
+    def _call(self, method: str, path: str, body: dict | None = None, headers: dict | None = None) -> dict:
+        try:
+            response = self._http.request(method, f"{API}/{path.lstrip('/')}", json=body,
+                                          headers={**self._headers, **(headers or {})}, timeout=httpx.Timeout(60.0))
+        except httpx.HTTPError as error:
+            raise HiggsfieldError("Brak połączenia z Higgsfield. Sprawdź internet.") from error
+        if not response.is_success:
+            raise HiggsfieldError(_explain(response), f"{method} {path}\nstatus: {response.status_code}\n"
+                                                      f"odpowiedź API: {response.text[:2000]}")
+        return response.json()
+
+    def estimate(self, model: str, body: dict) -> float:
+        return float(self._call("POST", f"estimate/{model}", body).get("usd", 0) or 0)
+
+    def generate(self, model: str, body: dict, idempotency_key: str) -> str:
+        """Zleca klip, czeka na wynik i zwraca adres pliku."""
+        request = self._call("POST", model, body, {"Idempotency-Key": idempotency_key})
+        request_id = request["request_id"]
+        delay, waited = 2.0, 0.0
+        while waited < MAX_WAIT_SECONDS:
+            status = self._call("GET", f"requests/{request_id}/status")
+            state = status.get("status")
+            if state == "completed":
+                video = status.get("video") or {}
+                if not video.get("url"):
+                    raise HiggsfieldError("Higgsfield zakończył zlecenie bez pliku wideo.", str(status)[:2000])
+                return video["url"]
+            if state in TERMINAL:
+                reason = "Higgsfield odrzucił treść ujęcia (filtr bezpieczeństwa). Zmień opis sceny." \
+                    if state == "nsfw" else f"Higgsfield nie wygenerował klipu: {status.get('error') or state}."
+                raise HiggsfieldError(reason, str(status)[:2000])
+            pause = delay + random.uniform(0, 0.5)
+            self._sleep(pause)
+            waited += pause
+            delay = min(delay * 1.5, 10.0)
+        raise HiggsfieldError("Higgsfield nie skończył klipu w 20 minut. Spróbuj ponownie.")
+
+    def download(self, url: str) -> bytes:
+        try:
+            response = self._http.get(url, timeout=httpx.Timeout(300.0), follow_redirects=True)
+        except httpx.HTTPError as error:
+            raise HiggsfieldError("Nie udało się pobrać klipu z Higgsfield.") from error
+        if not response.is_success:
+            raise HiggsfieldError(f"Nie udało się pobrać klipu z Higgsfield (kod {response.status_code}).")
+        return response.content

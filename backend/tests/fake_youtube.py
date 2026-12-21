@@ -76,6 +76,14 @@ def route(request: httpx.Request) -> httpx.Response:
         return fake_claude.handler(request)
     if request.url.host == "api.apify.com":
         return fake_apify.handler(request)
+    if request.url.host in {"api.higgsfield.ai", "cdn.higgsfield.test"}:
+        from tests import fake_media
+
+        return fake_media.higgsfield(request)
+    if request.url.host == "api.elevenlabs.io":
+        from tests import fake_media
+
+        return fake_media.elevenlabs(request)
     if request.url.host == "api.openai.com":
         from tests import fake_openai
 

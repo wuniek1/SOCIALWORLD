@@ -28,10 +28,13 @@ PRICES: tuple[Price, ...] = (
     Price("openai:web_search", "GPT: wyszukiwanie w sieci", "1000 wyszukiwań", 10.0),
     Price("gpt-image-2.5-flare:input", "Obrazy OpenAI: opis obrazu", "1 mln tokenów", 5.0),
     Price("gpt-image-2.5-flare:output", "Obrazy OpenAI: wygenerowany obraz", "1 mln tokenów", 30.0),
+    Price("elevenlabs:tts", "ElevenLabs: lektor", "1000 znaków", 0.08),
+    Price("elevenlabs:music", "ElevenLabs: muzyka", "1 minuta", 0.15),
     Price("apify:instagram", "Apify: profil Instagrama", "1000 wyników", 2.6),
     Price("apify:tiktok", "Apify: film z TikToka", "1000 wyników", 5.0),
     Price("apify:facebook", "Apify: post z Facebooka", "1000 wyników", 5.0),
 )
 
-PER_UNIT = {"1 mln tokenów": 1_000_000, "1000 wyszukiwań": 1000, "1000 wyników": 1000}
+PER_UNIT = {"1 mln tokenów": 1_000_000, "1000 wyszukiwań": 1000, "1000 wyników": 1000, "1000 znaków": 1000,
+            "1 minuta": 60}
 PRICES_BY_KEY = {price.key: price for price in PRICES}

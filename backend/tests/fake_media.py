@@ -1,0 +1,69 @@
+"""Atrapy Higgsfield (klipy wideo) i ElevenLabs (lektor, muzyka, głosy). Pliki tworzy prawdziwy ffmpeg."""
+
+import base64
+import json
+import subprocess
+from functools import cache
+
+import httpx
+
+from studio.services import montage
+
+CLIP_HOST = "cdn.higgsfield.test"
+CHAR_SECONDS = 0.05
+higgsfield_calls: list[dict] = []
+elevenlabs_calls: list[dict] = []
+clip_state = {"result": "completed"}  # completed | nsfw | broke (402)
+
+
+@cache
+def clip_bytes() -> bytes:
+    return subprocess.run([montage.ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i",
+                           "testsrc=duration=3:size=360x640:rate=24", "-pix_fmt", "yuv420p", "-f", "mp4",
+                           "-movflags", "frag_keyframe+empty_moov", "pipe:1"], capture_output=True, check=True).stdout
+
+
+@cache
+def tone(seconds: float) -> bytes:
+    return subprocess.run([montage.ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i",
+                           f"sine=f=220:duration={seconds}", "-f", "mp3", "pipe:1"], capture_output=True,
+                          check=True).stdout
+
+
+def higgsfield(request: httpx.Request) -> httpx.Response:
+    if request.url.host == CLIP_HOST:
+        return httpx.Response(200, content=clip_bytes())
+    if request.headers.get("authorization") != "Key hf-id:hf-secret":
+        return httpx.Response(401, json={"detail": "Invalid credentials"})
+    path = request.url.path
+    if path.startswith("/estimate/"):
+        return httpx.Response(200, json={"usd": 0.36})
+    if path.startswith("/requests/"):
+        if clip_state["result"] == "nsfw":
+            return httpx.Response(200, json={"status": "nsfw", "request_id": "r1", "error": None})
+        return httpx.Response(200, json={"status": "completed", "request_id": "r1",
+                                         "video": {"url": f"https://{CLIP_HOST}/clip.mp4"}})
+    if clip_state["result"] == "broke":
+        return httpx.Response(402, json={"detail": "Insufficient balance"})
+    higgsfield_calls.append({"model": path.strip("/"), "body": json.loads(request.content),
+                             "idempotency": request.headers.get("idempotency-key")})
+    return httpx.Response(200, json={"status": "queued", "request_id": "r1"})
+
+
+def elevenlabs(request: httpx.Request) -> httpx.Response:
+    if request.headers.get("xi-api-key") != "el-good-key":
+        return httpx.Response(401, json={"detail": {"status": "invalid_api_key"}})
+    path = request.url.path
+    if path == "/v1/voices":
+        return httpx.Response(200, json={"voices": [{"voice_id": "v-ola", "name": "Ola", "labels": {"accent": "polski"}},
+                                                    {"voice_id": "v-adam", "name": "Adam", "labels": {}}]})
+    body = json.loads(request.content)
+    elevenlabs_calls.append({"path": path, "body": body})
+    if path == "/v1/music":
+        return httpx.Response(200, content=tone(round(body["music_length_ms"] / 1000, 1)))
+    text = body["text"]
+    times = [round(i * CHAR_SECONDS, 3) for i in range(len(text))]
+    return httpx.Response(200, json={
+        "audio_base64": base64.b64encode(tone(round(len(text) * CHAR_SECONDS, 1))).decode(),
+        "alignment": {"characters": list(text), "character_start_times_seconds": times,
+                      "character_end_times_seconds": [t + CHAR_SECONDS for t in times]}})

@@ -4,7 +4,9 @@ import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
-import type { Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, Topic } from "../types";
+import type {
+  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, Topic, VideoQuality,
+} from "../types";
 import { useOnNotification } from "./Notifications";
 import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
 
@@ -23,7 +25,8 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   const [actionError, setActionError] = useState("");
   const [started, setStarted] = useState("");
   const working = data?.items.some((item) =>
-    item.status === "generating" || item.images.some((image) => image.status === "generating")) ?? false;
+    item.status === "generating" || item.video?.status === "generating"
+    || item.images.some((image) => image.status === "generating")) ?? false;
 
   useOnNotification("production", brand.id, reload);
   useEffect(() => {
@@ -65,7 +68,8 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
       <>
         {actionError && <ErrorNotice message={actionError} />}
         <ProjectView brandId={brand.id} item={selected} onBack={() => open(null)} act={act} onApproved={onBrandChange}
-          onDeleted={async () => { open(null); await reload(); }} />
+          onDeleted={async () => { open(null); await reload(); }} quality={data.video_quality}
+          onQuality={(quality) => act(async () => setData(await api.setVideoQuality(brand.id, quality)))} />
       </>
     );
   }
@@ -258,9 +262,11 @@ type ViewProps = {
   onApproved: () => Promise<void>;
   act: (action: () => Promise<unknown>) => Promise<void>;
   onDeleted: () => Promise<void>;
+  quality: VideoQuality;
+  onQuality: (quality: VideoQuality) => void;
 };
 
-function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: ViewProps) {
+function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, quality, onQuality }: ViewProps) {
   const catalog = useCatalog();
   const [editing, setEditing] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -308,7 +314,9 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: View
           onSave={(draft) => act(async () => { await api.editProject(brandId, item.id, draft); setEditing(false); })} />
       ) : <DraftView brandId={brandId} draft={content} video={isVideo(item.format)} />)}
 
-      {ready && !editing && <Graphics brandId={brandId} item={item} act={act} />}
+      {ready && !editing && (isVideo(item.format)
+        ? <Video brandId={brandId} item={item} act={act} quality={quality} onQuality={onQuality} />
+        : <Graphics brandId={brandId} item={item} act={act} />)}
 
       {item.feedback.length > 0 && (
         <details className="card">
@@ -420,6 +428,91 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+const QUALITY: Record<VideoQuality, string> = {
+  std: "Standard (Kling 3.0)",
+  pro: "Pro (Kling 3.0 Pro, ostrzejszy obraz, droższy)",
+};
+
+function Video({ brandId, item, act, quality, onQuality }: {
+  brandId: string; item: ProductionItem; act: ViewProps["act"]; quality: VideoQuality;
+  onQuality: (quality: VideoQuality) => void;
+}) {
+  const video = item.video;
+  const busy = video?.status === "generating";
+  const run = (step = "") => act(() => api.makeVideo(brandId, item.id, step));
+
+  return (
+    <section className="card video">
+      <div className="section-head">
+        <div>
+          <h3>Wideo</h3>
+          <p className="muted">
+            Reżyser wideo planuje ujęcia, ElevenLabs nagrywa lektora i muzykę, Higgsfield (Kling 3.0) tworzy klipy,
+            a Studio montuje rolkę z napisami i logo. Koszt każdego klipu Higgsfield podaje przed zleceniem; trafia
+            do Kosztów. Poprawka jednej sceny nie generuje ponownie pozostałych.
+          </p>
+        </div>
+        <label className="field">
+          <span className="field-label">Jakość klipów</span>
+          <select value={quality} disabled={busy} onChange={(e) => onQuality(e.target.value as VideoQuality)}>
+            {(Object.keys(QUALITY) as VideoQuality[]).map((key) => <option key={key} value={key}>{QUALITY[key]}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {busy && <p className="notice notice-info">{video.stage || "Wideo powstaje"}… Dostaniesz powiadomienie, gdy rolka będzie gotowa.</p>}
+      {video?.status === "failed" && <ErrorNotice message={video.error} />}
+
+      {video?.ready && !busy && (
+        <div className="video-player">
+          <video controls preload="metadata" src={api.videoUrl(brandId, item.id, video.updated_at)} />
+          <p className="muted">Długość: {video.duration.toFixed(1).replace(".", ",")} s</p>
+        </div>
+      )}
+
+      {!busy && (
+        <div className="row">
+          {!video?.ready && <Button onClick={() => run()}>{video ? "Dokończ wideo" : "Przygotuj wideo"}</Button>}
+          {video?.ready && (
+            <a className="button button-secondary" href={api.videoUrl(brandId, item.id, video.updated_at, true)}>Pobierz MP4</a>
+          )}
+          {video && video.scenes.length > 0 && (
+            <>
+              <Button variant="quiet" onClick={() => run("/voice/again")}>Nowy lektor (po zmianie tekstu)</Button>
+              {video.ready && <Button variant="quiet" onClick={() => run("/montage")}>Zmontuj ponownie</Button>}
+            </>
+          )}
+        </div>
+      )}
+
+      {video && video.scenes.length > 0 && (
+        <ol className="video-scenes">
+          {video.scenes.map((scene) => (
+            <li key={scene.index}>
+              <div>
+                <strong>Scena {scene.index + 1}</strong>
+                {scene.duration > 0 && <span className="muted"> · {scene.duration.toFixed(1).replace(".", ",")} s</span>}
+                <span className="muted"> · {scene.source === "material" ? "materiał z biblioteki" : "klip AI"}</span>
+                {scene.status === "done" && <Badge tone="ok">Gotowe</Badge>}
+                {scene.status === "failed" && <Badge tone="error">Błąd</Badge>}
+              </div>
+              {scene.voice && <p>„{scene.voice}”</p>}
+              <p className="muted">{scene.visual}</p>
+              {scene.error && <p className="status-error">{scene.error}</p>}
+              {!busy && scene.status !== "pending" && (
+                <Button variant="quiet" onClick={() => run(`/scenes/${scene.index}/again`)}>
+                  {scene.status === "failed" ? "Spróbuj ponownie"
+                    : scene.source === "material" ? "Zamień na klip AI" : "Nowe ujęcie"}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );

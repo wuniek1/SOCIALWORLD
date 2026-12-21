@@ -4,11 +4,12 @@ from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from studio.api.deps import BrandDep, SessionDep
+from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.models import now
 from studio.schemas import COLOR_KEYS, HEX_COLOR
 from studio.services import branding
 from studio.services.branding import BrandingError
+from studio.services.elevenlabs import ElevenLabsClient, ElevenLabsError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/branding", tags=["branding"])
 
@@ -17,6 +18,11 @@ class StyleIn(BaseModel):
     colors: dict[str, str]
     heading_font: str = Field(default="", max_length=60)
     body_font: str = Field(default="", max_length=60)
+
+
+class VoiceIn(BaseModel):
+    voice_id: str = Field(default="", max_length=64)
+    voice_name: str = Field(default="", max_length=120)
 
 
 def _data(request: Request):
@@ -98,6 +104,28 @@ def delete_font(role: str, brand: BrandDep, session: SessionDep, request: Reques
         raise HTTPException(404, "Nie ma takiej roli fontu.")
     kit = branding.kit_of(session, brand.id)
     branding.remove_font(_data(request), kit, role)
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.get("/voices")
+def voices(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> list[dict]:
+    """Głosy z konta ElevenLabs do wyboru lektora marki."""
+    secret = connected_secret(session, box, "elevenlabs")
+    if secret is None:
+        raise HTTPException(409, "Podłącz ElevenLabs w Integracjach, żeby wybrać głos lektora.")
+    try:
+        with request.app.state.http() as http:
+            return ElevenLabsClient(secret, http).voices()
+    except ElevenLabsError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@router.put("/voice")
+def save_voice(data: VoiceIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    kit = branding.kit_of(session, brand.id)
+    kit.voice_id, kit.voice_name = data.voice_id.strip(), data.voice_name.strip()
     session.add(kit)
     session.commit()
     return _view(request, session, brand)

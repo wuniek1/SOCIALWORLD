@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, VideoRow,
+  TeamMember, TransferPreview, VideoQuality, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -180,6 +180,16 @@ export const api = {
     `/api/brands/${id}/production/${item}/images/${image}?v=${encodeURIComponent(version)}`,
   imagesZipUrl: (id: string, item: number) => `/api/brands/${id}/production/${item}/images.zip`,
   deleteProject: (id: string, item: number) => request<void>(`/api/brands/${id}/production/${item}`, json("DELETE")),
+  makeVideo: (id: string, item: number, step = "") =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/video${step}`, json("POST")),
+  videoUrl: (id: string, item: number, version: string, download = false) =>
+    `/api/brands/${id}/production/${item}/video/file?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
+  setVideoQuality: (id: string, quality: VideoQuality) =>
+    request<ProductionOverview>(`/api/brands/${id}/production/settings/video-quality`,
+      json("PUT", { video_quality: quality })),
+  voices: (id: string) => request<Voice[]>(`/api/brands/${id}/branding/voices`),
+  saveVoice: (id: string, voice: { voice_id: string; voice_name: string }) =>
+    request<Branding>(`/api/brands/${id}/branding/voice`, json("PUT", voice)),
   setApproval: (id: string, approval: "manual" | "auto") =>
     request<ProductionOverview>(`/api/brands/${id}/production/settings/approval`, json("PUT", { approval })),
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),

@@ -1,6 +1,6 @@
 [project]
 name = "ai-brand-studio"
-version = "0.18.0"
+version = "0.19.0"
 description = "AI Brand Studio – od marki do gotowego kontentu"
 requires-python = ">=3.11"
 dependencies = [
@@ -12,6 +12,7 @@ dependencies = [
     "reportlab>=4.2",
     "pillow>=10",
     "python-multipart>=0.0.9",
+    "imageio-ffmpeg>=0.5",
 ]
 
 [project.optional-dependencies]

@@ -45,6 +45,7 @@ REPORT = {
 broken_report = False
 review_passed = False
 quality_passed = True
+video_material = None
 requests: list[dict] = []
 
 DRAFT = {
@@ -94,6 +95,10 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_plan_wideo":
+            report = {"shots": [{"visual": "Close-up of sour espresso face, warm light", "material_id": None},
+                                {"visual": "Grinder and espresso machine, slow dolly", "material_id": video_material}],
+                      "music": "Warm lo-fi beat, soft piano, 85 bpm"}
         elif tool == "zapisz_obrazy":
             report = {"images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
         elif tool == "zapisz_ocene" and "„Kontrola jakości”" in body["system"]:

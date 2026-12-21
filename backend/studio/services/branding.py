@@ -101,6 +101,7 @@ def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
         "fonts": [{"role": role, "label": label, "name": getattr(kit, f"{role}_font"),
                    "own_file": bool(getattr(kit, f"{role}_file"))} for role, label in FONT_ROLES.items()],
         "font_choices": list(FONTS),
+        "voice": {"id": kit.voice_id, "name": kit.voice_name},
     }
 
 

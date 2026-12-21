@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import httpx
 
 TIMEOUT = httpx.Timeout(10.0)
+NO_REQUEST = "00000000-0000-0000-0000-000000000000"
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,12 @@ def _request(provider: str, secret: str) -> httpx.Request:
     if provider == "youtube":
         return httpx.Request("GET", "https://www.googleapis.com/youtube/v3/i18nRegions",
                              params={"part": "snippet", "key": secret})
+    if provider == "higgsfield":
+        # Poprawny klucz dostaje 404 dla nieistniejącego zlecenia, błędny 401. Nic nie kosztuje.
+        return httpx.Request("GET", f"https://api.higgsfield.ai/requests/{NO_REQUEST}/status",
+                             headers={"Authorization": f"Key {secret}"})
+    if provider == "elevenlabs":
+        return httpx.Request("GET", "https://api.elevenlabs.io/v1/voices", headers={"xi-api-key": secret})
     if provider == "apify":
         return httpx.Request("GET", "https://api.apify.com/v2/users/me",
                              headers={"Authorization": f"Bearer {secret}"})
@@ -46,6 +53,6 @@ def check(provider: str, secret: str, client: httpx.Client | None = None) -> Che
             response = http.send(request)
     except httpx.HTTPError:
         return CheckResult(False, "Brak połączenia z dostawcą. Sprawdź internet.")
-    if response.is_success:
+    if response.is_success or (provider == "higgsfield" and response.status_code == 404):
         return CheckResult(True, "Połączono.")
     return CheckResult(False, _explain(response.status_code))

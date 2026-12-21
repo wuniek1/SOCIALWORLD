@@ -205,6 +205,7 @@ class Usage(SQLModel, table=True):
     output_tokens: int = 0
     web_searches: int = 0
     units: int = 0
+    usd: float = 0.0
     created_at: datetime = Field(default_factory=now)
 
 
@@ -285,6 +286,8 @@ class BrandKit(SQLModel, table=True):
     body_font: str = ""
     heading_file: str = ""
     body_file: str = ""
+    voice_id: str = ""
+    voice_name: str = ""
 
 
 class MediaAsset(SQLModel, table=True):
@@ -370,6 +373,7 @@ class ProductionSettings(SQLModel, table=True):
 
     brand_id: str = Field(foreign_key="brand.id", primary_key=True)
     approval: str = "manual"
+    video_quality: str = "std"
 
 
 class ProductionImage(SQLModel, table=True):
@@ -383,4 +387,20 @@ class ProductionImage(SQLModel, table=True):
     prompt: str = ""
     background: str = ""
     image: str = ""
+    updated_at: datetime = Field(default_factory=now)
+
+
+class ProductionVideo(SQLModel, table=True):
+    """Wideo projektu: plan ujęć, lektor, klipy, muzyka i gotowy MP4. Każdy etap zapisuje swój plik."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    item_id: int = Field(foreign_key="productionitem.id", index=True)
+    status: str = "generating"
+    stage: str = ""
+    error: str = ""
+    plan: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    voice_file: str = ""
+    music_file: str = ""
+    video_file: str = ""
+    duration: float = 0.0
     updated_at: datetime = Field(default_factory=now)
