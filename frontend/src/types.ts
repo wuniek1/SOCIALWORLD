@@ -276,7 +276,7 @@ export type AppNotification = {
   id: number;
   brand_id: string;
   brand: string;
-  kind: "report" | "topics" | "refresh";
+  kind: "report" | "topics" | "refresh" | "production";
   tone: "ok" | "error";
   title: string;
   body: string;
@@ -285,3 +285,40 @@ export type AppNotification = {
   created_at: string;
 };
 export type NotificationFeed = { items: AppNotification[]; unread: number };
+
+export type Scene = { time: string; visual: string; voice: string; on_screen: string };
+export type Slide = { headline: string; body: string };
+export type Draft = {
+  hook: string;
+  script: Scene[];
+  slides: Slide[];
+  caption: string;
+  hashtags: string[];
+  cta: string;
+  materials: number[];
+  notes: string;
+};
+export type ProductionItem = {
+  id: number;
+  topic_id: number | null;
+  title: string;
+  brief: string;
+  format: string;
+  platform: string;
+  status: "generating" | "to_approve" | "approved" | "failed";
+  error: string;
+  author: string;
+  content: Draft;
+  review: { passed?: boolean; score?: number; summary?: string; issues?: string[] };
+  feedback: string[];
+  edited: boolean;
+  auto_approved: boolean;
+  updated_at: string;
+};
+export type ProductionOverview = {
+  items: ProductionItem[];
+  waiting_topics: Topic[];
+  approval: "manual" | "auto";
+  stats: { approved: number; without_changes: number };
+};
+export type ProjectInput = { title: string; brief: string; format: string; platform: string; topic_id?: number };

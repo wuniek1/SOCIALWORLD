@@ -1,16 +1,16 @@
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import type { BrandContext } from "../components/Layout";
 import { MediaLibrary } from "../components/MediaLibrary";
+import { ProjectsPanel } from "../components/ProjectsPanel";
 import { PageHeader } from "../components/ui";
-import { PlannedCard } from "./PlannedStep";
 
-const TABS: [string, string][] = [["materialy", "Materiały"], ["projekty", "Projekty"]];
+const TABS: [string, string][] = [["projekty", "Projekty"], ["materialy", "Materiały"]];
 
 export function ProductionPage() {
-  const { brand } = useOutletContext<BrandContext>();
+  const { brand, reload } = useOutletContext<BrandContext>();
   const [params, setParams] = useSearchParams();
   const step = brand.progress.find((item) => item.key === "production")!;
-  const view = params.get("widok") === "projekty" ? "projekty" : "materialy";
+  const view = params.get("widok") === "materialy" ? "materialy" : "projekty";
 
   return (
     <>
@@ -23,7 +23,7 @@ export function ProductionPage() {
           </button>
         ))}
       </div>
-      {view === "materialy" ? <MediaLibrary brandId={brand.id} /> : <PlannedCard stepKey="production" plannedIn={step.planned_in} />}
+      {view === "materialy" ? <MediaLibrary brandId={brand.id} /> : <ProjectsPanel brand={brand} onBrandChange={reload} />}
     </>
   );
 }

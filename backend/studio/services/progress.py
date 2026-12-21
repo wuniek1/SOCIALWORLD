@@ -3,13 +3,10 @@
 from studio.catalog.process import STEPS
 from studio.models import Brand
 
-PLANNED_IN = {
-    "production": "następny krok",
-    "publishing": "w planie",
-}
+PLANNED_IN = {"publishing": "następny krok"}
 
 
-def progress_of(brand: Brand, watches_competition: bool, has_chosen_topic: bool) -> list[dict]:
+def progress_of(brand: Brand, watches_competition: bool, has_chosen_topic: bool, has_approved: bool) -> list[dict]:
     result = []
     for step in STEPS:
         if step.key == "brand":
@@ -18,6 +15,8 @@ def progress_of(brand: Brand, watches_competition: bool, has_chosen_topic: bool)
             state = "done" if watches_competition else "todo"
         elif step.key == "topics":
             state = "done" if has_chosen_topic else "todo"
+        elif step.key == "production":
+            state = "done" if has_approved else "todo"
         else:
             state = "planned"
         result.append({

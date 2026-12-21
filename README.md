@@ -1,4 +1,4 @@
-# AI Brand Studio 0.15.3
+# AI Brand Studio 0.16.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,13 +12,20 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.15.3
+## Co działa w 0.16.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
   Logo przyjmuje PNG, JPG i WebP do 15 MB; aplikacja zapisuje je jako PNG (najdłuższy bok do 2000 px).
   Fonty: lista darmowych fontów z polskimi znakami albo własny plik TTF/OTF. Pliki leżą w data/brands/<marka>/branding.
   Agenci dostają kolory i fonty razem z Brand DNA, a logo główne trafia na raporty PDF.
+- Produkcja tekstów (Produkcja → Projekty): projekt z tematu „Do produkcji” albo ręczny (temat, brief, format,
+  serwis). Szkic pisze w tle Scenarzysta (wideo, jeśli jest w zespole) albo Copywriter: hak, scenariusz w scenach
+  albo slajdy, opis posta, CTA, hashtagi, wskazówki realizacyjne i materiały z biblioteki marki (po opisach).
+  Strażnik marki ocenia szkic (0–100, uwagi). Potem: Zatwierdź, popraw tekst sam albo poproś agentów o poprawkę
+  z uwagą (poprzednia wersja i uwagi trafiają do agenta). Przycisk kopiowania opisu, CTA i hashtagów.
+  Akceptacja: domyślnie ręczna; tryb automatyczny zatwierdza materiał, gdy kontrola nie ma uwag. Ekran pokazuje,
+  ile zatwierdzonych materiałów przeszło bez poprawek. Powiadomienie, gdy szkic jest gotowy. Budżet marki obowiązuje.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.

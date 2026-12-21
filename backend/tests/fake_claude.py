@@ -43,6 +43,22 @@ REPORT = {
     "next_steps": ["Nagraj 3 rolki z serii porad", "Obserwuj @kawa.mistrz", "Sprawdź wyniki po tygodniu"],
 }
 broken_report = False
+review_passed = False
+requests: list[dict] = []
+
+DRAFT = {
+    "hook": "Trzy błędy, przez które Twoje espresso jest kwaśne",
+    "script": [{"time": "0–3 s", "visual": "Zbliżenie na kwaśną minę", "voice": "Twoje espresso jest kwaśne?",
+                "on_screen": "Kwaśne espresso?"},
+               {"time": "3–20 s", "visual": "Ekspres i młynek", "voice": "Zmień mielenie, temperaturę i proporcję.",
+                "on_screen": "3 poprawki"}],
+    "slides": [],
+    "caption": "Kwaśne espresso to najczęstszy problem domowego baristy.",
+    "hashtags": ["kawa", "#espresso", "domowy barista"],
+    "cta": "Zapisz, zanim zaparzysz jutro.",
+    "materials": [999, "1"],
+    "notes": "Nagraj w naturalnym świetle.",
+}
 TOPICS = {
     "market_summary": "Rynek kawy speciality rośnie, a w sieci dominują krótkie porady i świąteczne prezenty.",
     "topics": [
@@ -74,7 +90,15 @@ def handler(request: httpx.Request) -> httpx.Response:
     if tool_names:
         assert "tool_choice" not in body, "ten model nie obsługuje wymuszania narzędzia"
         tool = tool_names[0]
-        report = TOPICS if tool == "zapisz_tematy" else ({"summary": "za krótko"} if broken_report else REPORT)
+        requests.append(body)
+        if tool == "zapisz_szkic":
+            report = DRAFT
+        elif tool == "zapisz_ocene":
+            report = ({"passed": True, "score": 92, "summary": "Gotowe do publikacji.", "issues": []} if review_passed
+                      else {"passed": False, "score": "71%", "summary": "Dobry hak, za długi opis.",
+                            "issues": "Skróć opis do 2 zdań\nDodaj napis w 1. sekundzie"})
+        else:
+            report = TOPICS if tool == "zapisz_tematy" else ({"summary": "za krótko"} if broken_report else REPORT)
         return httpx.Response(200, json={"stop_reason": "tool_use", "usage": usage, "content": [
             {"type": "tool_use", "id": "t1", "name": tool, "input": report}]})
     is_research = "Przygotuj materiał do raportu" in body["messages"][0]["content"]

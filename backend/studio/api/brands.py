@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import PLATFORMS
-from studio.models import Brand, ChangeLog, Channel, Topic, now
+from studio.models import Brand, ChangeLog, Channel, ProductionItem, Topic, now
 from studio.schemas import BrandIn, NewBrandIn
 from studio.services.channels import add_profile
 from studio.services.memory import sync_brand_dna
@@ -24,7 +24,11 @@ def _view(session: Session, brand: Brand) -> dict:
     chosen = session.exec(
         select(Topic.id).where(Topic.brand_id == brand.id, Topic.status.in_(("saved", "production")))
     ).first()
-    return {**brand.model_dump(), "progress": progress_of(brand, competitor is not None, chosen is not None)}
+    approved = session.exec(
+        select(ProductionItem.id).where(ProductionItem.brand_id == brand.id, ProductionItem.status == "approved")
+    ).first()
+    return {**brand.model_dump(),
+            "progress": progress_of(brand, competitor is not None, chosen is not None, approved is not None)}
 
 
 @router.get("")

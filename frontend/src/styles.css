@@ -443,3 +443,29 @@ td a { font-weight: 600; }
 .refresh-row select, .refresh-row input { min-height: 44px; font-size: 1rem; }
 .note-actions { display: flex; align-items: center; gap: 1rem; }
 .note-actions .button { min-height: 40px; padding: 0.3rem 0.6rem; }
+
+.approval .section-head .field { margin: 0; min-width: 300px; }
+.approval select, .project-options select { min-height: 44px; font-size: 1rem; width: 100%; }
+.waiting-list, .project-list { list-style: none; padding: 0; margin: 0; }
+.waiting-list > li { padding: 1rem 0; border-top: 1px solid var(--line); display: grid; gap: 0.75rem; }
+.project-options { align-items: flex-end; }
+.project-options .field { margin: 0; min-width: 200px; }
+.new-project { margin: 0 0 1rem; }
+.project-row { width: 100%; display: flex; align-items: center; gap: 1rem; text-align: left; background: none; border: 0;
+  border-top: 1px solid var(--line); padding: 0.9rem 0; font: inherit; color: inherit; cursor: pointer; }
+.project-row:hover strong { color: var(--accent); }
+.project-row .agent-main { flex: 1; }
+.score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.project-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin: 0.5rem 0 1rem; }
+.project-head h2 { margin: 0; }
+.review { border-left: 6px solid var(--ok); }
+.review-issues { border-left-color: var(--warn); }
+.review h3, .draft h3 { margin: 0.25rem 0 0.4rem; }
+.draft h3 { margin-top: 1.25rem; }
+.hook { font-size: 1.2rem; font-weight: 600; }
+.slides { display: grid; gap: 0.6rem; padding-left: 1.25rem; }
+.slides li span { display: block; }
+.scene-edit { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.project-actions { display: grid; gap: 1rem; }
+.revise { display: grid; gap: 0.5rem; justify-items: start; }
+.revise .field { width: 100%; margin: 0; }

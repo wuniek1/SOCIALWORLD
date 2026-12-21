@@ -1,0 +1,130 @@
+from datetime import timedelta
+
+import pytest
+from sqlmodel import Session
+
+from studio.models import ProductionItem, Topic, TopicRun, now
+from tests import fake_claude
+
+
+@pytest.fixture
+def url(brand):
+    return f"/api/brands/{brand['id']}/production"
+
+
+@pytest.fixture(autouse=True)
+def reset_fake(monkeypatch):
+    monkeypatch.setattr(fake_claude, "review_passed", False)
+    fake_claude.requests.clear()
+
+
+def project(**extra):
+    return {"title": "Kwaśne espresso", "brief": "Porada dla początkujących", "format": "short_video",
+            "platform": "instagram", **extra}
+
+
+def test_needs_claude_and_validates_input(client, url):
+    assert "Podłącz Claude" in client.post(url, json=project()).json()["detail"]
+    assert client.post(url, json=project(format="podcast")).status_code == 422
+
+
+def test_draft_review_and_manual_approval(connect, url, brand, monkeypatch):
+    client = connect("anthropic")
+    asset = client.post(f"/api/brands/{brand['id']}/media",
+                        files={"file": ("rolka.mp4", b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 100, "video/mp4")}).json()
+    monkeypatch.setitem(fake_claude.DRAFT, "materials", [999, str(asset["id"])])
+    item = client.post(url, json=project()).json()
+    assert item["status"] == "to_approve" and item["author"] == "scriptwriter"
+    assert item["content"]["hashtags"] == ["#kawa", "#espresso", "#domowybarista"]
+    assert item["content"]["materials"] == [asset["id"]]
+    assert item["review"] == {"passed": False, "score": 71, "summary": "Dobry hak, za długi opis.",
+                              "issues": ["Skróć opis do 2 zdań", "Dodaj napis w 1. sekundzie"]}
+    draft_request = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_szkic")
+    assert "rolka.mp4" in draft_request["messages"][0]["content"]
+    assert "Jesteś agentem „Scenarzysta”" in draft_request["system"]
+    review_request = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_ocene")
+    assert "Strażnik marki" in review_request["system"]
+
+    note = client.get("/api/notifications").json()["items"][0]
+    assert note["kind"] == "production" and note["title"] == "Szkic do akceptacji: Kwaśne espresso"
+    assert note["link"].endswith(f"projekt={item['id']}")
+
+    approved = client.post(f"{url}/{item['id']}/approve").json()
+    assert approved["status"] == "approved"
+    states = {s["key"]: s["state"] for s in client.get(f"/api/brands/{brand['id']}").json()["progress"]}
+    assert states["production"] == "done"
+    overview = client.get(url).json()
+    assert overview["stats"] == {"approved": 1, "without_changes": 1}
+    assert [(i["id"], i["status"], i["title"]) for i in overview["items"]] == [(item["id"], "approved", "Kwaśne espresso")]
+    assert client.post(f"{url}/{item['id']}/approve").status_code == 409
+
+
+def test_revision_sends_feedback_and_previous_version(connect, url):
+    client = connect("anthropic")
+    item = client.post(url, json=project()).json()
+    fake_claude.requests.clear()
+    revised = client.post(f"{url}/{item['id']}/revise", json={"feedback": "Mniej żargonu, więcej humoru"}).json()
+    assert revised["status"] == "to_approve" and revised["feedback"] == ["Mniej żargonu, więcej humoru"]
+    prompt = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_szkic")["messages"][0]["content"]
+    assert "Poprzednia wersja" in prompt and "Mniej żargonu, więcej humoru" in prompt and "Skróć opis" in prompt
+    client.post(f"{url}/{item['id']}/approve")
+    assert client.get(url).json()["stats"] == {"approved": 1, "without_changes": 0}
+
+
+def test_manual_edit_marks_item_edited(connect, url):
+    client = connect("anthropic")
+    item = client.post(url, json=project(format="graphics")).json()
+    content = {**item["content"], "caption": "Krótszy opis."}
+    edited = client.put(f"{url}/{item['id']}/content", json=content).json()
+    assert edited["edited"] is True and edited["content"]["caption"] == "Krótszy opis."
+
+
+def test_auto_approval_only_without_issues(connect, url, brand, monkeypatch):
+    client = connect("anthropic")
+    client.put(f"{url}/settings/approval", json={"approval": "auto"})
+    assert client.post(url, json=project()).json()["status"] == "to_approve"
+    monkeypatch.setattr(fake_claude, "review_passed", True)
+    item = client.post(url, json=project(title="Latte w domu")).json()
+    assert item["status"] == "approved" and item["auto_approved"] is True
+    assert client.get("/api/notifications").json()["items"][0]["title"] == "Zatwierdzono automatycznie: Latte w domu"
+
+
+def test_video_goes_to_scriptwriter_only_when_enabled(connect, url, brand):
+    client = connect("anthropic")
+    assert client.post(url, json=project(format="graphics")).json()["author"] == "copywriter"
+    client.patch(f"/api/brands/{brand['id']}/team/scriptwriter", json={"enabled": False})
+    assert client.post(url, json=project()).json()["author"] == "copywriter"
+
+
+def test_topics_waiting_for_production(connect, url, brand):
+    client = connect("anthropic")
+    with Session(client.app.state.engine) as session:
+        run = TopicRun(brand_id=brand["id"])
+        session.add(run)
+        session.flush()
+        topic = Topic(brand_id=brand["id"], run_id=run.id, title="Dzień kawy", summary="1 października",
+                      status="production")
+        session.add(topic)
+        session.commit()
+        topic_id = topic.id
+    assert [t["id"] for t in client.get(url).json()["waiting_topics"]] == [topic_id]
+    client.post(url, json=project(topic_id=topic_id))
+    assert client.get(url).json()["waiting_topics"] == []
+    assert client.post(url, json=project(topic_id=99999)).status_code == 404
+
+
+def test_budget_applies(connect, url, brand):
+    client = connect("anthropic")
+    client.put(f"/api/brands/{brand['id']}/budget", json={"monthly_usd": 0})
+    assert "budżet" in client.post(url, json=project()).json()["detail"]
+
+
+def test_interrupted_draft_is_marked_failed_and_listed(connect, url, brand):
+    client = connect("anthropic")
+    with Session(client.app.state.engine) as session:
+        session.add(ProductionItem(brand_id=brand["id"], title="Przerwany", format="graphics", platform="instagram",
+                                   updated_at=now() - timedelta(hours=1)))
+        session.commit()
+    items = client.get(url).json()["items"]
+    assert items[0]["title"] == "Przerwany" and items[0]["status"] == "failed" and "zamknięte" in items[0]["error"]
+    assert client.delete(f"{url}/{items[0]['id']}").status_code == 204

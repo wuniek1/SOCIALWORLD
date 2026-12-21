@@ -1,0 +1,272 @@
+"""Produkcja tekstów: szkic od Scenarzysty albo Copywritera, kontrola Strażnika marki i akceptacja.
+
+Szkic powstaje w tle. Gdy marka ma akceptację automatyczną, materiał bez uwag kontroli zatwierdza się sam.
+"""
+
+from pydantic import Field, field_validator
+from sqlmodel import Session, col, select
+
+from studio.catalog.process import FORMATS, PLATFORMS
+from studio.models import Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
+from studio.services import costs, diagnostics, media, notifications, usage
+from studio.services.ai import AIError, Tolerant, rating, text, tool_schema
+from studio.services.claude import ClaudeClient, StructuredError
+from studio.services.credentials import connected_secret
+from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
+from studio.services.prompts import system_prompt
+
+VIDEO = {"short_video", "long_video"}
+FORMAT_NAMES = {option.key: option.name for option in FORMATS}
+PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
+STATS_WINDOW = 20
+
+
+def _texts(value, limit: int, count: int) -> list[str]:
+    items = value if isinstance(value, list) else str(value or "").replace(",", "\n").split("\n")
+    return [cleaned for item in items if (cleaned := text(item, limit))][:count]
+
+
+class Scene(Tolerant):
+    time: str = Field(default="", max_length=30)
+    visual: str = Field(default="", max_length=400)
+    voice: str = Field(default="", max_length=600)
+    on_screen: str = Field(default="", max_length=150)
+
+
+class Slide(Tolerant):
+    headline: str = Field(default="", max_length=120)
+    body: str = Field(default="", max_length=500)
+
+
+class Draft(Tolerant):
+    hook: str = Field(max_length=250)
+    script: list[Scene] = Field(default_factory=list, max_length=30)
+    slides: list[Slide] = Field(default_factory=list, max_length=12)
+    caption: str = Field(default="", max_length=2200)
+    hashtags: list[str] = Field(default_factory=list)
+    cta: str = Field(default="", max_length=200)
+    materials: list[int] = Field(default_factory=list)
+    notes: str = Field(default="", max_length=1000)
+
+    @field_validator("hashtags", mode="before")
+    @classmethod
+    def _hashtags(cls, value) -> list[str]:
+        tags = [tag.replace(" ", "") for tag in _texts(value, 40, 30)]
+        return [tag if tag.startswith("#") else f"#{tag}" for tag in tags]
+
+    @field_validator("materials", mode="before")
+    @classmethod
+    def _materials(cls, value) -> list[int]:
+        values = value if isinstance(value, list) else []
+        return [int(item) for item in values if str(item).isdigit()][:10]
+
+
+class Review(Tolerant):
+    passed: bool
+    score: int = 50
+    summary: str = Field(default="", max_length=400)
+    issues: list[str] = Field(default_factory=list)
+
+    @field_validator("score", mode="before")
+    @classmethod
+    def _score(cls, value) -> int:
+        return rating(value)
+
+    @field_validator("issues", mode="before")
+    @classmethod
+    def _issues(cls, value) -> list[str]:
+        return _texts(value, 300, 10)
+
+
+DRAFT_SCHEMA = tool_schema(Draft)
+REVIEW_SCHEMA = tool_schema(Review)
+
+
+class ProductionError(AIError):
+    """Szkic albo kontrola się nie udały; komunikat jest dla użytkownika."""
+
+
+def settings_for(session: Session, brand_id: str) -> ProductionSettings:
+    return session.get(ProductionSettings, brand_id) or ProductionSettings(brand_id=brand_id)
+
+
+def items_of(session: Session, brand_id: str) -> list[ProductionItem]:
+    query = select(ProductionItem).where(ProductionItem.brand_id == brand_id)
+    items = list(session.exec(query.order_by(col(ProductionItem.updated_at).desc())).all())
+    stale = [item for item in items if item.status == "generating" and is_stale(item.updated_at)]
+    for item in stale:
+        item.status, item.error = "failed", STOPPED
+        session.add(item)
+    if stale:
+        session.commit()
+        for item in items:
+            session.refresh(item)
+    return items
+
+
+def waiting_topics(session: Session, brand_id: str) -> list[Topic]:
+    """Tematy oznaczone „Do produkcji”, z których nie powstał jeszcze projekt."""
+    used = select(ProductionItem.topic_id).where(ProductionItem.brand_id == brand_id,
+                                                 col(ProductionItem.topic_id).is_not(None))
+    query = select(Topic).where(Topic.brand_id == brand_id, Topic.status == "production",
+                                col(Topic.id).not_in(used))
+    return list(session.exec(query.order_by(col(Topic.created_at).desc())).all())
+
+
+def approval_stats(session: Session, brand_id: str) -> dict:
+    """Ile ostatnich zatwierdzonych materiałów przeszło bez poprawek: podstawa decyzji o akceptacji automatycznej."""
+    query = select(ProductionItem).where(ProductionItem.brand_id == brand_id, ProductionItem.status == "approved")
+    recent = session.exec(query.order_by(col(ProductionItem.updated_at).desc()).limit(STATS_WINDOW)).all()
+    clean = sum(1 for item in recent if not item.feedback and not item.edited)
+    return {"approved": len(recent), "without_changes": clean}
+
+
+def author_for(session: Session, brand_id: str, format_key: str) -> str:
+    """Scenarzysta pisze wideo, jeśli jest w zespole; w innym razie Copywriter (rdzeń zespołu)."""
+    if format_key in VIDEO:
+        member = session.exec(select(TeamMember).where(TeamMember.brand_id == brand_id,
+                                                       TeamMember.agent_key == "scriptwriter")).first()
+        if member and member.enabled:
+            return "scriptwriter"
+    return "copywriter"
+
+
+def create(context: JobContext, brand_id: str, title: str, brief: str, format_key: str, platform: str,
+           topic_id: int | None = None) -> ProductionItem:
+    with Session(context.engine) as session:
+        if connected_secret(session, context.box, "anthropic") is None:
+            raise JobError("Podłącz Claude w Integracjach, żeby agenci mogli pisać.")
+        costs.ensure_budget(session, brand_id)
+        item = ProductionItem(brand_id=brand_id, topic_id=topic_id, title=title, brief=brief, format=format_key,
+                              platform=platform, author=author_for(session, brand_id, format_key))
+        session.add(item)
+        session.commit()
+        session.refresh(item)
+    launch(context, generate, item.id)
+    return item
+
+
+def revise(context: JobContext, item: ProductionItem, feedback: str) -> None:
+    """Poprawka według uwagi użytkownika; poprzedni szkic i uwaga trafiają do agenta."""
+    with Session(context.engine) as session:
+        if connected_secret(session, context.box, "anthropic") is None:
+            raise JobError("Podłącz Claude w Integracjach, żeby agenci mogli pisać.")
+        costs.ensure_budget(session, item.brand_id)
+        stored = session.get(ProductionItem, item.id)
+        stored.feedback = [*stored.feedback, feedback]
+        stored.status, stored.error, stored.updated_at = "generating", "", now()
+        session.add(stored)
+        session.commit()
+    launch(context, generate, item.id)
+
+
+def _assets(session: Session, brand_id: str) -> str:
+    assets = media.assets_of(session, brand_id)[:40]
+    if not assets:
+        return "Brak – materiał powstanie bez własnych nagrań i zdjęć."
+    lines = []
+    for asset in assets:
+        line = f"- id {asset.id}: {media.KINDS[asset.kind]}, {asset.filename}"
+        if asset.description:
+            line += f" – {asset.description}"
+        if asset.tags:
+            line += " (tagi: " + ", ".join(asset.tags) + ")"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def draft_prompt(session: Session, item: ProductionItem) -> str:
+    video = item.format in VIDEO
+    shape = ("script: sceny po kolei (czas, co widać, co mówi lektor albo osoba w kadrze, tekst na ekranie); "
+             "slides zostaw puste." if video else
+             "slides: slajdy karuzeli albo jeden slajd grafiki (nagłówek i krótki tekst); script zostaw puste.")
+    lines = [
+        f"Przygotuj tekst materiału: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.",
+        f"Temat: {item.title}",
+        f"Brief: {item.brief or 'brak dodatkowych wskazówek'}",
+        f"Wypełnij: hook (pierwsze zdanie albo kadr), {shape} caption (opis posta), hashtags, cta, notes "
+        "(wskazówki realizacyjne dla nagrania albo grafiki).",
+        "materials: id materiałów z biblioteki marki, które warto wykorzystać (tylko z listy poniżej).",
+        f"Materiały marki:\n{_assets(session, item.brand_id)}",
+    ]
+    if item.feedback:
+        lines += ["", "Poprzednia wersja:", _draft_text(item.content), "",
+                  "Uwagi właściciela marki do uwzględnienia (najważniejsza ostatnia):",
+                  *[f"- {note}" for note in item.feedback]]
+    if item.review.get("issues") and item.feedback:
+        lines.append("Uwagi kontroli do poprzedniej wersji: " + "; ".join(item.review["issues"]))
+    return "\n".join(lines)
+
+
+def _draft_text(content: dict) -> str:
+    parts = [f"Hook: {content.get('hook', '')}"]
+    parts += [f"[{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')} | Napis: {s.get('on_screen', '')}"
+              for s in content.get("script", [])]
+    parts += [f"Slajd {i}: {s.get('headline', '')} – {s.get('body', '')}" for i, s in enumerate(content.get("slides", []), 1)]
+    parts += [f"Opis: {content.get('caption', '')}", f"Hashtagi: {' '.join(content.get('hashtags', []))}",
+              f"CTA: {content.get('cta', '')}"]
+    return "\n".join(parts)
+
+
+def review_prompt(item: ProductionItem, draft: Draft) -> str:
+    return f"""Sprawdź materiał przed pokazaniem go właścicielowi marki: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
+Oceń zgodność z Brand DNA, tonem i pamięcią marki, jasność haka i CTA, ryzyka (prawa, wizerunek, nieprawdziwe fakty)
+oraz dopasowanie do formatu. passed=true tylko wtedy, gdy materiał można opublikować bez zmian.
+issues: konkretne poprawki (puste, gdy nie ma uwag). score: 0–100.
+
+Materiał:
+{_draft_text(draft.model_dump())}"""
+
+
+def generate(context: JobContext, item_id: int) -> None:
+    with Session(context.engine) as session, context.http() as http:
+        item = session.get(ProductionItem, item_id)
+        brand = session.get(Brand, item.brand_id)
+        claude = ClaudeClient(connected_secret(session, context.box, "anthropic"), http)
+        link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
+        try:
+            draft = _write(session, brand, item, claude)
+            review = _review(session, brand, item, draft, claude)
+        except AIError as error:
+            if error.diagnostics:
+                diagnostics.save(context.log_dir, "produkcja", error.diagnostics)
+            item.status, item.error = "failed", f"{error} Szczegóły zapisano w folderze data/logs."
+            notifications.notify(session, brand.id, "production", f"Szkic nie powstał: {item.title}", str(error),
+                                 link, "error")
+        else:
+            item.content, item.review, item.edited = draft.model_dump(), review.model_dump(), False
+            automatic = settings_for(session, brand.id).approval == "auto" and review.passed and not review.issues
+            item.status, item.auto_approved = ("approved", True) if automatic else ("to_approve", False)
+            title = f"Zatwierdzono automatycznie: {item.title}" if automatic else f"Szkic do akceptacji: {item.title}"
+            notifications.notify(session, brand.id, "production", title,
+                                 f"Kontrola: {review.score}/100. {review.summary}", link,
+                                 "ok" if review.passed else "error")
+        item.updated_at = now()
+        session.add(item)
+        session.commit()
+
+
+def _write(session: Session, brand: Brand, item: ProductionItem, claude: ClaudeClient) -> Draft:
+    system = system_prompt(session, brand, item.author)
+    try:
+        draft, completion = claude.structured(system, draft_prompt(session, item), "zapisz_szkic",
+                                              "Zapisuje tekst materiału.", DRAFT_SCHEMA, Draft.model_validate)
+    except StructuredError as error:
+        usage.record(session, brand.id, item.author, "production_draft", error.completion)
+        raise ProductionError(str(error), error.completion.text) from error
+    usage.record(session, brand.id, item.author, "production_draft", completion)
+    known = {asset.id for asset in media.assets_of(session, brand.id)}
+    draft.materials = [asset_id for asset_id in draft.materials if asset_id in known]
+    return draft
+
+
+def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, claude: ClaudeClient) -> Review:
+    system = system_prompt(session, brand, "brand_guardian")
+    try:
+        review, completion = claude.structured(system, review_prompt(item, draft), "zapisz_ocene",
+                                               "Zapisuje ocenę materiału.", REVIEW_SCHEMA, Review.model_validate)
+    except StructuredError as error:
+        usage.record(session, brand.id, "brand_guardian", "production_review", error.completion)
+        raise ProductionError(str(error), error.completion.text) from error
+    usage.record(session, brand.id, "brand_guardian", "production_review", completion)
+    return review

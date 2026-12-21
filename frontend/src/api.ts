@@ -1,5 +1,5 @@
 import type {
-  AccountInput, NotificationFeed, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, TransferPreview, VideoRow,
 } from "./types";
 
@@ -163,6 +163,18 @@ export const api = {
   refreshSettings: (id: string) => request<RefreshSettings>(`/api/brands/${id}/channels/refresh-settings`),
   saveRefreshSettings: (id: string, data: { frequency: string; time: string }) =>
     request<RefreshSettings>(`/api/brands/${id}/channels/refresh-settings`, json("PUT", data)),
+  production: (id: string) => request<ProductionOverview>(`/api/brands/${id}/production`),
+  createProject: (id: string, data: ProjectInput) =>
+    request<ProductionItem>(`/api/brands/${id}/production`, json("POST", data)),
+  editProject: (id: string, item: number, content: Draft) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/content`, json("PUT", content)),
+  reviseProject: (id: string, item: number, feedback: string) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/revise`, json("POST", { feedback })),
+  approveProject: (id: string, item: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/approve`, json("POST")),
+  deleteProject: (id: string, item: number) => request<void>(`/api/brands/${id}/production/${item}`, json("DELETE")),
+  setApproval: (id: string, approval: "manual" | "auto") =>
+    request<ProductionOverview>(`/api/brands/${id}/production/settings/approval`, json("PUT", { approval })),
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
   prices: () => request<PriceList>("/api/costs/prices"),
   setPrice: (key: string, usd: number | null) =>

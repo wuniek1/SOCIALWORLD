@@ -340,3 +340,32 @@ class Notification(SQLModel, table=True):
     link: str = ""
     read: bool = False
     created_at: datetime = Field(default_factory=now)
+
+
+class ProductionItem(SQLModel, table=True):
+    """Projekt w Produkcji: tekst materiału (scenariusz, slajdy, opis) z kontrolą agentów i akceptacją."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    topic_id: int | None = Field(default=None, foreign_key="topic.id")
+    title: str
+    brief: str = ""
+    format: str
+    platform: str
+    status: str = "generating"
+    error: str = ""
+    author: str = ""
+    content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    edited: bool = False
+    auto_approved: bool = False
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
+class ProductionSettings(SQLModel, table=True):
+    """Akceptacja materiałów marki: ręczna (domyślnie) albo automatyczna, gdy kontrola nie ma uwag."""
+
+    brand_id: str = Field(foreign_key="brand.id", primary_key=True)
+    approval: str = "manual"

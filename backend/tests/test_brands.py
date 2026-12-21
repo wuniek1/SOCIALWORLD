@@ -13,7 +13,8 @@ def test_progress_marks_brand_step_done(brand):
     states = {step["key"]: step["state"] for step in brand["progress"]}
     assert states["brand"] == "done"
     assert states["topics"] == "todo"
-    assert states["production"] == "planned"
+    assert states["production"] == "todo"
+    assert states["publishing"] == "planned"
 
 
 def test_update_replaces_brand_dna_rules(client, brand, brand_payload):

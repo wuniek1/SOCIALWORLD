@@ -1,0 +1,447 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { api } from "../api";
+import { nameOf, useCatalog } from "../catalog";
+import { formatDateTime } from "../format";
+import { useLoad } from "../useLoad";
+import type { Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, Topic } from "../types";
+import { useOnNotification } from "./Notifications";
+import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
+
+const STATUS: Record<ProductionItem["status"], { label: string; tone: "neutral" | "ok" | "warn" | "error" }> = {
+  generating: { label: "Agenci piszą…", tone: "neutral" },
+  to_approve: { label: "Do akceptacji", tone: "warn" },
+  approved: { label: "Zatwierdzony", tone: "ok" },
+  failed: { label: "Nie powstał", tone: "error" },
+};
+const AUTHORS: Record<string, string> = { scriptwriter: "Scenarzysta", copywriter: "Copywriter" };
+const isVideo = (format: string) => format === "short_video" || format === "long_video";
+
+export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandChange: () => Promise<void> }) {
+  const { data, setData, error, reload } = useLoad(() => api.production(brand.id), [brand.id]);
+  const [params, setParams] = useSearchParams();
+  const [actionError, setActionError] = useState("");
+  const working = data?.items.some((item) => item.status === "generating") ?? false;
+
+  useOnNotification("production", brand.id, reload);
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setInterval(reload, 4000);
+    return () => window.clearInterval(timer);
+  }, [working, reload]);
+
+  if (error) return <ErrorNotice message={error} />;
+  if (!data) return <Loading />;
+
+  const open = (id: number | null) =>
+    setParams(id === null ? { widok: "projekty" } : { widok: "projekty", projekt: String(id) });
+  const selected = data.items.find((item) => String(item.id) === params.get("projekt"));
+
+  async function act(action: () => Promise<unknown>) {
+    setActionError("");
+    try {
+      await action();
+      await reload();
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
+  async function create(input: ProjectInput) {
+    setActionError("");
+    try {
+      const item = await api.createProject(brand.id, input);
+      await reload();
+      open(item.id);
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
+  if (selected) {
+    return (
+      <>
+        {actionError && <ErrorNotice message={actionError} />}
+        <ProjectView brandId={brand.id} item={selected} onBack={() => open(null)} act={act} onApproved={onBrandChange}
+          onDeleted={async () => { open(null); await reload(); }} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ApprovalSettings brandId={brand.id} data={data} onChange={setData} />
+      {actionError && <ErrorNotice message={actionError} />}
+      {data.waiting_topics.length > 0 && (
+        <section className="card">
+          <h2>Tematy czekające na produkcję</h2>
+          <p className="muted">Oznaczone w kroku Tematy jako „Do produkcji”. Wybierz format i serwis, a agenci napiszą szkic.</p>
+          <ul className="waiting-list">
+            {data.waiting_topics.map((topic) => <WaitingTopic key={topic.id} brand={brand} topic={topic} onCreate={create} />)}
+          </ul>
+        </section>
+      )}
+      <NewProject brand={brand} onCreate={create} />
+      <section className="card">
+        <h2>Projekty</h2>
+        {data.items.length === 0 ? <p className="muted">Nie ma jeszcze projektów.</p> : (
+          <ul className="project-list">
+            {data.items.map((item) => <ProjectRow key={item.id} item={item} onOpen={() => open(item.id)} />)}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+function ApprovalSettings({ brandId, data, onChange }: {
+  brandId: string; data: ProductionOverview; onChange: (data: ProductionOverview) => void;
+}) {
+  const [error, setError] = useState("");
+  const { approved, without_changes: clean } = data.stats;
+  const ready = approved >= 10 && clean / approved >= 0.8;
+
+  async function set(approval: "manual" | "auto") {
+    setError("");
+    try {
+      onChange(await api.setApproval(brandId, approval));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <section className="card approval">
+      <div className="section-head">
+        <div>
+          <h2>Akceptacja materiałów</h2>
+          <p className="muted">
+            {approved === 0 ? "Nie zatwierdzono jeszcze żadnego materiału."
+              : `${clean} z ostatnich ${approved} zatwierdzonych materiałów przeszło bez Twoich poprawek.`}
+            {data.approval === "manual" && ready && " Agenci piszą już w stylu marki: możesz spróbować akceptacji automatycznej."}
+          </p>
+        </div>
+        <label className="field">
+          <span className="field-label">Tryb</span>
+          <select value={data.approval} onChange={(e) => set(e.target.value as "manual" | "auto")}>
+            <option value="manual">Zatwierdzam każdy materiał</option>
+            <option value="auto">Automatycznie, gdy kontrola nie ma uwag</option>
+          </select>
+        </label>
+      </div>
+      {data.approval === "auto" && (
+        <p className="notice notice-info">
+          Materiał bez uwag Strażnika marki zatwierdza się sam. Materiały z uwagami nadal czekają na Ciebie.
+        </p>
+      )}
+      {error && <ErrorNotice message={error} />}
+    </section>
+  );
+}
+
+function FormatPlatform({ brand, format, platform, onFormat, onPlatform }: {
+  brand: Brand; format: string; platform: string; onFormat: (v: string) => void; onPlatform: (v: string) => void;
+}) {
+  const catalog = useCatalog();
+  return (
+    <>
+      <label className="field">
+        <span className="field-label">Format</span>
+        <select value={format} onChange={(e) => onFormat(e.target.value)}>
+          {brand.formats.map((key) => <option key={key} value={key}>{nameOf(catalog.formats, key)}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">Serwis</span>
+        <select value={platform} onChange={(e) => onPlatform(e.target.value)}>
+          {brand.platforms.map((key) => <option key={key} value={key}>{nameOf(catalog.platforms, key)}</option>)}
+        </select>
+      </label>
+    </>
+  );
+}
+
+function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; onCreate: (input: ProjectInput) => Promise<void> }) {
+  const [format, setFormat] = useState(brand.formats[0]);
+  const [platform, setPlatform] = useState(brand.platforms[0]);
+  const [busy, setBusy] = useState(false);
+  const brief = [topic.summary, topic.why_now && `Dlaczego teraz: ${topic.why_now}`, topic.idea?.hook && `Pomysł: ${topic.idea.hook}`]
+    .filter(Boolean).join("\n");
+
+  return (
+    <li>
+      <div className="agent-main">
+        <strong>{topic.title}</strong>
+        <span>{topic.summary}</span>
+        {topic.idea?.hook && <span className="muted">Pomysł: {topic.idea.hook}</span>}
+      </div>
+      <div className="row project-options">
+        <FormatPlatform brand={brand} format={format} platform={platform} onFormat={setFormat} onPlatform={setPlatform} />
+        <Button disabled={busy} onClick={async () => {
+          setBusy(true);
+          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id });
+          setBusy(false);
+        }}>Napisz szkic</Button>
+      </div>
+    </li>
+  );
+}
+
+function NewProject({ brand, onCreate }: { brand: Brand; onCreate: (input: ProjectInput) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState({ title: "", brief: "", format: brand.formats[0], platform: brand.platforms[0] });
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (value.title.trim().length < 3) return setError("Wpisz temat materiału.");
+    await onCreate(value);
+    setOpen(false);
+    setValue({ ...value, title: "", brief: "" });
+  }
+
+  if (!open) {
+    return <div className="row new-project"><Button variant="secondary" onClick={() => setOpen(true)}>Nowy projekt bez tematu</Button></div>;
+  }
+  return (
+    <form className="card" onSubmit={submit}>
+      <h2>Nowy projekt</h2>
+      <Field label="Temat" value={value.title} onChange={(title) => setValue({ ...value, title })} maxLength={200}
+        placeholder="np. Jak zaparzyć espresso w domu" />
+      <Field label="Brief" multiline value={value.brief} onChange={(brief) => setValue({ ...value, brief })} maxLength={2000}
+        hint="Co ma się znaleźć w materiale, dla kogo, jaki cel. Możesz wskazać nagrania z Materiałów." />
+      <div className="row project-options">
+        <FormatPlatform brand={brand} format={value.format} platform={value.platform}
+          onFormat={(format) => setValue({ ...value, format })} onPlatform={(platform) => setValue({ ...value, platform })} />
+      </div>
+      {error && <ErrorNotice message={error} />}
+      <div className="row">
+        <Button type="submit">Napisz szkic</Button>
+        <Button variant="quiet" onClick={() => setOpen(false)}>Anuluj</Button>
+      </div>
+    </form>
+  );
+}
+
+function ProjectRow({ item, onOpen }: { item: ProductionItem; onOpen: () => void }) {
+  const catalog = useCatalog();
+  const status = STATUS[item.status];
+  return (
+    <li>
+      <button type="button" className="project-row" onClick={onOpen}>
+        <span className="agent-main">
+          <strong>{item.title}</strong>
+          <span className="muted">
+            {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)} · {formatDateTime(item.updated_at)}
+          </span>
+        </span>
+        {item.review.score !== undefined && item.status !== "generating" && <span className="score">{item.review.score}/100</span>}
+        <Badge tone={status.tone}>{item.auto_approved ? "Zatwierdzony automatycznie" : status.label}</Badge>
+      </button>
+    </li>
+  );
+}
+
+type ViewProps = {
+  brandId: string;
+  item: ProductionItem;
+  onBack: () => void;
+  onApproved: () => Promise<void>;
+  act: (action: () => Promise<unknown>) => Promise<void>;
+  onDeleted: () => Promise<void>;
+};
+
+function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: ViewProps) {
+  const catalog = useCatalog();
+  const [editing, setEditing] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const status = STATUS[item.status];
+  const content = item.content;
+  const ready = item.status === "to_approve" || item.status === "approved";
+
+  async function copyCaption() {
+    const text = [content.caption, content.cta, content.hashtags.join(" ")].filter(Boolean).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <article>
+      <Button variant="quiet" onClick={onBack}>← Wszystkie projekty</Button>
+      <header className="project-head">
+        <div>
+          <h2>{item.title}</h2>
+          <p className="muted">
+            {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)}
+            {item.author && ` · pisze: ${AUTHORS[item.author] ?? item.author}`}
+            {item.edited && " · poprawiony przez Ciebie"}
+          </p>
+        </div>
+        <Badge tone={status.tone}>{item.auto_approved ? "Zatwierdzony automatycznie" : status.label}</Badge>
+      </header>
+
+      {item.status === "generating" && (
+        <p className="notice notice-info">Agenci piszą i sprawdzają materiał. Dostaniesz powiadomienie, gdy szkic będzie gotowy.</p>
+      )}
+      {item.status === "failed" && <ErrorNotice message={item.error} />}
+
+      {ready && item.review.score !== undefined && (
+        <section className={`card review ${item.review.passed ? "review-ok" : "review-issues"}`}>
+          <h3>Kontrola Strażnika marki: {item.review.score}/100</h3>
+          {item.review.summary && <p>{item.review.summary}</p>}
+          {item.review.issues && item.review.issues.length > 0 && (
+            <ul>{item.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+          )}
+        </section>
+      )}
+
+      {ready && (editing ? (
+        <DraftEditor draft={content} video={isVideo(item.format)} onCancel={() => setEditing(false)}
+          onSave={(draft) => act(async () => { await api.editProject(brandId, item.id, draft); setEditing(false); })} />
+      ) : <DraftView brandId={brandId} draft={content} video={isVideo(item.format)} />)}
+
+      {item.feedback.length > 0 && (
+        <details className="card">
+          <summary>Twoje uwagi ({item.feedback.length})</summary>
+          <ol>{item.feedback.map((note, index) => <li key={index}>{note}</li>)}</ol>
+        </details>
+      )}
+
+      {item.status !== "generating" && (
+        <section className="card project-actions">
+          {item.status === "to_approve" && !editing && (
+            <div className="row">
+              <Button onClick={() => act(async () => { await api.approveProject(brandId, item.id); await onApproved(); })}>
+                Zatwierdź
+              </Button>
+              <Button variant="secondary" onClick={() => setEditing(true)}>Popraw tekst sam</Button>
+            </div>
+          )}
+          {ready && !editing && (
+            <div className="row">
+              <Button variant="secondary" onClick={copyCaption}>{copied ? "Skopiowano ✓" : "Kopiuj opis, CTA i hashtagi"}</Button>
+            </div>
+          )}
+          {!editing && (
+            <form className="revise" onSubmit={(e) => {
+              e.preventDefault();
+              if (feedback.trim().length >= 3) act(async () => { await api.reviseProject(brandId, item.id, feedback); setFeedback(""); });
+            }}>
+              <Field label={item.status === "failed" ? "Spróbuj ponownie z uwagą" : "Poproś agentów o poprawkę"} multiline
+                value={feedback} onChange={setFeedback} maxLength={1000}
+                placeholder="np. Mniej żargonu, więcej humoru. Hak ma być pytaniem." />
+              <Button type="submit" variant="secondary" disabled={feedback.trim().length < 3}>Wyślij uwagę</Button>
+            </form>
+          )}
+          <div className="row">
+            {confirming ? (
+              <>
+                <span>Usunąć projekt?</span>
+                <Button variant="secondary" onClick={() => act(async () => { await api.deleteProject(brandId, item.id); await onDeleted(); })}>
+                  Tak, usuń
+                </Button>
+                <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
+              </>
+            ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń projekt</Button>}
+          </div>
+        </section>
+      )}
+    </article>
+  );
+}
+
+function DraftView({ brandId, draft, video }: { brandId: string; draft: Draft; video: boolean }) {
+  const { data: library } = useLoad(() => api.media(brandId, "", ""), [brandId]);
+  const nameOfAsset = (id: number) => library?.assets.find((asset) => asset.id === id)?.filename ?? `Materiał #${id}`;
+  return (
+    <section className="card draft">
+      <h3>Hak</h3>
+      <p className="hook">{draft.hook}</p>
+      {video && draft.script.length > 0 && (
+        <>
+          <h3>Scenariusz</h3>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Czas</th><th>Co widać</th><th>Głos</th><th>Napis</th></tr></thead>
+              <tbody>
+                {draft.script.map((scene, index) => (
+                  <tr key={index}><td>{scene.time}</td><td>{scene.visual}</td><td>{scene.voice}</td><td>{scene.on_screen}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {!video && draft.slides.length > 0 && (
+        <>
+          <h3>Slajdy</h3>
+          <ol className="slides">
+            {draft.slides.map((slide, index) => <li key={index}><strong>{slide.headline}</strong><span>{slide.body}</span></li>)}
+          </ol>
+        </>
+      )}
+      <h3>Opis posta</h3>
+      <p className="pre">{draft.caption}</p>
+      {draft.cta && <p><strong>CTA:</strong> {draft.cta}</p>}
+      {draft.hashtags.length > 0 && <p className="tags">{draft.hashtags.join(" ")}</p>}
+      {draft.notes && <><h3>Wskazówki realizacyjne</h3><p className="pre">{draft.notes}</p></>}
+      {draft.materials.length > 0 && (
+        <>
+          <h3>Materiały do wykorzystania</h3>
+          <ul className="draft-materials">
+            {draft.materials.map((id) => (
+              <li key={id}><a href={api.mediaUrl(brandId, id)} target="_blank" rel="noreferrer">{nameOfAsset(id)}</a></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function DraftEditor({ draft, video, onSave, onCancel }: {
+  draft: Draft; video: boolean; onSave: (draft: Draft) => void; onCancel: () => void;
+}) {
+  const [value, setValue] = useState(draft);
+  const set = (change: Partial<Draft>) => setValue({ ...value, ...change });
+
+  return (
+    <section className="card draft">
+      <Field label="Hak" value={value.hook} onChange={(hook) => set({ hook })} maxLength={250} />
+      {video && value.script.map((scene, index) => (
+        <fieldset key={index} className="scene-edit">
+          <legend className="field-label">Scena {index + 1} ({scene.time})</legend>
+          <Field label="Co widać" value={scene.visual} maxLength={400}
+            onChange={(visual) => set({ script: value.script.map((s, i) => (i === index ? { ...s, visual } : s)) })} />
+          <Field label="Głos" multiline value={scene.voice} maxLength={600}
+            onChange={(voice) => set({ script: value.script.map((s, i) => (i === index ? { ...s, voice } : s)) })} />
+          <Field label="Napis" value={scene.on_screen} maxLength={150}
+            onChange={(on_screen) => set({ script: value.script.map((s, i) => (i === index ? { ...s, on_screen } : s)) })} />
+        </fieldset>
+      ))}
+      {!video && value.slides.map((slide, index) => (
+        <fieldset key={index} className="scene-edit">
+          <legend className="field-label">Slajd {index + 1}</legend>
+          <Field label="Nagłówek" value={slide.headline} maxLength={120}
+            onChange={(headline) => set({ slides: value.slides.map((s, i) => (i === index ? { ...s, headline } : s)) })} />
+          <Field label="Tekst" multiline value={slide.body} maxLength={500}
+            onChange={(body) => set({ slides: value.slides.map((s, i) => (i === index ? { ...s, body } : s)) })} />
+        </fieldset>
+      ))}
+      <Field label="Opis posta" multiline value={value.caption} onChange={(caption) => set({ caption })} maxLength={2200} />
+      <Field label="CTA" value={value.cta} onChange={(cta) => set({ cta })} maxLength={200} />
+      <Field label="Hashtagi" value={value.hashtags.join(" ")} hint="Oddziel spacjami."
+        onChange={(text) => set({ hashtags: text.split(/\s+/).filter(Boolean) })} />
+      <div className="row">
+        <Button onClick={() => onSave(value)}>Zapisz poprawki</Button>
+        <Button variant="quiet" onClick={onCancel}>Anuluj</Button>
+      </div>
+    </section>
+  );
+}

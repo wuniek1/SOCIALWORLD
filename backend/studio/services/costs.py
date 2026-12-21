@@ -18,6 +18,8 @@ PURPOSES = {
     "topics_verification": "Tematy: weryfikacja GPT",
     "sync": "Odświeżanie danych kont",
     "channel_add": "Dodawanie kanałów",
+    "production_draft": "Produkcja: szkic",
+    "production_review": "Produkcja: kontrola",
 }
 PROVIDERS = {"anthropic": "Claude", "openai": "OpenAI", "apify": "Apify", "youtube": "YouTube"}
 
