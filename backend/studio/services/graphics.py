@@ -14,11 +14,11 @@ from pydantic import Field
 from sqlmodel import Session, col, select
 
 from studio.models import Brand, ProductionImage, ProductionItem, now
-from studio.services import branding, costs, diagnostics, notifications, usage
-from studio.services.ai import AIError, Tolerant, tool_schema
-from studio.services.claude import ClaudeClient, StructuredError
+from studio.services import branding, costs, diagnostics, llm, notifications, usage
+from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
+from studio.services.llm import Brain
 from studio.services.openai import OpenAIClient
 from studio.services.prompts import system_prompt
 
@@ -289,9 +289,10 @@ def start(context: JobContext, item_id: int, only_missing: bool, image_id: int |
     with Session(context.engine) as session:
         if connected_secret(session, context.box, "openai") is None:
             raise JobError("Podłącz OpenAI w Integracjach, żeby generować obrazy.")
-        if connected_secret(session, context.box, "anthropic") is None:
-            raise JobError("Podłącz Claude w Integracjach, żeby Grafik mógł opisać obrazy.")
         item = session.get(ProductionItem, item_id)
+        problem = llm.missing(session, context.box, item.brand_id, ["graphic_designer"])
+        if problem:
+            raise JobError(problem)
         if item.status not in {"to_approve", "approved"}:
             raise JobError("Grafiki przygotujesz, gdy tekst materiału jest gotowy.")
         images = images_of(session, item_id)
@@ -325,8 +326,8 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int]) -> None:
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         failed = 0
         try:
-            visuals = _art_direction(session, brand, item, cards, ClaudeClient(
-                connected_secret(session, context.box, "anthropic"), http))
+            designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
+            visuals = _art_direction(session, brand, item, cards, designer)
         except AIError as error:
             for image in images:
                 image.status, image.error = "failed", str(error)
@@ -369,10 +370,10 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int]) -> None:
 
 
 def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: list[Card],
-                   claude: ClaudeClient) -> list[str]:
+                   designer: Brain) -> list[str]:
     system = system_prompt(session, brand, "graphic_designer")
     try:
-        form, completion = claude.structured(system, art_prompt(item, cards, brand), "zapisz_obrazy",
+        form, completion = designer.structured(system, art_prompt(item, cards, brand), "zapisz_obrazy",
                                              "Zapisuje opisy obrazów do wygenerowania.", ART_SCHEMA,
                                              ArtForm.model_validate)
     except StructuredError as error:

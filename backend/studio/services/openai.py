@@ -2,10 +2,16 @@
 
 import base64
 import binascii
+import json
+from collections.abc import Callable
+from typing import TypeVar
 
 import httpx
+from pydantic import ValidationError
 
-from studio.services.ai import AIError, Completion
+from studio.services.ai import MAX_FORM_ATTEMPTS, AIError, Completion, StructuredError, first_json, short_errors
+
+T = TypeVar("T")
 
 API = "https://api.openai.com/v1/responses"
 IMAGES_API = "https://api.openai.com/v1/images/generations"
@@ -40,10 +46,8 @@ class OpenAIClient:
         self._http = http
         self._model = model
 
-    def research(self, instructions: str, prompt: str, web_search: bool = True) -> Completion:
-        payload = {"model": self._model, "instructions": instructions, "input": prompt}
-        if web_search:
-            payload["tools"] = [{"type": "web_search"}]
+    def _respond(self, instructions: str, messages: list[dict], extra: dict) -> dict:
+        payload = {"model": self._model, "instructions": instructions, "input": messages, **extra}
         try:
             response = self._http.post(API, json=payload, timeout=httpx.Timeout(300.0),
                                        headers={"Authorization": f"Bearer {self._key}"})
@@ -52,14 +56,60 @@ class OpenAIClient:
         if not response.is_success:
             raise OpenAIError(_explain(response), f"model: {self._model}\nstatus: {response.status_code}\n"
                                                   f"odpowiedź API: {response.text[:4000]}")
-        body = response.json()
-        output = body.get("output", [])
-        text = "".join(part.get("text", "") for item in output if item.get("type") == "message"
+        return response.json()
+
+    @staticmethod
+    def _text(body: dict) -> str:
+        return "".join(part.get("text", "") for item in body.get("output", []) if item.get("type") == "message"
                        for part in item.get("content", []) if part.get("type") == "output_text")
+
+    @staticmethod
+    def _searches(body: dict) -> int:
+        return sum(1 for item in body.get("output", []) if item.get("type") == "web_search_call")
+
+    def research(self, instructions: str, prompt: str, web_search: bool = True) -> Completion:
+        body = self._respond(instructions, [{"role": "user", "content": prompt}],
+                             {"tools": [{"type": "web_search"}]} if web_search else {})
         usage = body.get("usage", {})
-        searches = sum(1 for item in output if item.get("type") == "web_search_call")
-        return Completion(text, self._model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
-                          searches, provider="openai")
+        return Completion(self._text(body), self._model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
+                          self._searches(body), provider="openai")
+
+    def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion:
+        """Ten sam kształt co ClaudeClient.complete: agent może pracować na GPT albo na Claude."""
+        return self.research(system, prompt, web_search=max_searches > 0)
+
+    def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
+                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]:
+        """Formularz jako odpowiedź w schemacie JSON (Responses API). Błędny formularz wraca do GPT z opisem
+        błędu, najwyżej MAX_FORM_ATTEMPTS razy, tak jak u Claude. Z web_search GPT sprawdza fakty w sieci."""
+        extra = {"text": {"format": {"type": "json_schema", "name": tool_name, "description": description,
+                                     "schema": schema, "strict": False}}}
+        if web_search:
+            extra["tools"] = [{"type": "web_search"}]
+        messages = [{"role": "user", "content": prompt}]
+        input_tokens = output_tokens = searches = 0
+        raw = []
+        problem = "GPT nie wypełnił formularza."
+        for _ in range(MAX_FORM_ATTEMPTS):
+            body = self._respond(system, messages, extra)
+            usage = body.get("usage", {})
+            input_tokens += usage.get("input_tokens", 0)
+            output_tokens += usage.get("output_tokens", 0)
+            searches += self._searches(body)
+            text = self._text(body)
+            raw.append(text)
+            completion = Completion(json.dumps(raw, ensure_ascii=False, indent=1), self._model, input_tokens,
+                                    output_tokens, searches, provider="openai")
+            data = first_json(text)
+            if data is not None:
+                try:
+                    return parse(data), completion
+                except (ValidationError, ValueError) as error:
+                    problem = short_errors(error)
+            messages = [*messages, {"role": "assistant", "content": text or "…"},
+                        {"role": "user", "content": f"Formularz nie przeszedł sprawdzenia: {problem} "
+                                                    "Odpowiedz ponownie samym poprawnym obiektem JSON zgodnym ze schematem."}]
+        raise StructuredError(f"GPT nie wypełnił poprawnie formularza: {problem}", completion)
 
     def image(self, prompt: str, size: str, quality: str = "medium") -> tuple[bytes, Completion]:
         """Jeden obraz PNG z Image API i zużycie tokenów (koszt liczony z cennika)."""

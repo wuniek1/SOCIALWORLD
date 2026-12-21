@@ -15,7 +15,8 @@ from sqlmodel import Session, delete, select
 
 from studio.models import Brand, Channel, CompetitorCandidate, DiscoveryProfile, DismissedChannel, now
 from studio.services import usage, web_discovery
-from studio.services.claude import ClaudeClient, ClaudeError
+from studio.services.ai import AIError
+from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
 from studio.services.youtube import VideoInfo, YouTubeClient, YouTubeError
 
@@ -60,18 +61,18 @@ def dismissed_key(platform: str, external_id: str) -> str:
 
 
 def run(session: Session, brand: Brand, profile: DiscoveryProfile,
-        youtube: YouTubeClient | None, claude: ClaudeClient | None) -> SearchResult:
+        youtube: YouTubeClient | None, brain: Brain | None) -> SearchResult:
     result = SearchResult()
     from_web: list[CompetitorCandidate] = []
     from_youtube: list[CompetitorCandidate] = []
 
-    if claude:
+    if brain:
         try:
-            completion = claude.complete(system_prompt(session, brand, "trend_analyst"),
+            completion = brain.complete(system_prompt(session, brand, "trend_analyst"),
                                          web_discovery.prompt_for(profile), max_searches=5, country=profile.region)
             usage.record(session, brand.id, "trend_analyst", "discovery", completion)
             from_web = [_from_web(brand.id, account) for account in web_discovery.parse_accounts(completion.text)]
-        except ClaudeError as error:
+        except AIError as error:
             result.notes.append(f"Wyszukiwanie w sieci: {error}")
     else:
         result.notes.append("Podłącz Claude w Integracjach, żeby przeszukiwać Instagram, TikTok, Facebook i LinkedIn.")

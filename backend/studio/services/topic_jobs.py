@@ -9,9 +9,8 @@ from datetime import datetime
 from sqlmodel import Session, select
 
 from studio.models import Brand, Topic, TopicRun, now
-from studio.services import costs, diagnostics, notifications, topics
+from studio.services import costs, diagnostics, llm, notifications, topics
 from studio.services.ai import AIError
-from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
 from studio.services.jobs import STOPPED, JobContext, JobError, aware, due_today, is_stale, launch
 from studio.services.openai import OpenAIClient
@@ -30,8 +29,9 @@ def running(session: Session, brand_id: str) -> TopicRun | None:
 
 def start(context: JobContext, brand_id: str, trigger: str) -> TopicRun:
     with Session(context.engine) as session:
-        if connected_secret(session, context.box, "anthropic") is None:
-            raise JobError("Podłącz Claude w Integracjach, żeby Łowca trendów mógł szukać tematów.")
+        problem = llm.missing(session, context.box, brand_id, ["trend_analyst"])
+        if problem:
+            raise JobError(problem)
         if running(session, brand_id):
             raise JobError("Przegląd tematów już trwa. Poczekaj na wynik.")
         costs.ensure_budget(session, brand_id)
@@ -47,11 +47,10 @@ def execute(context: JobContext, run_id: int) -> None:
     with Session(context.engine) as session, context.http() as http:
         run = session.get(TopicRun, run_id)
         brand = session.get(Brand, run.brand_id)
-        claude_key = connected_secret(session, context.box, "anthropic")
         openai_key = connected_secret(session, context.box, "openai")
         try:
-            topics.run(session, brand, run, ClaudeClient(claude_key, http),
-                       OpenAIClient(openai_key, http) if openai_key else None)
+            brain, _ = llm.brain_for(session, context.box, http, brand.id, "trend_analyst")
+            topics.run(session, brand, run, brain, OpenAIClient(openai_key, http) if openai_key else None)
             run.status = "done"
         except AIError as error:
             run.status, run.error = "failed", str(error)

@@ -355,6 +355,7 @@ class ProductionItem(SQLModel, table=True):
     status: str = "generating"
     error: str = ""
     author: str = ""
+    author_model: str = ""
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))

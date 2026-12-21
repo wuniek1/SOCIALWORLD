@@ -289,6 +289,7 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: View
           <p className="muted">
             {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)}
             {item.author && ` · pisze: ${AUTHORS[item.author] ?? item.author}`}
+            {item.author_model && ` (${item.author_model})`}
             {item.edited && " · poprawiony przez Ciebie"}
           </p>
         </div>
@@ -436,7 +437,7 @@ function Checks({ review }: { review: ProductionItem["review"] }) {
         const clean = check.passed && check.issues.length === 0;
         return (
           <section key={check.agent} className={`card review ${clean ? "review-ok" : "review-issues"}`}>
-            <h3>{check.name}: {check.score}/100 {clean ? <Badge tone="ok">Bez uwag</Badge> : <Badge tone="warn">Uwagi</Badge>}</h3>
+            <h3>{check.name}{check.model && ` (${check.model})`}: {check.score}/100 {clean ? <Badge tone="ok">Bez uwag</Badge> : <Badge tone="warn">Uwagi</Badge>}</h3>
             {check.summary && <p>{check.summary}</p>}
             {check.issues.length > 0 && <ul>{check.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
           </section>

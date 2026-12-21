@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 
 from annotated_types import MaxLen
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ValidationError, model_validator
 
 
 class AIError(Exception):
@@ -23,6 +23,25 @@ class Completion:
     output_tokens: int
     web_searches: int
     provider: str = "anthropic"
+
+
+class StructuredError(AIError):
+    """Model nie wypełnił poprawnie formularza; zawiera zużycie i surową odpowiedź do diagnozy."""
+
+    def __init__(self, message: str, completion: Completion):
+        super().__init__(message, completion.text)
+        self.completion = completion
+
+
+MAX_FORM_ATTEMPTS = 3
+
+
+def short_errors(error: Exception) -> str:
+    """Krótki opis błędów sprawdzenia formularza, do odesłania modelowi i do komunikatu."""
+    if isinstance(error, ValidationError):
+        return "; ".join(f"{'.'.join(map(str, item['loc'])) or 'formularz'}: {item['msg']}"
+                         for item in error.errors()[:3])
+    return str(error)
 
 
 def first_json(text: str, kind: type = dict):

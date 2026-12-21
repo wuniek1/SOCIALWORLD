@@ -3,9 +3,8 @@
 from sqlmodel import Session, select
 
 from studio.models import Brand, ChangeLog, Report, now
-from studio.services import analysis_report, branding, costs, diagnostics, notifications, pdf
-from studio.services.claude import ClaudeClient, ClaudeError
-from studio.services.credentials import connected_secret
+from studio.services import analysis_report, branding, costs, diagnostics, llm, notifications, pdf
+from studio.services.ai import AIError
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
 
 
@@ -25,8 +24,9 @@ def start(context: JobContext, brand_id: str) -> Report:
     JobError: brak klucza albo raport już powstaje. ReportError: brak danych do analizy.
     """
     with Session(context.engine) as session:
-        if connected_secret(session, context.box, "anthropic") is None:
-            raise JobError("Podłącz Claude w Integracjach, żeby Łowca trendów mógł przygotować raport.")
+        problem = llm.missing(session, context.box, brand_id, ["trend_analyst"])
+        if problem:
+            raise JobError(problem)
         if running(session, brand_id):
             raise JobError("Raport już powstaje. Poczekaj na wynik.")
         costs.ensure_budget(session, brand_id)
@@ -44,12 +44,12 @@ def execute(context: JobContext, report_id: int) -> None:
     with Session(context.engine) as session, context.http() as http:
         report = session.get(Report, report_id)
         brand = session.get(Brand, report.brand_id)
-        claude = ClaudeClient(connected_secret(session, context.box, "anthropic"), http)
         try:
-            content, data = analysis_report.write(session, brand, claude, context.log_dir)
+            brain, _ = llm.brain_for(session, context.box, http, brand.id, "trend_analyst")
+            content, data = analysis_report.write(session, brand, brain, context.log_dir)
         except analysis_report.ReportError as error:
             report.status, report.error = "failed", str(error)
-        except ClaudeError as error:
+        except AIError as error:
             diagnostics.save(context.log_dir, "raport", error.diagnostics)
             report.status, report.error = "failed", f"{error} Szczegóły zapisano w folderze data/logs."
         else:

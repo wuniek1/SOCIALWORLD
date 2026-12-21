@@ -3,7 +3,8 @@ import json
 import httpx
 import pytest
 
-from studio.services.claude import ClaudeClient, ClaudeError, StructuredError
+from studio.services.ai import StructuredError
+from studio.services.claude import ClaudeClient, ClaudeError
 
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}}
 

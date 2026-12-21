@@ -15,8 +15,8 @@ from sqlmodel import Session, select
 
 from studio.models import Brand, Topic, TopicRun, TopicSettings, now
 from studio.services import usage
-from studio.services.ai import AIError, first_json, rating, text, tool_schema
-from studio.services.claude import ClaudeClient, StructuredError
+from studio.services.ai import AIError, StructuredError, first_json, rating, text, tool_schema
+from studio.services.llm import Brain
 from studio.services.openai import OpenAIClient
 from studio.services.prompts import system_prompt
 
@@ -228,14 +228,14 @@ def _seen(session: Session, brand_id: str) -> tuple[set[str], set[str]]:
     return {_key(t.title) for t in recent}, {s["url"] for t in recent for s in t.sources}
 
 
-def run(session: Session, brand: Brand, run_row: TopicRun, claude: ClaudeClient, gpt: OpenAIClient | None) -> list[Topic]:
+def run(session: Session, brand: Brand, run_row: TopicRun, brain: Brain, gpt: OpenAIClient | None) -> list[Topic]:
     settings = settings_for(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
-    research = claude.complete(system, research_prompt(brand, settings.focus), max_searches=8,
+    research = brain.complete(system, research_prompt(brand, settings.focus), max_searches=8,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "topics_research", research)
     try:
-        form, completion = claude.structured(system, form_prompt(research.text), "zapisz_tematy",
+        form, completion = brain.structured(system, form_prompt(research.text), "zapisz_tematy",
                                              "Zapisuje przegląd tematów.", FORM_SCHEMA, TopicsForm.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "topics_form", error.completion)

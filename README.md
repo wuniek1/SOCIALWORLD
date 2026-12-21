@@ -1,4 +1,4 @@
-# AI Brand Studio 0.17.1
+# AI Brand Studio 0.18.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.17.1
+## Co działa w 0.18.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -60,7 +60,10 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie kont powstanie razem z krokiem Publikacja).
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).
-- Ustawienia agenta: włączenie, model, sposób pracy, przywrócenie domyślnych. Skille agenta: lista przypisanych
+- Ustawienia agenta: włączenie, model, przywrócenie domyślnych. Model działa naprawdę: każdy agent pisze i ocenia
+  na wybranym modelu (Claude albo GPT-6.3 Astra). „Automatycznie” to Claude, a dla Kontroli jakości GPT z wyszukiwaniem
+  w sieci, gdy OpenAI jest podłączony (niezależne spojrzenie i sprawdzanie faktów). GPT wypełnia formularze w schemacie
+  JSON z poprawkami jak Claude. Brak klucza dla wybranego modelu daje jasny komunikat. „Sposób pracy” oznaczony „Wkrótce”. Skille agenta: lista przypisanych
   z przyciskiem „Odejmij” i „Dodaj skill” z każdego skilla marki (polecane dla roli, własne, pozostałe Studio).
   Przypisane skille widać w wierszu agenta. „Przywróć domyślne skille” zmienia tylko skille (model i instrukcja zostają).
 - Poziom Ekspert (Zespół): instrukcja roli każdego agenta do edycji dla marki (z przywróceniem instrukcji Studio).

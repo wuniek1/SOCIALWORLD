@@ -1,0 +1,62 @@
+"""Który model pracuje dla agenta: ustawienie „Model” w Zespole (Automatycznie, Claude, GPT).
+
+„Automatycznie” to Claude, z wyjątkiem Kontroli jakości: gdy OpenAI jest podłączony, kontrolę robi GPT
+z wyszukiwaniem w sieci. Inny model niż autor szkicu łatwiej wyłapuje błędy, a wyszukiwanie sprawdza fakty.
+"""
+
+from collections.abc import Callable
+from typing import Protocol, TypeVar
+
+import httpx
+from sqlmodel import Session
+
+from studio.catalog.agents import AGENTS_BY_KEY
+from studio.services.ai import AIError, Completion
+from studio.services.claude import ClaudeClient
+from studio.services.credentials import connected_secret
+from studio.services.openai import OpenAIClient
+from studio.services.prompts import member_of
+from studio.services.secrets import SecretBox
+
+T = TypeVar("T")
+AUTO_GPT = {"quality_control"}
+NAMES = {"anthropic": "Claude", "openai": "GPT"}
+
+
+class Brain(Protocol):
+    def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion: ...
+
+    def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
+                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]: ...
+
+
+def provider_for(session: Session, box: SecretBox, brand_id: str, agent_key: str) -> str:
+    member = member_of(session, brand_id, agent_key)
+    choice = member.model if member else "auto"
+    if choice == "gpt":
+        return "openai"
+    if choice == "auto" and agent_key in AUTO_GPT and connected_secret(session, box, "openai"):
+        return "openai"
+    return "anthropic"
+
+
+def missing(session: Session, box: SecretBox, brand_id: str, agent_keys: list[str]) -> str | None:
+    """Komunikat, gdy któremuś z agentów brakuje podłączonego modelu; None, gdy wszyscy mogą pracować."""
+    for agent_key in agent_keys:
+        provider = provider_for(session, box, brand_id, agent_key)
+        if connected_secret(session, box, provider) is None:
+            name = AGENTS_BY_KEY[agent_key].name
+            if provider == "openai":
+                return f"{name} ma ustawiony model GPT. Podłącz OpenAI w Integracjach albo zmień model w Zespole."
+            return f"Podłącz Claude w Integracjach, żeby {name} mógł pracować."
+    return None
+
+
+def brain_for(session: Session, box: SecretBox, http: httpx.Client, brand_id: str, agent_key: str) -> tuple[Brain, str]:
+    """Klient modelu dla agenta i nazwa modelu do pokazania na ekranie."""
+    provider = provider_for(session, box, brand_id, agent_key)
+    secret = connected_secret(session, box, provider)
+    if secret is None:
+        raise AIError(missing(session, box, brand_id, [agent_key]) or "Brak podłączonego modelu.")
+    client = OpenAIClient(secret, http) if provider == "openai" else ClaudeClient(secret, http)
+    return client, NAMES[provider]

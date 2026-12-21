@@ -7,33 +7,16 @@ from typing import TypeVar
 import httpx
 from pydantic import ValidationError
 
-from studio.services.ai import AIError, Completion, first_json
+from studio.services.ai import MAX_FORM_ATTEMPTS, AIError, Completion, StructuredError, first_json, short_errors
 
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
 MAX_CONTINUATIONS = 3
-MAX_FORM_ATTEMPTS = 3
 T = TypeVar("T")
 
 
 class ClaudeError(AIError):
     """Błąd API Claude."""
-
-
-class StructuredError(ClaudeError):
-    """Odpowiedź bez wypełnionego formularza; zawiera zużycie i surową odpowiedź do diagnozy."""
-
-    def __init__(self, message: str, completion: "Completion"):
-        super().__init__(message, completion.text)
-        self.completion = completion
-
-
-def _short_errors(error: Exception) -> str:
-    """Krótki opis błędów sprawdzenia formularza, do odesłania modelowi i do komunikatu."""
-    if isinstance(error, ValidationError):
-        return "; ".join(f"{'.'.join(map(str, item['loc'])) or 'formularz'}: {item['msg']}"
-                         for item in error.errors()[:3])
-    return str(error)
 
 
 def _api_message(response: httpx.Response) -> str:
@@ -102,8 +85,10 @@ class ClaudeClient:
         raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
-                   parse: Callable[[dict], T]) -> tuple[T, Completion]:
+                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]:
         """Odpowiedź jako wypełniony formularz (narzędzie ze schematem JSON), sprawdzona funkcją parse.
+
+        Claude wypełnia formularz bez wyszukiwania w sieci (web_search dotyczy GPT); research robi complete().
 
         Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
         tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.
@@ -135,7 +120,7 @@ class ClaudeClient:
                 try:
                     return parse(data), completion
                 except (ValidationError, ValueError) as error:
-                    problem = _short_errors(error)
+                    problem = short_errors(error)
             if len(calls) > 1:
                 problem = f"Wywołano formularz {len(calls)} razy. {problem}"
             # API wymaga odpowiedzi (tool_result) na każde wywołanie narzędzia z poprzedniej wiadomości.

@@ -8,11 +8,10 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
-from studio.services import costs, diagnostics, graphics, media, notifications, usage
-from studio.services.ai import AIError, Tolerant, rating, text, tool_schema
-from studio.services.claude import ClaudeClient, StructuredError
-from studio.services.credentials import connected_secret
+from studio.services import costs, diagnostics, graphics, llm, media, notifications, usage
+from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
+from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
 
 VIDEO = {"short_video", "long_video"}
@@ -134,11 +133,13 @@ def author_for(session: Session, brand_id: str, format_key: str) -> str:
 def create(context: JobContext, brand_id: str, title: str, brief: str, format_key: str, platform: str,
            topic_id: int | None = None) -> ProductionItem:
     with Session(context.engine) as session:
-        if connected_secret(session, context.box, "anthropic") is None:
-            raise JobError("Podłącz Claude w Integracjach, żeby agenci mogli pisać.")
+        author = author_for(session, brand_id, format_key)
+        problem = llm.missing(session, context.box, brand_id, [author, *CHECKS])
+        if problem:
+            raise JobError(problem)
         costs.ensure_budget(session, brand_id)
         item = ProductionItem(brand_id=brand_id, topic_id=topic_id, title=title, brief=brief, format=format_key,
-                              platform=platform, author=author_for(session, brand_id, format_key))
+                              platform=platform, author=author)
         session.add(item)
         session.commit()
         session.refresh(item)
@@ -149,8 +150,9 @@ def create(context: JobContext, brand_id: str, title: str, brief: str, format_ke
 def revise(context: JobContext, item: ProductionItem, feedback: str) -> None:
     """Poprawka według uwagi użytkownika; poprzedni szkic i uwaga trafiają do agenta."""
     with Session(context.engine) as session:
-        if connected_secret(session, context.box, "anthropic") is None:
-            raise JobError("Podłącz Claude w Integracjach, żeby agenci mogli pisać.")
+        problem = llm.missing(session, context.box, item.brand_id, [item.author, *CHECKS])
+        if problem:
+            raise JobError(problem)
         costs.ensure_budget(session, item.brand_id)
         stored = session.get(ProductionItem, item.id)
         stored.feedback = [*stored.feedback, feedback]
@@ -242,11 +244,12 @@ def generate(context: JobContext, item_id: int) -> None:
     with Session(context.engine) as session, context.http() as http:
         item = session.get(ProductionItem, item_id)
         brand = session.get(Brand, item.brand_id)
-        claude = ClaudeClient(connected_secret(session, context.box, "anthropic"), http)
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         try:
-            draft = _write(session, brand, item, claude)
-            review = combine([_review(session, brand, item, draft, claude, agent) for agent in CHECKS])
+            writer, author_model = llm.brain_for(session, context.box, http, brand.id, item.author)
+            draft = _write(session, brand, item, writer)
+            review = combine([_review(session, brand, item, draft, *llm.brain_for(session, context.box, http, brand.id, agent),
+                                      agent) for agent in CHECKS])
         except AIError as error:
             if error.diagnostics:
                 diagnostics.save(context.log_dir, "produkcja", error.diagnostics)
@@ -254,7 +257,8 @@ def generate(context: JobContext, item_id: int) -> None:
             notifications.notify(session, brand.id, "production", f"Szkic nie powstał: {item.title}", str(error),
                                  link, "error")
         else:
-            item.content, item.review, item.edited = draft.model_dump(), review, False
+            # Zmiany projektu zapisujemy dopiero po pracy modeli, żeby baza nie była zajęta w jej trakcie.
+            item.content, item.review, item.edited, item.author_model = draft.model_dump(), review, False, author_model
             automatic = settings_for(session, brand.id).approval == "auto" and review["passed"]
             item.status, item.auto_approved = ("approved", True) if automatic else ("to_approve", False)
             title = f"Zatwierdzono automatycznie: {item.title}" if automatic else f"Szkic do akceptacji: {item.title}"
@@ -268,10 +272,10 @@ def generate(context: JobContext, item_id: int) -> None:
             graphics.recompose(session, context.data_dir, item)
 
 
-def _write(session: Session, brand: Brand, item: ProductionItem, claude: ClaudeClient) -> Draft:
+def _write(session: Session, brand: Brand, item: ProductionItem, writer: Brain) -> Draft:
     system = system_prompt(session, brand, item.author)
     try:
-        draft, completion = claude.structured(system, draft_prompt(session, item), "zapisz_szkic",
+        draft, completion = writer.structured(system, draft_prompt(session, item), "zapisz_szkic",
                                               "Zapisuje tekst materiału.", DRAFT_SCHEMA, Draft.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, item.author, "production_draft", error.completion)
@@ -282,14 +286,16 @@ def _write(session: Session, brand: Brand, item: ProductionItem, claude: ClaudeC
     return draft
 
 
-def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, claude: ClaudeClient,
+def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, reviewer: Brain, model: str,
             agent_key: str) -> dict:
+    """Ocena jednego agenta kontroli. GPT może przy tym sprawdzić fakty w sieci (Claude ocenia bez wyszukiwania)."""
     system = system_prompt(session, brand, agent_key)
     try:
-        review, completion = claude.structured(system, review_prompt(item, draft, agent_key), "zapisz_ocene",
-                                               "Zapisuje ocenę materiału.", REVIEW_SCHEMA, Review.model_validate)
+        review, completion = reviewer.structured(system, review_prompt(item, draft, agent_key), "zapisz_ocene",
+                                                 "Zapisuje ocenę materiału.", REVIEW_SCHEMA, Review.model_validate,
+                                                 web_search=agent_key == "quality_control")
     except StructuredError as error:
         usage.record(session, brand.id, agent_key, "production_review", error.completion)
         raise ProductionError(str(error), error.completion.text) from error
     usage.record(session, brand.id, agent_key, "production_review", completion)
-    return {"agent": agent_key, "name": CHECK_NAMES[agent_key], **review.model_dump()}
+    return {"agent": agent_key, "name": CHECK_NAMES[agent_key], "model": model, **review.model_dump()}

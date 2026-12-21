@@ -298,7 +298,15 @@ export type Draft = {
   materials: number[];
   notes: string;
 };
-export type ReviewCheck = { agent: string; name: string; passed: boolean; score: number; summary: string; issues: string[] };
+export type ReviewCheck = {
+  agent: string;
+  name: string;
+  model?: string;
+  passed: boolean;
+  score: number;
+  summary: string;
+  issues: string[];
+};
 export type ProductionImage = {
   id: number;
   index: number;
@@ -317,6 +325,7 @@ export type ProductionItem = {
   status: "generating" | "to_approve" | "approved" | "failed";
   error: string;
   author: string;
+  author_model: string;
   content: Draft;
   review: {
     passed?: boolean;

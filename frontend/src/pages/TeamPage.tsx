@@ -131,12 +131,18 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
               <select value={member.model} onChange={(e) => onChange({ model: e.target.value })}>
                 {Object.entries(models).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
               </select>
+              <span className="field-hint">
+                {agent.key === "quality_control"
+                  ? "Automatycznie: GPT z wyszukiwaniem w sieci, gdy OpenAI jest podłączony (niezależna kontrola faktów), inaczej Claude."
+                  : "Automatycznie: Claude. GPT wymaga podłączonego OpenAI i kosztuje ok. 4 razy więcej za token."}
+              </span>
             </label>
             <label className="field">
-              <span className="field-label">Sposób pracy</span>
-              <select value={member.collaboration} onChange={(e) => onChange({ collaboration: e.target.value })}>
+              <span className="field-label">Sposób pracy <Badge>Wkrótce</Badge></span>
+              <select defaultValue={member.collaboration} disabled>
                 {Object.entries(collaboration).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
               </select>
+              <span className="field-hint">Na razie agent pracuje sam, a szkice oceniają Strażnik marki i Kontrola jakości.</span>
             </label>
           </div>
           <AgentSkills agent={agent} assigned={assigned} skills={skills}

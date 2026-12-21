@@ -12,6 +12,8 @@ VERIFICATION = '[{"nr": 1, "status": "potwierdzony", "note": "Artykuł istnieje 
 calls: list[dict] = []
 image_calls: list[dict] = []
 needs_verification = False
+review_passed = True
+forms: list[dict] = []
 
 
 def _png(size: str) -> str:
@@ -31,6 +33,20 @@ def handler(request: httpx.Request) -> httpx.Response:
         image_calls.append(body)
         return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"])}],
                                          "usage": {"input_tokens": 60, "output_tokens": 1600}})
+    body = json.loads(request.content)
+    form = body.get("text", {}).get("format", {})
+    if form.get("type") == "json_schema":
+        from tests import fake_claude
+
+        forms.append(body)
+        answers = {"zapisz_szkic": fake_claude.DRAFT, "zapisz_tematy": fake_claude.TOPICS}
+        answer = answers.get(form["name"]) or (
+            {"passed": True, "score": 90, "summary": "Fakty sprawdzone w sieci.", "issues": []} if review_passed
+            else {"passed": False, "score": 55, "summary": "Liczba bez źródła.", "issues": ["Podaj źródło liczby 90°C"]})
+        return httpx.Response(200, json={
+            "output": [{"type": "web_search_call", "id": "ws1", "status": "completed"},
+                       {"type": "message", "content": [{"type": "output_text", "text": json.dumps(answer)}]}],
+            "usage": {"input_tokens": 2000, "output_tokens": 300}})
     calls.append(request.read().decode())
     return httpx.Response(200, json={
         "output": [

@@ -5,8 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.models import CompetitorCandidate, now
-from studio.services import costs, discovery, usage
-from studio.services.claude import ClaudeClient
+from studio.services import costs, discovery, llm, usage
 from studio.services.youtube import YouTubeClient
 
 router = APIRouter(prefix="/api/brands/{brand_id}/discovery", tags=["discovery"])
@@ -65,14 +64,15 @@ def save_profile(data: ProfileIn, brand: BrandDep, session: SessionDep) -> dict:
 @router.post("/run")
 def run(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> dict:
     youtube_key = connected_secret(session, box, "youtube")
-    claude_key = connected_secret(session, box, "anthropic")
-    if not youtube_key and not claude_key:
+    web = llm.missing(session, box, brand.id, ["trend_analyst"]) is None
+    if not youtube_key and not web:
         raise HTTPException(409, "Podłącz w Integracjach Claude albo YouTube, żeby wyszukiwać konkurencję.")
     costs.ensure_budget(session, brand.id)
     profile = discovery.profile_for(session, brand)
     with request.app.state.http() as http:
         youtube = YouTubeClient(youtube_key, http) if youtube_key else None
-        result = discovery.run(session, brand, profile, youtube, ClaudeClient(claude_key, http) if claude_key else None)
+        brain = llm.brain_for(session, box, http, brand.id, "trend_analyst")[0] if web else None
+        result = discovery.run(session, brand, profile, youtube, brain)
         usage.record_clients(session, brand.id, "discovery", youtube=youtube)
         response = {"candidates": [c.model_dump() for c in result.candidates], "notes": result.notes}
     session.commit()

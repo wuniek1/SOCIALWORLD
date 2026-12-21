@@ -14,9 +14,9 @@ from sqlmodel import Session, select
 from studio.catalog.process import PLATFORMS
 from studio.models import Brand, Channel, CompetitorCandidate
 from studio.services import diagnostics, usage
-from studio.services.ai import Tolerant, rating, tool_schema
+from studio.services.ai import StructuredError, Tolerant, rating, tool_schema
 from studio.services.channels import video_rows
-from studio.services.claude import ClaudeClient, StructuredError
+from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
 
 PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
@@ -203,15 +203,15 @@ def check_ready(session: Session, brand: Brand) -> None:
         raise ReportError("Najpierw znajdź albo dodaj konkurencję. Raport potrzebuje danych do analizy.")
 
 
-def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -> tuple[ReportContent, dict]:
+def write(session: Session, brand: Brand, brain: Brain, log_dir: Path) -> tuple[ReportContent, dict]:
     data = collect(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
-    research = claude.complete(system, research_prompt(data), max_searches=8,
+    research = brain.complete(system, research_prompt(data), max_searches=8,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "analysis_research", research)
 
     try:
-        content, completion = claude.structured(system, report_prompt(data, research.text), "zapisz_raport",
+        content, completion = brain.structured(system, report_prompt(data, research.text), "zapisz_raport",
                                                 "Zapisuje gotowy raport z analizy.", REPORT_SCHEMA,
                                                 ReportContent.model_validate)
     except StructuredError as error:
