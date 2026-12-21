@@ -299,6 +299,14 @@ export type Draft = {
   notes: string;
 };
 export type ReviewCheck = { agent: string; name: string; passed: boolean; score: number; summary: string; issues: string[] };
+export type ProductionImage = {
+  id: number;
+  index: number;
+  status: "generating" | "done" | "failed";
+  error: string;
+  prompt: string;
+  updated_at: string;
+};
 export type ProductionItem = {
   id: number;
   topic_id: number | null;
@@ -321,6 +329,7 @@ export type ProductionItem = {
   edited: boolean;
   auto_approved: boolean;
   updated_at: string;
+  images: ProductionImage[];
 };
 export type ProductionOverview = {
   items: ProductionItem[];

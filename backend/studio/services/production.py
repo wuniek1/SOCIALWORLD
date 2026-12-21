@@ -8,7 +8,7 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
-from studio.services import costs, diagnostics, media, notifications, usage
+from studio.services import costs, diagnostics, graphics, media, notifications, usage
 from studio.services.ai import AIError, Tolerant, rating, text, tool_schema
 from studio.services.claude import ClaudeClient, StructuredError
 from studio.services.credentials import connected_secret
@@ -264,6 +264,8 @@ def generate(context: JobContext, item_id: int) -> None:
         item.updated_at = now()
         session.add(item)
         session.commit()
+        if item.status != "failed":
+            graphics.recompose(session, context.data_dir, item)
 
 
 def _write(session: Session, brand: Brand, item: ProductionItem, claude: ClaudeClient) -> Draft:

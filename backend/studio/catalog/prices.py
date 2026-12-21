@@ -23,6 +23,8 @@ PRICES: tuple[Price, ...] = (
     Price("gpt-6-astra:input", "GPT-6 Astra: tekst wysłany", "1 mln tokenów", 10.0),
     Price("gpt-6-astra:output", "GPT-6 Astra: tekst napisany", "1 mln tokenów", 50.0),
     Price("openai:web_search", "GPT: wyszukiwanie w sieci", "1000 wyszukiwań", 10.0),
+    Price("gpt-image-2.5-flare:input", "Obrazy OpenAI: opis obrazu", "1 mln tokenów", 5.0),
+    Price("gpt-image-2.5-flare:output", "Obrazy OpenAI: wygenerowany obraz", "1 mln tokenów", 30.0),
     Price("apify:instagram", "Apify: profil Instagrama", "1000 wyników", 2.6),
     Price("apify:tiktok", "Apify: film z TikToka", "1000 wyników", 5.0),
     Price("apify:facebook", "Apify: post z Facebooka", "1000 wyników", 5.0),

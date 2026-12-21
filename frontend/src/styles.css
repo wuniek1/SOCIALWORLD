@@ -471,3 +471,9 @@ td a { font-weight: 600; }
 .revise .field { width: 100%; margin: 0; }
 .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
 .checks .review h3 { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.graphics h3 { margin: 0 0 0.25rem; }
+.gallery { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+.gallery img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+.gallery-wait { aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 1rem; background: #f1efe9; border-radius: 8px; }
+.gallery .row { align-items: center; margin-top: 0.4rem; }

@@ -94,6 +94,8 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_obrazy":
+            report = {"images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
         elif tool == "zapisz_ocene" and "„Kontrola jakości”" in body["system"]:
             report = ({"passed": True, "score": 88, "summary": "Bez ryzyk.", "issues": []} if quality_passed
                       else {"passed": False, "score": 60, "summary": "Brak oznaczenia.",

@@ -1,4 +1,4 @@
-# AI Brand Studio 0.16.2
+# AI Brand Studio 0.17.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.16.2
+## Co działa w 0.17.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -28,6 +28,13 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   Akceptacja: domyślnie ręczna; tryb automatyczny zatwierdza materiał tylko wtedy, gdy obie kontrole nie mają uwag. Ekran pokazuje,
   ile zatwierdzonych materiałów przeszło bez poprawek. Powiadomienie, gdy szkic jest gotowy. Kilka szkiców może
   powstawać naraz: każdy temat zlecasz osobno, bez czekania na poprzedni. Budżet marki obowiązuje.
+- Grafiki projektu (widok projektu → Grafiki): Grafik (Claude) opisuje obrazy, OpenAI gpt-image-2.5-flare generuje
+  tła bez napisów, a Studio nakłada tekst slajdów fontem marki (własny plik TTF/OTF z Brandingu, inaczej DM Sans),
+  panel w kolorze marki, akcent, logo i numer slajdu. Rozmiary: karuzela 1080×1350, pion 9:16 1080×1920 (tekst nad
+  strefą zasłanianą przez aplikację), miniatura YouTube 1280×720. Poprawka tekstu przenosi się na grafiki bez
+  nowych kosztów; „Nowy obraz” generuje jedno tło od nowa, „Przygotuj brakujące” tylko brakujące slajdy.
+  Pobieranie pojedynczo albo ZIP. Koszt z tokenów API (ok. 0,05 USD za obraz), budżet marki obowiązuje.
+  OpenAI może wymagać weryfikacji organizacji przed generowaniem obrazów (Studio to wyjaśnia).
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.

@@ -20,6 +20,8 @@ PURPOSES = {
     "channel_add": "Dodawanie kanałów",
     "production_draft": "Produkcja: szkic",
     "production_review": "Produkcja: kontrola",
+    "production_art": "Grafiki: opisy obrazów",
+    "production_image": "Grafiki: obrazy",
 }
 PROVIDERS = {"anthropic": "Claude", "openai": "OpenAI", "apify": "Apify", "youtube": "YouTube"}
 

@@ -369,3 +369,17 @@ class ProductionSettings(SQLModel, table=True):
 
     brand_id: str = Field(foreign_key="brand.id", primary_key=True)
     approval: str = "manual"
+
+
+class ProductionImage(SQLModel, table=True):
+    """Grafika projektu: tło od generatora obrazów i gotowa grafika z tekstem, kolorami i logo marki."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    item_id: int = Field(foreign_key="productionitem.id", index=True)
+    index: int
+    status: str = "generating"
+    error: str = ""
+    prompt: str = ""
+    background: str = ""
+    image: str = ""
+    updated_at: datetime = Field(default_factory=now)

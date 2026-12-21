@@ -22,7 +22,8 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   const [params, setParams] = useSearchParams();
   const [actionError, setActionError] = useState("");
   const [started, setStarted] = useState("");
-  const working = data?.items.some((item) => item.status === "generating") ?? false;
+  const working = data?.items.some((item) =>
+    item.status === "generating" || item.images.some((image) => image.status === "generating")) ?? false;
 
   useOnNotification("production", brand.id, reload);
   useEffect(() => {
@@ -306,6 +307,8 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: View
           onSave={(draft) => act(async () => { await api.editProject(brandId, item.id, draft); setEditing(false); })} />
       ) : <DraftView brandId={brandId} draft={content} video={isVideo(item.format)} />)}
 
+      {ready && !editing && <Graphics brandId={brandId} item={item} act={act} />}
+
       {item.feedback.length > 0 && (
         <details className="card">
           <summary>Twoje uwagi ({item.feedback.length})</summary>
@@ -353,6 +356,71 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted }: View
         </section>
       )}
     </article>
+  );
+}
+
+const IMAGE_COST = "0,05";
+
+function imagesNeeded(item: ProductionItem): number {
+  if (item.format !== "graphics") return 1;
+  return Math.min(Math.max(item.content.slides.length, 1), 10);
+}
+
+function Graphics({ brandId, item, act }: { brandId: string; item: ProductionItem; act: ViewProps["act"] }) {
+  const needed = imagesNeeded(item);
+  const done = item.images.filter((image) => image.status === "done").length;
+  const busy = item.images.some((image) => image.status === "generating");
+  const missing = needed - done;
+
+  return (
+    <section className="card graphics">
+      <div className="section-head">
+        <div>
+          <h3>Grafiki</h3>
+          <p className="muted">
+            Grafik opisze obrazy, OpenAI je wygeneruje (bez napisów), a Studio nałoży tekst, kolory i logo marki.
+            Ok. {IMAGE_COST} USD za obraz. Poprawki tekstu przenoszą się na grafiki bez nowych kosztów.
+          </p>
+        </div>
+        <div className="row">
+          {done > 0 && <a className="button button-secondary" href={api.imagesZipUrl(brandId, item.id)}>Pobierz wszystkie (ZIP)</a>}
+          {missing > 0 && !busy && (
+            <Button onClick={() => act(() => api.makeImages(brandId, item.id))}>
+              {done === 0 ? `Przygotuj grafiki (${needed})` : `Przygotuj brakujące (${missing})`}
+            </Button>
+          )}
+        </div>
+      </div>
+      {busy && <p className="notice notice-info">Grafiki powstają. Dostaniesz powiadomienie, gdy będą gotowe.</p>}
+      {item.images.length > 0 && (
+        <ul className="gallery">
+          {item.images.map((image) => (
+            <li key={image.id}>
+              {image.status === "done" && (
+                <a href={api.imageUrl(brandId, item.id, image.id, image.updated_at)} target="_blank" rel="noreferrer">
+                  <img src={api.imageUrl(brandId, item.id, image.id, image.updated_at)} alt={`Grafika ${image.index + 1}`} />
+                </a>
+              )}
+              {image.status === "generating" && <div className="gallery-wait">Powstaje…</div>}
+              {image.status === "failed" && <div className="gallery-wait status-error">{image.error}</div>}
+              <div className="row">
+                <strong>{image.index + 1}</strong>
+                {image.status === "done" && (
+                  <a className="button button-quiet" href={api.imageUrl(brandId, item.id, image.id, image.updated_at)} download>
+                    Pobierz
+                  </a>
+                )}
+                {image.status !== "generating" && !busy && (
+                  <Button variant="quiet" onClick={() => act(() => api.makeImageAgain(brandId, item.id, image.id))}>
+                    {image.status === "failed" ? "Spróbuj ponownie" : "Nowy obraz"}
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

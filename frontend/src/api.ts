@@ -172,6 +172,13 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production/${item}/revise`, json("POST", { feedback })),
   approveProject: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/approve`, json("POST")),
+  makeImages: (id: string, item: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images`, json("POST")),
+  makeImageAgain: (id: string, item: number, image: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST")),
+  imageUrl: (id: string, item: number, image: number, version: string) =>
+    `/api/brands/${id}/production/${item}/images/${image}?v=${encodeURIComponent(version)}`,
+  imagesZipUrl: (id: string, item: number) => `/api/brands/${id}/production/${item}/images.zip`,
   deleteProject: (id: string, item: number) => request<void>(`/api/brands/${id}/production/${item}`, json("DELETE")),
   setApproval: (id: string, approval: "manual" | "auto") =>
     request<ProductionOverview>(`/api/brands/${id}/production/settings/approval`, json("PUT", { approval })),
