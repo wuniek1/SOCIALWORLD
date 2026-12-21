@@ -292,6 +292,7 @@ class BrandKit(SQLModel, table=True):
     style_note: str = ""
     caption_style: str = "highlight"  # styl napisów w rolkach: klucz z montage.CAPTION_STYLES
     graphic_layout: str = "panel"  # układ grafik: klucz z graphics.LAYOUTS
+    motion_style: str = "calm"  # animacja grafik: klucz z motion.MOTION_STYLES
 
 
 class MediaAsset(SQLModel, table=True):
@@ -391,6 +392,10 @@ class ProductionImage(SQLModel, table=True):
     prompt: str = ""
     background: str = ""
     image: str = ""
+    motion: str = ""  # animowana grafika MP4
+    motion_clip: str = ""  # żywe tło od Kling: zostaje, żeby nowy tekst albo układ nie wymagał nowego klipu
+    motion_status: str = ""  # "", generating, done, failed
+    motion_error: str = ""
     updated_at: datetime = Field(default_factory=now)
 
 

@@ -28,16 +28,14 @@ from studio.services import (
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
 from studio.services.elevenlabs import PAID_PLAN, ElevenLabsClient, ElevenLabsError
-from studio.services.higgsfield import HiggsfieldClient
+from studio.services.higgsfield import IMAGE_TO_VIDEO, TEXT_TO_VIDEO, HiggsfieldClient
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
 from studio.services.openai import IMAGE_MODEL, OpenAIClient
 from studio.services.prompts import system_prompt
 
 VIDEO_FORMATS = {"short_video", "long_video"}
-CLIP_MODEL = {"std": "kling-video/v3.0/std/text-to-video", "pro": "kling-video/v3.0/pro/text-to-video"}
 # Z podłączonym OpenAI każda scena dostaje najpierw kadr w stylu marki (wzorce z Brandingu), który Kling ożywia:
 # ujęcia wyglądają spójnie i jak marka, a nie jak przypadkowe klipy z opisu.
-FRAME_MODEL = {"std": "kling-video/v3.0/std/image-to-video", "pro": "kling-video/v3.0/pro/image-to-video"}
 FRAME_TOKENS = {"input": 1200, "output": 1600}  # do wyceny kadru: wzorce stylu na wejściu, obraz 1024×1536
 MIN_SCENE, MAX_CLIP = 1.5, 15
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
@@ -162,7 +160,7 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
             lines.append({"label": f"Lektor ElevenLabs ({chars} znaków)", "usd": chars * prices.get("elevenlabs:tts", 0)})
         quality = production.settings_for(session, item.brand_id).video_quality
         framed = connected_secret(session, context.box, "openai") is not None
-        model = (FRAME_MODEL if framed else CLIP_MODEL)[quality]
+        model = (IMAGE_TO_VIDEO if framed else TEXT_TO_VIDEO)[quality]
         frame_usd = (FRAME_TOKENS["input"] * prices.get(f"{IMAGE_MODEL}:input", 0)
                      + FRAME_TOKENS["output"] * prices.get(f"{IMAGE_MODEL}:output", 0))
         clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
@@ -469,7 +467,7 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
             return
         scene["source"] = "ai"  # materiał usunięto z biblioteki: ujęcie AI zamiast niego
     quality = production.settings_for(session, brand.id).video_quality
-    model = (FRAME_MODEL if tools.painter else CLIP_MODEL)[quality]
+    model = (IMAGE_TO_VIDEO if tools.painter else TEXT_TO_VIDEO)[quality]
     clips = tools.clips
     try:
         costs.ensure_budget(session, brand.id)

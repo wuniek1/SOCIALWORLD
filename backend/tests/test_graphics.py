@@ -177,3 +177,50 @@ def test_every_layout_fits_every_size():
             assert Image.open(io.BytesIO(result)).size == size
     assert "górnej połowy kadru" in graphics.art_prompt(
         type("Item", (), {"title": "T", "content": {}})(), [long], brand, "split")
+
+
+def test_free_animation_and_paid_live_background(ready, url, brand, monkeypatch):
+    import subprocess
+
+    from studio.services import montage
+    from tests import fake_media
+
+    client, item = ready
+    images = client.post(f"{url}/{item['id']}/images").json()["images"]
+    first = images[0]["id"]
+    assert "Podłącz Higgsfield" in client.get(f"{url}/{item['id']}/images/{first}/animate/quote").json()["detail"]
+
+    moved = client.post(f"{url}/{item['id']}/images/{first}/animate", json={}).json()["images"][0]
+    assert moved["motion_status"] == "done" and moved["motion"].startswith("ruch-1-")
+    video = client.get(f"{url}/{item['id']}/images/{first}/motion")
+    assert video.headers["content-type"] == "video/mp4"
+    path = client.app.state.settings.data_dir / "ruch.mp4"
+    path.write_bytes(video.content)
+    info = subprocess.run([montage.ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True).stderr
+    assert "1080x1350" in info and "Duration: 00:00:06" in info
+
+    client.put("/api/integrations/higgsfield", json={"secret": "hf-id:hf-secret"})
+    monkeypatch.setattr(fake_media, "estimate_answer", {"usd": 0.36})
+    fake_media.higgsfield_calls.clear()
+    assert client.get(f"{url}/{item['id']}/images/{first}/animate/quote").json() == {"usd": 0.36}
+    live = client.post(f"{url}/{item['id']}/images/{first}/animate", json={"live": True}).json()["images"][0]
+    assert live["motion_status"] == "done" and live["motion_clip"].startswith("zywe-tlo-1-")
+    assert [c["model"] for c in fake_media.higgsfield_calls] == ["kling-video/v3.0/std/image-to-video"]
+    assert fake_media.higgsfield_calls[0]["body"]["prompt"].startswith("Subtle, slow, natural motion")
+    costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
+    assert costs["image_motion"] == pytest.approx(0.36)
+
+    # Nowy układ: animacja znika, ale zapisany klip żywego tła służy dalej bez nowego zlecenia.
+    client.put(f"/api/brands/{brand['id']}/branding/layout", json={"style": "editorial"})
+    redone = client.post(f"{url}/{item['id']}/images/recompose").json()["images"][0]
+    assert redone["motion"] == "" and redone["motion_clip"] == live["motion_clip"]
+    again = client.post(f"{url}/{item['id']}/images/{first}/animate", json={"live": True}).json()["images"][0]
+    assert again["motion_status"] == "done" and len(fake_media.higgsfield_calls) == 1
+
+
+def test_brand_motion_style(client, brand):
+    base = f"/api/brands/{brand['id']}/branding"
+    view = client.get(base).json()
+    assert view["motion_style"] == "calm" and [m["key"] for m in view["motion_styles"]] == ["calm", "dynamic"]
+    assert client.put(f"{base}/motion", json={"style": "dynamic"}).json()["motion_style"] == "dynamic"
+    assert client.put(f"{base}/motion", json={"style": "taniec"}).status_code == 422

@@ -14,12 +14,14 @@ from pydantic import Field
 from sqlmodel import Session, col, select
 
 from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
-from studio.models import Brand, ProductionImage, ProductionItem, now
-from studio.services import branding, costs, diagnostics, llm, notifications, usage
+from studio.models import Brand, ProductionImage, ProductionItem, ProductionSettings, now
+from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
+from studio.services.higgsfield import IMAGE_TO_VIDEO, HiggsfieldClient
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
 from studio.services.llm import Brain
+from studio.services.montage import MontageError
 from studio.services.openai import OpenAIClient
 from studio.services.prompts import system_prompt
 
@@ -215,10 +217,22 @@ def _block(draw, card: Card, fonts: dict[str, Path | None], width: int, size: tu
 
 def compose(background: bytes, size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path | None],
             logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT) -> bytes:
-    """Gotowa grafika PNG w układzie marki: tło przycięte do rozmiaru, tekst fontem marki, akcent, logo i numer
-    slajdu, poza strefami zasłanianymi przez aplikacje serwisów."""
+    """Gotowa grafika PNG w układzie marki: tło przycięte do rozmiaru i warstwa z tekstem, akcentem i logo."""
+    picture = Image.alpha_composite(cover(background, size), layer(size, card, brand, fonts, logos, layout))
+    output = io.BytesIO()
+    picture.convert("RGB").save(output, "PNG")
+    return output.getvalue()
+
+
+def cover(background: bytes, size: tuple[int, int]) -> Image.Image:
     with Image.open(io.BytesIO(background)) as source:
-        picture = _cover(source.convert("RGB"), size).convert("RGBA")
+        return _cover(source.convert("RGB"), size).convert("RGBA")
+
+
+def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path | None],
+          logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT) -> Image.Image:
+    """Przezroczysta warstwa nad tłem: tekst fontem marki, pola i przyciemnienia układu, akcent, logo i numer
+    slajdu, poza strefami zasłanianymi przez aplikacje serwisów. Animacja grafiki porusza nią osobno od tła."""
     width, height = size
     safe = safe_area(size)
     primary = _rgb(brand.colors.get("primary", ""), "#1F3A2E")
@@ -299,12 +313,9 @@ def compose(background: bytes, size: tuple[int, int], card: Card, brand: Brand, 
         draw.rounded_rectangle((x, y, x + counter_box[2] + 24, y + counter_box[3] + 16), radius=12,
                                fill=(*primary, 220))
         draw.text((x + 12, y + 4), card.counter, font=counter_font, fill=(255, 255, 255) if dark else (20, 24, 30))
-    picture = Image.alpha_composite(picture, overlay)
     if logo and logo_position:
-        picture.alpha_composite(logo, (round(logo_position[0]), round(logo_position[1])))
-    output = io.BytesIO()
-    picture.convert("RGB").save(output, "PNG")
-    return output.getvalue()
+        overlay.alpha_composite(logo, (round(logo_position[0]), round(logo_position[1])))
+    return overlay
 
 
 def _brand_assets(session: Session, data_dir: Path, brand: Brand) -> tuple[dict, dict, str]:
@@ -334,13 +345,16 @@ def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
         background = (base / image.background).read_bytes()
         (base / image.image).write_bytes(compose(background, target_size(item.format, item.platform),
                                                  cards[image.index], brand, fonts, logos, layout))
+        if image.motion:  # animacja ma stary tekst lub układ; klip żywego tła zostaje do ponownej animacji
+            (base / image.motion).unlink(missing_ok=True)
+            image.motion, image.motion_status = "", ""
         image.updated_at = now()
         session.add(image)
     session.commit()
 
 
 def _remove(base: Path, image: ProductionImage) -> None:
-    for name in (image.background, image.image):
+    for name in (image.background, image.image, image.motion, image.motion_clip):
         if name:
             (base / name).unlink(missing_ok=True)
 
@@ -498,3 +512,118 @@ def layout_preview(session: Session, data_dir: Path, brand: Brand, layout: str) 
     output = io.BytesIO()
     picture.save(output, "PNG")
     return output.getvalue()
+
+
+# --- animacja ------------------------------------------------------------------------------------------------
+
+
+LIVE_PROMPT = ("Subtle, slow, natural motion of this exact scene: {visual}. Static camera, keep composition, "
+               "no new objects, no text, no logos.")
+
+
+def _live_body(image: ProductionImage, frame_url: str) -> dict:
+    return {"image_url": frame_url, "prompt": LIVE_PROMPT.format(visual=image.prompt or "the scene"),
+            "duration": motion.LIVE_SECONDS, "sound": "off"}
+
+
+def live_quote(context: JobContext, item_id: int, image_id: int) -> float | None:
+    """Cena żywego tła od Higgsfield (zapytanie o cenę nic nie kosztuje); None, gdy Higgsfield jej nie podał."""
+    with Session(context.engine) as session, context.http() as http:
+        item, image = _animatable(session, context, item_id, image_id, paid=True)
+        clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
+        model = IMAGE_TO_VIDEO[_video_quality(session, item.brand_id)]
+        try:
+            price, _ = clips.estimate(model, _live_body(image, "https://example.com/tlo.png"))
+        except AIError as error:
+            raise JobError(str(error)) from error
+        return price or None
+
+
+def _video_quality(session: Session, brand_id: str) -> str:
+    settings = session.get(ProductionSettings, brand_id)
+    return settings.video_quality if settings else "std"
+
+
+def _animatable(session: Session, context: JobContext, item_id: int, image_id: int,
+                paid: bool) -> tuple[ProductionItem, ProductionImage]:
+    item = session.get(ProductionItem, item_id)
+    image = session.get(ProductionImage, image_id)
+    if image is None or image.item_id != item_id or image.status != "done":
+        raise JobError("Najpierw przygotuj tę grafikę.")
+    if image.motion_status == "generating":
+        raise JobError("Animacja tej grafiki już powstaje.")
+    if paid:
+        if connected_secret(session, context.box, "higgsfield") is None:
+            raise JobError("Podłącz Higgsfield w Integracjach, żeby ożywić tło grafiki.")
+        costs.ensure_budget(session, item.brand_id)
+    return item, image
+
+
+def animate(context: JobContext, item_id: int, image_id: int, live: bool = False, new_clip: bool = False) -> None:
+    """Animacja w tle. live: żywe tło; zapisany klip służy bez kosztów, nowy powstaje z new_clip albo gdy go
+    jeszcze nie ma."""
+    with Session(context.engine) as session:
+        current = session.get(ProductionImage, image_id)
+        paid = live and (new_clip or not (current and current.motion_clip))
+        _, image = _animatable(session, context, item_id, image_id, paid)
+        image.motion_status, image.motion_error = "generating", ""
+        session.add(image)
+        session.commit()
+    launch(context, _animate, item_id, image_id, live, paid)
+
+
+def _animate(context: JobContext, item_id: int, image_id: int, live: bool, paid: bool) -> None:
+    with Session(context.engine) as session, context.http() as http:
+        item = session.get(ProductionItem, item_id)
+        image = session.get(ProductionImage, image_id)
+        brand = session.get(Brand, item.brand_id)
+        base = folder(context.data_dir, item)
+        stamp = now().strftime("%Y%m%d%H%M%S")
+        try:
+            if paid:
+                clip = _live_clip(session, context, http, item, image, base, stamp)
+                if image.motion_clip:
+                    (base / image.motion_clip).unlink(missing_ok=True)
+                image.motion_clip = clip
+            size = target_size(item.format, item.platform)
+            fonts, logos, layout = _brand_assets(session, context.data_dir, brand)
+            work = base / f"animacja-{image.index + 1}"
+            work.mkdir(parents=True, exist_ok=True)
+            cover((base / image.background).read_bytes(), size).convert("RGB").save(work / "tlo.png")
+            layer(size, cards_of(item)[image.index], brand, fonts, logos, layout).save(work / "warstwa.png")
+            style = motion.MOTION_STYLES.get(branding.kit_of(session, brand.id).motion_style,
+                                             motion.MOTION_STYLES[motion.DEFAULT_MOTION])
+            name = f"ruch-{image.index + 1}-{stamp}.mp4"
+            clip_path = base / image.motion_clip if live and image.motion_clip else None
+            motion.render(work / "tlo.png", clip_path, work / "warstwa.png", size, style, base / name,
+                          motion.LIVE_SECONDS if clip_path else motion.DURATION)
+            shutil.rmtree(work, ignore_errors=True)
+            if image.motion:
+                (base / image.motion).unlink(missing_ok=True)
+            image.motion, image.motion_status, image.motion_error = name, "done", ""
+        except (AIError, MontageError, costs.BudgetExceeded) as error:
+            details = getattr(error, "diagnostics", "")
+            if details:
+                diagnostics.save(context.log_dir, "animacja", details)
+            image.motion_status, image.motion_error = "failed", str(error)
+        image.updated_at = now()
+        session.add(image)
+        session.commit()
+
+
+def _live_clip(session: Session, context: JobContext, http, item: ProductionItem, image: ProductionImage,
+               base: Path, stamp: str) -> str:
+    """Tło grafiki ożywione przez Kling; zwraca nazwę zapisanego klipu."""
+    costs.ensure_budget(session, item.brand_id)
+    clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
+    model = IMAGE_TO_VIDEO[_video_quality(session, item.brand_id)]
+    frame_url = clips.upload((base / image.background).read_bytes(), "image/png")
+    body = _live_body(image, frame_url)
+    price, answer = clips.estimate(model, body)
+    if price <= 0:
+        diagnostics.save(context.log_dir, "wycena-higgsfield", f"model: {model}\nodpowiedź /estimate: {answer}")
+    url = clips.generate(model, body, idempotency_key=f"studio-grafika-{image.id}-{stamp}")
+    name = f"zywe-tlo-{image.index + 1}-{stamp}.mp4"
+    (base / name).write_bytes(clips.download(url))
+    usage.record_usd(session, item.brand_id, "higgsfield", "image_motion", price, model=model)
+    return name

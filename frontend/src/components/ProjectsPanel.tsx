@@ -5,7 +5,7 @@ import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
 import type {
-  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
+  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ProductionImage, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
 } from "../types";
 import { useOnNotification } from "./Notifications";
 import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
@@ -26,6 +26,7 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   const [started, setStarted] = useState("");
   const working = data?.items.some((item) =>
     item.status === "generating" || item.video?.status === "generating"
+    || item.images.some((image) => image.motion_status === "generating")
     || Object.values(item.reviews).some((review) => review?.status === "generating")
     || item.images.some((image) => image.status === "generating")) ?? false;
 
@@ -431,6 +432,7 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
                   </Button>
                 )}
               </div>
+              {image.status === "done" && !busy && <Animation brandId={brandId} item={item} image={image} act={act} />}
             </li>
           ))}
         </ul>
@@ -446,6 +448,63 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
 }
 
 const usd = (value: number) => value.toFixed(2).replace(".", ",");
+
+function Animation({ brandId, item, image, act }: {
+  brandId: string; item: ProductionItem; image: ProductionImage; act: ViewProps["act"];
+}) {
+  const [price, setPrice] = useState<{ usd: number | null } | null>(null);
+  const [error, setError] = useState("");
+  const running = image.motion_status === "generating";
+  const animate = (live: boolean, newClip = false) => {
+    setPrice(null);
+    act(() => api.animateImage(brandId, item.id, image.id, live, newClip));
+  };
+
+  async function quote() {
+    setError("");
+    try {
+      setPrice(await api.animationQuote(brandId, item.id, image.id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="animation">
+      {running && <p className="muted">Animacja powstaje…</p>}
+      {image.motion_status === "failed" && <p className="status-error">{image.motion_error}</p>}
+      {image.motion && !running && (
+        <>
+          <video controls loop muted playsInline preload="metadata"
+            src={api.motionUrl(brandId, item.id, image.id, image.updated_at)} />
+          <a className="button button-quiet" href={api.motionUrl(brandId, item.id, image.id, image.updated_at, true)}>
+            Pobierz animację (MP4)
+          </a>
+        </>
+      )}
+      {!running && !price && (
+        <div className="row">
+          <Button variant="quiet" onClick={() => animate(false)}>{image.motion ? "Animuj ponownie" : "Animuj"}</Button>
+          {image.motion_clip && <Button variant="quiet" onClick={() => animate(true)}>Animuj z żywym tłem</Button>}
+          <Button variant="quiet" onClick={quote}>{image.motion_clip ? "Nowe żywe tło" : "Żywe tło (Kling)"}</Button>
+        </div>
+      )}
+      {price && (
+        <div className="quote">
+          <p>
+            Żywe tło ożywia obraz grafiki w Kling (ok. 5 s), a tekst i logo Studio nakłada jak zwykle.
+            Cena: <strong>{price.usd === null ? "Higgsfield nie podał ceny" : `${usd(price.usd)} USD`}</strong>.
+          </p>
+          <div className="row">
+            <Button onClick={() => animate(true, true)}>Zleć</Button>
+            <Button variant="quiet" onClick={() => setPrice(null)}>Anuluj</Button>
+          </div>
+        </div>
+      )}
+      {error && <p className="status-error">{error}</p>}
+    </div>
+  );
+}
 
 const QUALITY: Record<VideoQuality, string> = {
   std: "Standard (Kling 3.0)",

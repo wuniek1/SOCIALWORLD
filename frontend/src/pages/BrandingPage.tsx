@@ -35,6 +35,7 @@ export function BrandingPage() {
       </section>
       <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />
       <GraphicLayouts brandId={brand.id} branding={data} onChange={setData} />
+      <MotionStyles brandId={brand.id} branding={data} onChange={setData} />
       <CaptionStyles brandId={brand.id} branding={data} onChange={setData} />
       <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
       <section>
@@ -310,7 +311,7 @@ type ChoiceProps = { brandId: string; branding: Branding; onChange: (b: Branding
 
 /** Wybór jednego z gotowych stylów marki z podglądem rysowanym fontem, kolorami i logo marki. */
 function StyleChoice({ title, lead, options, current, preview, save, onChange, wide }: {
-  title: string; lead: string; options: StyleOption[]; current: string; preview: (key: string) => string;
+  title: string; lead: string; options: StyleOption[]; current: string; preview?: (key: string) => string;
   save: (key: string) => Promise<Branding>; onChange: (b: Branding) => void; wide?: boolean;
 }) {
   const [error, setError] = useState("");
@@ -334,7 +335,7 @@ function StyleChoice({ title, lead, options, current, preview, save, onChange, w
           return (
             <button key={option.key} type="button" role="radio" aria-checked={on}
               className={`card style-choice${on ? " style-choice-on" : ""}`} onClick={() => choose(option.key)}>
-              <img src={preview(option.key)} alt={`Podgląd: ${option.label}`} />
+              {preview && <img src={preview(option.key)} alt={`Podgląd: ${option.label}`} />}
               <strong>{option.label}{on && " ✓"}</strong>
               <span className="muted">{option.description}</span>
             </button>
@@ -357,6 +358,14 @@ function GraphicLayouts({ brandId, branding, onChange }: ChoiceProps) {
       lead="Układ obowiązuje we wszystkich grafikach marki: karuzelach, okładkach i miniaturach. Tekst omija strefy zasłaniane przez aplikacje serwisów. Nowy układ w gotowych grafikach: w projekcie „Zastosuj układ marki” (bez kosztów)."
       preview={(key) => api.layoutPreviewUrl(brandId, key, previewVersion(branding))}
       save={(key) => api.saveLayout(brandId, key)} onChange={onChange} />
+  );
+}
+
+function MotionStyles({ brandId, branding, onChange }: ChoiceProps) {
+  return (
+    <StyleChoice title="Animacja grafik" options={branding.motion_styles} current={branding.motion_style}
+      lead="Jak ruszają się animowane grafiki marki: tło (ruch kamery albo żywe tło z Kling) i wjazd tekstu. Animację robisz przy grafice w projekcie („Animuj”)."
+      save={(key) => api.saveMotion(brandId, key)} onChange={onChange} />
   );
 }
 

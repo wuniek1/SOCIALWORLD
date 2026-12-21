@@ -17,6 +17,9 @@ API = "https://api.higgsfield.ai"
 TERMINAL = {"completed", "failed", "nsfw", "canceled"}
 MAX_WAIT_SECONDS = 20 * 60
 ESTIMATE_KEYS = ("usd", "price_usd", "cost_usd", "price", "cost")
+# Kling 3.0 według jakości z ustawień produkcji: klip z opisu albo ożywienie kadru (pierwszej klatki).
+TEXT_TO_VIDEO = {"std": "kling-video/v3.0/std/text-to-video", "pro": "kling-video/v3.0/pro/text-to-video"}
+IMAGE_TO_VIDEO = {"std": "kling-video/v3.0/std/image-to-video", "pro": "kling-video/v3.0/pro/image-to-video"}
 
 
 class HiggsfieldError(AIError):

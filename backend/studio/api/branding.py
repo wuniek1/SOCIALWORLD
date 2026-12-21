@@ -12,6 +12,7 @@ from studio.services import branding, graphics
 from studio.services.branding import BrandingError
 from studio.services.elevenlabs import ElevenLabsClient, ElevenLabsError
 from studio.services.montage import CAPTION_STYLES
+from studio.services.motion import MOTION_STYLES
 
 router = APIRouter(prefix="/api/brands/{brand_id}/branding", tags=["branding"])
 
@@ -210,3 +211,14 @@ def layout_preview(layout: str, brand: BrandDep, session: SessionDep, request: R
         raise HTTPException(404, "Nie ma takiego układu grafik.")
     return Response(graphics.layout_preview(session, _data(request), brand, layout), media_type="image/png",
                     headers={"Cache-Control": "no-cache"})
+
+
+@router.put("/motion")
+def save_motion(data: StyleChoiceIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    if data.style not in MOTION_STYLES:
+        raise HTTPException(422, "Nie ma takiej animacji.")
+    kit = branding.kit_of(session, brand.id)
+    kit.motion_style = data.style
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)

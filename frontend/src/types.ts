@@ -227,6 +227,8 @@ export type Branding = {
   caption_styles: StyleOption[];
   graphic_layout: string;
   graphic_layouts: StyleOption[];
+  motion_style: string;
+  motion_styles: StyleOption[];
 };
 export type Voice = { id: string; name: string; description: string };
 
@@ -321,6 +323,10 @@ export type ProductionImage = {
   status: "generating" | "done" | "failed";
   error: string;
   prompt: string;
+  motion: string;
+  motion_clip: string;
+  motion_status: "" | "generating" | "done" | "failed";
+  motion_error: string;
   updated_at: string;
 };
 export type ProductionItem = {

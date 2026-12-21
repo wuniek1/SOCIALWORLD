@@ -12,6 +12,7 @@ from studio.catalog.fonts import FONTS
 from studio.catalog.layouts import LAYOUTS
 from studio.models import Brand, BrandKit
 from studio.services.montage import CAPTION_STYLES, caption_image
+from studio.services.motion import MOTION_STYLES
 
 LOGOS = {"main": "Logo główne", "dark": "Logo na ciemne tło", "icon": "Sygnet (ikona)"}
 FONT_ROLES = {"heading": "Nagłówki", "body": "Tekst"}
@@ -171,6 +172,9 @@ def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
         "graphic_layout": kit.graphic_layout,
         "graphic_layouts": [{"key": key, "label": layout.label, "description": layout.description}
                             for key, layout in LAYOUTS.items()],
+        "motion_style": kit.motion_style,
+        "motion_styles": [{"key": key, "label": style.label, "description": style.description}
+                          for key, style in MOTION_STYLES.items()],
         "caption_style": kit.caption_style,
         "caption_styles": [{"key": key, "label": style.label, "description": style.description}
                            for key, style in CAPTION_STYLES.items()],

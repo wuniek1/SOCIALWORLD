@@ -49,6 +49,11 @@ class ApprovalIn(BaseModel):
     approval: str = Field(pattern="^(manual|auto)$")
 
 
+class AnimateIn(BaseModel):
+    live: bool = False
+    new_clip: bool = False
+
+
 class VisualIn(BaseModel):
     prompt: str = Field(default="", max_length=1200)
 
@@ -215,6 +220,41 @@ def image_file(item_id: int, image_id: int, brand: BrandDep, session: SessionDep
         raise HTTPException(404, "Tej grafiki jeszcze nie ma.")
     return FileResponse(path, media_type="image/png", filename=f"{_slug(item.title)}-{image.index + 1}.png",
                         content_disposition_type="inline", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/{item_id}/images/{image_id}/animate/quote")
+def animation_quote(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Cena żywego tła (Higgsfield podaje ją za darmo); null, gdy jej nie podał."""
+    item = _item(session, brand.id, item_id)
+    try:
+        return {"usd": graphics.live_quote(request.app.state.jobs, item.id, image_id)}
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.post("/{item_id}/images/{image_id}/animate", status_code=status.HTTP_202_ACCEPTED)
+def animate_image(item_id: int, image_id: int, data: AnimateIn, brand: BrandDep, session: SessionDep,
+                  request: Request) -> dict:
+    """Animowana grafika MP4: ruch kamery (bez kosztów) albo żywe tło od Kling."""
+    item = _item(session, brand.id, item_id)
+    try:
+        graphics.animate(request.app.state.jobs, item.id, image_id, data.live, data.new_clip)
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+    session.expire_all()
+    return _with_images(session, session.get(ProductionItem, item.id))
+
+
+@router.get("/{item_id}/images/{image_id}/motion")
+def motion_file(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request,
+                download: bool = False) -> FileResponse:
+    item = _item(session, brand.id, item_id)
+    image = session.get(ProductionImage, image_id)
+    path = graphics.folder(request.app.state.settings.data_dir, item) / image.motion if image and image.motion else None
+    if image is None or image.item_id != item.id or path is None or not path.is_file():
+        raise HTTPException(404, "Ta grafika nie ma jeszcze animacji.")
+    return FileResponse(path, media_type="video/mp4", filename=f"{_slug(item.title)}-{image.index + 1}.mp4",
+                        content_disposition_type="attachment" if download else "inline")
 
 
 @router.get("/{item_id}/images.zip")

@@ -198,6 +198,15 @@ export const api = {
     request<Branding>(`/api/brands/${id}/branding/layout`, json("PUT", { style })),
   layoutPreviewUrl: (id: string, layout: string, version: string) =>
     `/api/brands/${id}/branding/layout-preview/${layout}?v=${encodeURIComponent(version)}`,
+  saveMotion: (id: string, style: string) =>
+    request<Branding>(`/api/brands/${id}/branding/motion`, json("PUT", { style })),
+  animateImage: (id: string, item: number, image: number, live = false, newClip = false) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/animate`,
+      json("POST", { live, new_clip: newClip })),
+  animationQuote: (id: string, item: number, image: number) =>
+    request<{ usd: number | null }>(`/api/brands/${id}/production/${item}/images/${image}/animate/quote`),
+  motionUrl: (id: string, item: number, image: number, version: string, download = false) =>
+    `/api/brands/${id}/production/${item}/images/${image}/motion?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
   recomposeImages: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images/recompose`, json("POST")),
   saveCaptionStyle: (id: string, style: string) =>

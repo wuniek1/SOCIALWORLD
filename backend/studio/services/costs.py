@@ -22,6 +22,7 @@ PURPOSES = {
     "production_review": "Produkcja: kontrola",
     "production_art": "Grafiki: opisy obrazów",
     "production_image": "Grafiki: obrazy",
+    "image_motion": "Grafiki: żywe tło",
     "video_plan": "Wideo: plan ujęć",
     "video_frame": "Wideo: kadry w stylu marki",
     "visual_review": "Ocena wizualna (GPT)",

@@ -38,6 +38,7 @@ from studio.services.ai import first_json
 from studio.services.channels import add_profile
 from studio.services.memory import sync_brand_dna
 from studio.services.montage import CAPTION_STYLES
+from studio.services.motion import MOTION_STYLES
 from studio.services.social import ProfileError
 from studio.services.team import create_starter_team
 
@@ -144,6 +145,7 @@ class Manifest(BaseModel):
     style_note: str = Field(default="", max_length=1500)
     caption_style: str = Field(default="highlight", max_length=20)
     graphic_layout: str = Field(default="panel", max_length=20)
+    motion_style: str = Field(default="calm", max_length=20)
     style_images: list[str] = Field(default_factory=list, max_length=branding.MAX_STYLE_IMAGES)
     skills: list[SkillData] = Field(default_factory=list)
     team: list[AgentData] = Field(default_factory=list)
@@ -318,6 +320,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         style_note=kit.style_note,
         caption_style=kit.caption_style,
         graphic_layout=kit.graphic_layout,
+        motion_style=kit.motion_style,
         style_images=[f"branding/{path.name}" for path in branding.style_images(data_dir, brand.id)],
         skills=[SkillData(key=s.key, name=s.name, summary=s.summary, instructions=s.instructions, custom=s.custom)
                 for s in brand_skills],
@@ -424,7 +427,8 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
     kit = BrandKit(brand_id=brand.id, heading_font=manifest.fonts.heading, body_font=manifest.fonts.body,
                    style_note=manifest.style_note,
                    caption_style=manifest.caption_style if manifest.caption_style in CAPTION_STYLES else "highlight",
-                   graphic_layout=manifest.graphic_layout if manifest.graphic_layout in LAYOUTS else "panel")
+                   graphic_layout=manifest.graphic_layout if manifest.graphic_layout in LAYOUTS else "panel",
+                   motion_style=manifest.motion_style if manifest.motion_style in MOTION_STYLES else "calm")
     session.add(kit)
     session.commit()
 

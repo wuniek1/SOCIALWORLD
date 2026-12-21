@@ -1,4 +1,4 @@
-# AI Brand Studio 0.25.0
+# AI Brand Studio 0.26.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.25.0
+## Co działa w 0.26.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -67,6 +67,11 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   stylem marki i spójność, czytelność tekstu, błędy AI, kompozycję. Uwagi wskazują numer grafiki lub sceny; gdy
   problem dotyczy samego obrazu, „Popraw tło” albo „Popraw ujęcie” generuje go od nowa z opisem od GPT (ujęcie
   z wyceną). Po zmianie materiału ocena jest oznaczona jako nieaktualna. Wymaga OpenAI; koszt w Kosztach.
+- Animowane grafiki (Grafiki projektu → „Animuj”): MP4 bez dźwięku do rolki, relacji albo slajdu karuzeli. Tło
+  rusza się (powolne przybliżenie, bez kosztów) albo jako „żywe tło” ożywione przez Kling (ok. 5 s, z wyceną
+  przed zleceniem), a warstwa z tekstem, akcentem i logo wjeżdża na nie według animacji marki (Branding →
+  Animacja grafik: Spokojna albo Dynamiczna). Klip żywego tła zostaje zapisany: po zmianie tekstu albo układu
+  „Animuj z żywym tłem” nie wymaga nowego zlecenia.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.
