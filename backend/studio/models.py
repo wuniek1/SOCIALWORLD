@@ -204,6 +204,8 @@ class Usage(SQLModel, table=True):
     input_tokens: int = 0
     output_tokens: int = 0
     web_searches: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     units: int = 0
     usd: float = 0.0
     created_at: datetime = Field(default_factory=now)

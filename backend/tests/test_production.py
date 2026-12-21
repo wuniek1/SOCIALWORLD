@@ -46,9 +46,9 @@ def test_draft_review_and_manual_approval(connect, url, brand, monkeypatch):
         ("Strażnik marki", 71, False), ("Kontrola jakości", 88, True)]
     draft_request = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_szkic")
     assert "rolka.mp4" in draft_request["messages"][0]["content"]
-    assert "Jesteś agentem „Scenarzysta”" in draft_request["system"]
+    assert "Jesteś agentem „Scenarzysta”" in fake_claude.system_text(draft_request)
     reviews = [r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_ocene"]
-    assert ["„Strażnik marki”" in reviews[0]["system"], "„Kontrola jakości”" in reviews[1]["system"]] == [True, True]
+    assert ["„Strażnik marki”" in fake_claude.system_text(reviews[0]), "„Kontrola jakości”" in fake_claude.system_text(reviews[1])] == [True, True]
     assert "wizerunku" in reviews[1]["messages"][0]["content"]
 
     note = client.get("/api/notifications").json()["items"][0]

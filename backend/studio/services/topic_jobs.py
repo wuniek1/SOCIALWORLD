@@ -50,7 +50,8 @@ def execute(context: JobContext, run_id: int) -> None:
         openai_key = connected_secret(session, context.box, "openai")
         try:
             brain, _ = llm.brain_for(session, context.box, http, brand.id, "trend_analyst")
-            topics.run(session, brand, run, brain, OpenAIClient(openai_key, http) if openai_key else None)
+            clerk, _ = llm.brain_for(session, context.box, http, brand.id, "trend_analyst", light=True)
+            topics.run(session, brand, run, brain, OpenAIClient(openai_key, http) if openai_key else None, clerk)
             run.status = "done"
         except AIError as error:
             run.status, run.error = "failed", str(error)

@@ -12,7 +12,8 @@ from sqlmodel import Session
 
 from studio.catalog.agents import AGENTS_BY_KEY
 from studio.services.ai import AIError, Completion
-from studio.services.claude import ClaudeClient
+from studio.services.claude import LIGHT_MODEL, ClaudeClient
+from studio.services.claude import MODEL as CLAUDE_MODEL
 from studio.services.credentials import connected_secret
 from studio.services.openai import OpenAIClient
 from studio.services.prompts import member_of
@@ -52,11 +53,16 @@ def missing(session: Session, box: SecretBox, brand_id: str, agent_keys: list[st
     return None
 
 
-def brain_for(session: Session, box: SecretBox, http: httpx.Client, brand_id: str, agent_key: str) -> tuple[Brain, str]:
-    """Klient modelu dla agenta i nazwa modelu do pokazania na ekranie."""
+def brain_for(session: Session, box: SecretBox, http: httpx.Client, brand_id: str, agent_key: str,
+              light: bool = False) -> tuple[Brain, str]:
+    """Klient modelu dla agenta i nazwa modelu do pokazania na ekranie. light: prosta praca bez twórczości
+    (np. przepisanie gotowego researchu na formularz) idzie do tańszego modelu Claude."""
     provider = provider_for(session, box, brand_id, agent_key)
     secret = connected_secret(session, box, provider)
     if secret is None:
         raise AIError(missing(session, box, brand_id, [agent_key]) or "Brak podłączonego modelu.")
-    client = OpenAIClient(secret, http) if provider == "openai" else ClaudeClient(secret, http)
+    if provider == "openai":
+        client = OpenAIClient(secret, http)
+    else:
+        client = ClaudeClient(secret, http, LIGHT_MODEL if light else CLAUDE_MODEL)
     return client, NAMES[provider]

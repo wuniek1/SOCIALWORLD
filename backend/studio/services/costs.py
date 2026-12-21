@@ -50,8 +50,11 @@ def cost(usage: Usage, prices: dict[str, float]) -> float:
     """Koszt zapisu zużycia. usd to kwota podana przez dostawcę za zlecenie (Higgsfield)."""
     if usage.provider in {"apify", "elevenlabs"}:
         return usage.usd + usage.units * prices.get(f"{usage.provider}:{usage.model}", 0.0)
-    return (usage.usd + usage.input_tokens * prices.get(f"{usage.model}:input", 0.0)
+    input_price = prices.get(f"{usage.model}:input", 0.0)
+    return (usage.usd + usage.input_tokens * input_price
             + usage.output_tokens * prices.get(f"{usage.model}:output", 0.0)
+            + usage.cache_read_tokens * prices.get(f"{usage.model}:cache_read", input_price * 0.1)
+            + usage.cache_write_tokens * prices.get(f"{usage.model}:cache_write", input_price * 1.25)
             + usage.web_searches * prices.get(f"{usage.provider}:web_search", 0.0))
 
 

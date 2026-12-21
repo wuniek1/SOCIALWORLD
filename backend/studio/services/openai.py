@@ -43,6 +43,12 @@ def _explain(response: httpx.Response) -> str:
     return f"OpenAI odrzucił zapytanie (kod {response.status_code}){': ' + message if message else '.'}"
 
 
+def _cached_tokens(usage: dict) -> int:
+    """OpenAI sam trzyma w pamięci podręcznej powtarzany początek zapytania (instrukcje agenta); te tokeny są
+    wliczone w input_tokens, ale tańsze, więc liczymy je osobno."""
+    return (usage.get("input_tokens_details") or {}).get("cached_tokens", 0) or 0
+
+
 class OpenAIClient:
     def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL):
         self._key = api_key
@@ -77,8 +83,9 @@ class OpenAIClient:
                              {"tools": [{"type": "web_search", "search_context_size": search_context}]}
                              if web_search else {})
         usage = body.get("usage", {})
-        return Completion(self._text(body), self._model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
-                          self._searches(body), provider="openai")
+        cached = _cached_tokens(usage)
+        return Completion(self._text(body), self._model, usage.get("input_tokens", 0) - cached,
+                          usage.get("output_tokens", 0), self._searches(body), provider="openai", cache_read=cached)
 
     def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion:
         """Ten sam kształt co ClaudeClient.complete: agent może pracować na GPT albo na Claude."""
@@ -100,19 +107,20 @@ class OpenAIClient:
                 {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"}
                 for image in images)]
         messages = [{"role": "user", "content": content}]
-        input_tokens = output_tokens = searches = 0
+        input_tokens = output_tokens = searches = cached = 0
         raw = []
         problem = "GPT nie wypełnił formularza."
         for _ in range(MAX_FORM_ATTEMPTS):
             body = self._respond(system, messages, extra)
             usage = body.get("usage", {})
-            input_tokens += usage.get("input_tokens", 0)
+            cached += _cached_tokens(usage)
+            input_tokens += usage.get("input_tokens", 0) - _cached_tokens(usage)
             output_tokens += usage.get("output_tokens", 0)
             searches += self._searches(body)
             text = self._text(body)
             raw.append(text)
             completion = Completion(json.dumps(raw, ensure_ascii=False, indent=1), self._model, input_tokens,
-                                    output_tokens, searches, provider="openai")
+                                    output_tokens, searches, provider="openai", cache_read=cached)
             data = first_json(text)
             if data is not None:
                 try:

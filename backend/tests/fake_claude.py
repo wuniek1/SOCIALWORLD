@@ -47,6 +47,7 @@ review_passed = False
 quality_passed = True
 video_material = None
 requests: list[dict] = []
+CACHE = {"read": 0}  # tokeny z pamięci podręcznej w odpowiedziach atrapy
 
 DRAFT = {
     "hook": "Trzy błędy, przez które Twoje espresso jest kwaśne",
@@ -87,7 +88,8 @@ def handler(request: httpx.Request) -> httpx.Response:
     if request.headers.get("x-api-key") != "sk-ant-good":
         return httpx.Response(401, json={"error": {"type": "authentication_error"}})
     body = json.loads(request.content)
-    usage = {"input_tokens": 1200, "output_tokens": 800, "server_tool_use": {"web_search_requests": 2}}
+    usage = {"input_tokens": 1200, "output_tokens": 800, "server_tool_use": {"web_search_requests": 2},
+             "cache_read_input_tokens": CACHE["read"]}
     tool_names = [tool.get("name") for tool in body.get("tools", []) if "input_schema" in tool]
     if tool_names:
         assert "tool_choice" not in body, "ten model nie obsługuje wymuszania narzędzia"
@@ -105,7 +107,7 @@ def handler(request: httpx.Request) -> httpx.Response:
                       "music": "Warm lo-fi beat, soft piano, 85 bpm"}
         elif tool == "zapisz_obrazy":
             report = {"images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
-        elif tool == "zapisz_ocene" and "„Kontrola jakości”" in body["system"]:
+        elif tool == "zapisz_ocene" and "„Kontrola jakości”" in system_text(body):
             report = ({"passed": True, "score": 88, "summary": "Bez ryzyk.", "issues": []} if quality_passed
                       else {"passed": False, "score": 60, "summary": "Brak oznaczenia.",
                             "issues": ["Oznacz współpracę reklamową"]})
@@ -127,3 +129,9 @@ def handler(request: httpx.Request) -> httpx.Response:
             {"type": "text", "text": text},
         ],
     })
+
+
+def system_text(body: dict) -> str:
+    """Instrukcje z zapytania: tekst albo bloki (z oznaczeniem pamięci podręcznej)."""
+    system = body.get("system", "")
+    return system if isinstance(system, str) else "".join(block.get("text", "") for block in system)

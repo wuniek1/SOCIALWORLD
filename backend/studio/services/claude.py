@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TypeVar
 
 import httpx
@@ -11,6 +12,7 @@ from studio.services.ai import MAX_FORM_ATTEMPTS, AIError, Completion, Structure
 
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
+LIGHT_MODEL = "claude-haiku-5-5"  # prosta praca bez twórczości: ok. 20 razy taniej niż Sonnet
 MAX_CONTINUATIONS = 3
 T = TypeVar("T")
 
@@ -51,6 +53,36 @@ def _describe(payload: dict, response: httpx.Response) -> str:
     ])
 
 
+def _cached(system: str) -> list[dict]:
+    """Instrukcje agenta (Brand DNA, skille, pamięć marki) z oznaczeniem do pamięci podręcznej: kolejne
+    wywołania z tą samą instrukcją w ciągu kilku minut (formularz po researchu, poprawki) płacą za nią ułamek."""
+    return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+
+
+@dataclass
+class _Tally:
+    """Zużycie z kolejnych odpowiedzi jednego zadania (kontynuacje, poprawki formularza)."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    searches: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+
+    def add(self, usage: dict, searches: bool = True) -> None:
+        """searches=False: formularz idzie bez narzędzia wyszukiwania, więc nie liczymy wyszukiwań."""
+        self.input_tokens += usage.get("input_tokens", 0) or 0
+        self.output_tokens += usage.get("output_tokens", 0) or 0
+        if searches:
+            self.searches += (usage.get("server_tool_use") or {}).get("web_search_requests", 0) or 0
+        self.cache_read += usage.get("cache_read_input_tokens", 0) or 0
+        self.cache_write += usage.get("cache_creation_input_tokens", 0) or 0
+
+    def completion(self, text: str, model: str) -> Completion:
+        return Completion(text, model, self.input_tokens, self.output_tokens, self.searches,
+                          cache_read=self.cache_read, cache_write=self.cache_write)
+
+
 class ClaudeClient:
     def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL):
         self._key = api_key
@@ -63,7 +95,7 @@ class ClaudeClient:
 
     def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion:
         """Zadanie dla agenta, opcjonalnie z wyszukiwaniem w sieci. Zwraca tekst i zużycie."""
-        payload = {"model": self._model, "max_tokens": 8000, "system": system,
+        payload = {"model": self._model, "max_tokens": 8000, "system": _cached(system),
                    "messages": [{"role": "user", "content": prompt}]}
         if max_searches:
             tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": max_searches}
@@ -71,16 +103,13 @@ class ClaudeClient:
                 tool["user_location"] = {"type": "approximate", "country": country}
             payload["tools"] = [tool]
 
-        input_tokens = output_tokens = searches = 0
+        tally = _Tally()
         for _ in range(MAX_CONTINUATIONS):
             body = self._send(payload)
-            usage = body.get("usage", {})
-            input_tokens += usage.get("input_tokens", 0)
-            output_tokens += usage.get("output_tokens", 0)
-            searches += usage.get("server_tool_use", {}).get("web_search_requests", 0)
+            tally.add(body.get("usage", {}))
             if body.get("stop_reason") != "pause_turn":
                 text = "".join(block.get("text", "") for block in body["content"] if block["type"] == "text")
-                return Completion(text, self._model, input_tokens, output_tokens, searches)
+                return tally.completion(text, self._model)
             payload = {**payload, "messages": [*payload["messages"], {"role": "assistant", "content": body["content"]}]}
         raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
 
@@ -97,19 +126,16 @@ class ClaudeClient:
                        "Nie dziel danych na kilka wywołań.")
         messages = [{"role": "user", "content": f"{prompt}\n\n{instruction}"}]
         tools = [{"name": tool_name, "description": description, "input_schema": schema}]
-        input_tokens = output_tokens = 0
+        tally = _Tally()
         raw = []
         problem = "Model nie wypełnił formularza."
         for _ in range(MAX_FORM_ATTEMPTS):
-            body = self._send({"model": self._model, "max_tokens": 16000, "system": system,
+            body = self._send({"model": self._model, "max_tokens": 16000, "system": _cached(system),
                                "messages": messages, "tools": tools})
-            usage = body.get("usage", {})
-            input_tokens += usage.get("input_tokens", 0)
-            output_tokens += usage.get("output_tokens", 0)
+            tally.add(body.get("usage", {}), searches=False)
             content = body.get("content", [])
             raw.append(content)
-            completion = Completion(json.dumps(raw, ensure_ascii=False, indent=1), self._model,
-                                    input_tokens, output_tokens, 0)
+            completion = tally.completion(json.dumps(raw, ensure_ascii=False, indent=1), self._model)
             if body.get("stop_reason") == "max_tokens":
                 raise StructuredError("Odpowiedź była za długa i została ucięta.", completion)
 

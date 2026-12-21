@@ -230,15 +230,18 @@ def _seen(session: Session, brand_id: str) -> tuple[set[str], set[str]]:
     return {_key(t.title) for t in recent}, {s["url"] for t in recent for s in t.sources}
 
 
-def run(session: Session, brand: Brand, run_row: TopicRun, brain: Brain, gpt: OpenAIClient | None) -> list[Topic]:
+def run(session: Session, brand: Brand, run_row: TopicRun, brain: Brain, gpt: OpenAIClient | None,
+        clerk: Brain | None = None) -> list[Topic]:
+    """clerk: tańszy model, który przepisuje gotowy research na formularz tematów (bez nowego researchu)."""
     settings = settings_for(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
     research = brain.complete(system, research_prompt(brand, settings.focus), max_searches=RESEARCH_SEARCHES,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "topics_research", research)
     try:
-        form, completion = brain.structured(system, form_prompt(research.text), "zapisz_tematy",
-                                             "Zapisuje przegląd tematów.", FORM_SCHEMA, TopicsForm.model_validate)
+        form, completion = (clerk or brain).structured(system, form_prompt(research.text), "zapisz_tematy",
+                                                       "Zapisuje przegląd tematów.", FORM_SCHEMA,
+                                                       TopicsForm.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "topics_form", error.completion)
         raise TopicsError(f"{error} Spróbuj ponownie.", error.completion.text) from error

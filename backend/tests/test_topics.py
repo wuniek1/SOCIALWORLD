@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 from studio.models import TopicRun, TopicSettings, Usage
 from studio.services import topic_jobs
 from studio.services.topics import Scores, score
-from tests import fake_openai
+from tests import fake_claude, fake_openai
 
 
 @pytest.fixture
@@ -155,3 +155,23 @@ def test_topics_sent_as_text_are_recovered_or_rejected_for_correction():
     assert len(as_text.topics) == 2
     with pytest.raises(ValidationError):
         TopicsForm.model_validate({"market_summary": "Rynek.", "topics": '\n<invoke name="zapisz_tematy">\n</invoke>\n'})
+
+
+
+def test_prompt_caching_and_light_model_for_the_topics_form(connect, url, monkeypatch):
+    from studio.models import Usage
+    from studio.services import costs
+
+    monkeypatch.setitem(fake_claude.CACHE, "read", 900)
+    client = connect("anthropic")
+    fake_claude.requests.clear()
+    client.post(f"{url}/run")
+    form = fake_claude.requests[0]  # atrapa zapisuje zapytania z formularzem; research robi model główny
+    assert form["model"] == "claude-haiku-5-5"
+    assert form["system"][0]["cache_control"] == {"type": "ephemeral"}
+    with Session(client.app.state.engine) as session:
+        rows = session.exec(select(Usage).where(Usage.purpose == "topics_form")).all()
+        assert rows[0].model == "claude-haiku-5-5" and rows[0].cache_read_tokens == 900
+        prices = costs.price_table(session)
+        expected = 1200 * 0.10e-6 + 800 * 0.50e-6 + 900 * 0.01e-6
+        assert costs.cost(rows[0], prices) == pytest.approx(expected)

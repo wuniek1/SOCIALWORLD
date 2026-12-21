@@ -1,4 +1,4 @@
-# AI Brand Studio 0.29.0
+# AI Brand Studio 0.30.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.29.0
+## Co działa w 0.30.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -161,7 +161,9 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   bez źródła https. Nieudany przegląd zapisuje odpowiedź w data/logs. Tematy z ostatnich 14 dni nie wracają. Statusy: Nowe, Zapisane, Do produkcji, Odrzucone.
   Przegląd działa w tle (2–4 min): ręcznie albo raz w tygodniu w wybrany dzień i godzinę, gdy Studio jest włączone
   (domyślnie poniedziałek). Research robi do 5 wyszukiwań, a GPT sprawdza źródła 6 najmocniejszych tematów
-  (oszczędny tryb wyszukiwania), bo przegląd to jeden z największych kosztów Studio.
+  (oszczędny tryb wyszukiwania), bo przegląd to jeden z największych kosztów Studio. Formularz tematów z gotowego
+  researchu wypełnia tańszy Claude Haiku 5.5. Instrukcje agentów (Brand DNA, skille) idą przez pamięć podręczną
+  dostawców, więc kolejne wywołania płacą za nie ułamek ceny; Koszty liczą te tokeny osobno (ceny w cenniku).
 - Szczegóły YouTube: własne kanały i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
   (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
 - Kroki Produkcja i Publikacja pokazują, co się w nich pojawi.

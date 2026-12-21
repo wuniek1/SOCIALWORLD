@@ -23,6 +23,8 @@ class Completion:
     output_tokens: int
     web_searches: int
     provider: str = "anthropic"
+    cache_read: int = 0  # tokeny wejścia z pamięci podręcznej dostawcy (znacznie tańsze)
+    cache_write: int = 0  # tokeny zapisane do pamięci podręcznej (Claude: nieco drożej niż zwykłe wejście)
 
 
 class StructuredError(AIError):
