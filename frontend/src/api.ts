@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, PublicationMetrics, PublicationResult, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -227,6 +227,22 @@ export const api = {
     request<{ usd: number | null }>(`/api/brands/${id}/production/${item}/images/${image}/animate/quote`),
   motionUrl: (id: string, item: number, image: number, version: string, download = false) =>
     `/api/brands/${id}/production/${item}/images/${image}/motion?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
+  publishing: (id: string) => request<PublishingOverview>(`/api/brands/${id}/publishing`),
+  schedulePublication: (id: string, data: { item_id: number; platform: string; scheduled_at: string; channel_id: number | null }) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing`, json("POST", data)),
+  reschedulePublication: (id: string, publication: number, scheduledAt: string) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}`, json("PATCH", { scheduled_at: scheduledAt })),
+  markPublished: (id: string, publication: number, postUrl: string) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/published`, json("POST", { post_url: postUrl })),
+  deletePublication: (id: string, publication: number) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}`, json("DELETE")),
+  packageUrl: (id: string, item: number) => `/api/brands/${id}/publishing/package/${item}`,
+  publicationResults: (id: string) =>
+    request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/results`),
+  saveMetrics: (id: string, publication: number, metrics: PublicationMetrics) =>
+    request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/${publication}/metrics`, json("PUT", metrics)),
+  publicationInsights: (id: string) =>
+    request<{ insights: string[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
   chooseAlternative: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/alternative`, json("POST")),
   recomposeImages: (id: string, item: number) =>

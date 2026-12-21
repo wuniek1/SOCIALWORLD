@@ -20,6 +20,7 @@ from studio.api import (
     notifications,
     portable,
     production,
+    publishing,
     reports,
     skills,
     team,
@@ -27,6 +28,7 @@ from studio.api import (
 )
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
+from studio.services import publishing as publishing_service
 from studio.services import refresh_jobs, topic_jobs
 from studio.services.costs import BudgetExceeded
 from studio.services.jobs import JobContext, start_scheduler
@@ -44,10 +46,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
     app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http(), settings.data_dir)
     if settings.scheduler:
-        start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due])
+        start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due, publishing_service.check_due])
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, production)
+    routers = (catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, production, publishing)
     for module in routers:
         app.include_router(module.router)
 

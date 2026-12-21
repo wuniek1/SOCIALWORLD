@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from studio.catalog.process import PLATFORMS
 from studio.models import Brand, Channel, CompetitorCandidate
-from studio.services import diagnostics, usage
+from studio.services import diagnostics, publishing, usage
 from studio.services.ai import StructuredError, Tolerant, rating, tool_schema
 from studio.services.channels import video_rows
 from studio.services.llm import Brain
@@ -160,6 +160,11 @@ def collect(session: Session, brand: Brand) -> dict:
             {"serwis": PLATFORM_NAMES.get(c.platform, c.platform), "nazwa": c.title, "obserwujący": c.followers,
              "dlaczego": c.reason, "rodzaje treści": c.content_types}
             for c in sorted(candidates, key=lambda c: c.rank)[:10]
+        ],
+        "nasze publikacje ze Studio": [
+            {"tytuł": row["title"], "serwis": PLATFORM_NAMES.get(row["platform"], row["platform"]), "hak": row["hook"],
+             "wyniki": row["metrics"], "względem mediany konta": row["vs_median"]}
+            for row in publishing.results(session, brand.id)[-20:]
         ],
     }
 

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production, video, visual_review
+from studio.services import graphics, production, publishing, video, visual_review
 from studio.services.jobs import JobError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/production", tags=["production"])
@@ -166,6 +166,7 @@ def delete(item_id: int, brand: BrandDep, session: SessionDep, request: Request)
     current = video.video_of(session, item.id)
     if current and current.status == "generating":
         raise HTTPException(409, "Wideo właśnie powstaje. Poczekaj na wynik.")
+    publishing.remove_all(session, item)
     visual_review.remove_all(session, item)
     video.remove_all(session, item)
     graphics.remove_all(session, request.app.state.settings.data_dir, item)

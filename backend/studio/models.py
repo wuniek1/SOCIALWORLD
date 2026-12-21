@@ -433,3 +433,20 @@ class ProductionVideo(SQLModel, table=True):
     video_file: str = ""
     duration: float = 0.0
     updated_at: datetime = Field(default_factory=now)
+
+
+class Publication(SQLModel, table=True):
+    """Zaplanowana albo wykonana publikacja materiału w serwisie, z wynikami po publikacji."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    brand_id: str = Field(foreign_key="brand.id", index=True)
+    item_id: int = Field(foreign_key="productionitem.id", index=True)
+    platform: str
+    channel_id: int | None = Field(default=None, foreign_key="channel.id")  # konto marki, na które idzie materiał
+    scheduled_at: datetime
+    status: str = "planned"  # planned | published | skipped
+    reminded: bool = False
+    post_url: str = ""
+    published_at: datetime | None = None
+    metrics: dict = Field(default_factory=dict, sa_column=Column(JSON))  # wpisane ręcznie, gdy serwis ich nie daje
+    created_at: datetime = Field(default_factory=now)

@@ -63,7 +63,7 @@ export type BrandInput = {
 
 export type AccountInput = { platform: string; address: string };
 
-export type StepProgress = Step & { state: "done" | "todo" | "planned"; planned_in: string | null };
+export type StepProgress = Step & { state: "done" | "todo" };
 
 export type Brand = BrandInput & { id: string; progress: StepProgress[] };
 
@@ -315,7 +315,7 @@ export type AppNotification = {
   id: number;
   brand_id: string;
   brand: string;
-  kind: "report" | "topics" | "refresh" | "production";
+  kind: "report" | "topics" | "refresh" | "production" | "publishing";
   tone: "ok" | "error";
   title: string;
   body: string;
@@ -433,3 +433,39 @@ export type ProductionOverview = {
   stats: { approved: number; without_changes: number };
 };
 export type ProjectInput = { title: string; brief: string; format: string; platform: string; topic_id?: number };
+
+export type Publication = {
+  id: number;
+  item_id: number;
+  title: string;
+  format: string;
+  platform: string;
+  channel_id: number | null;
+  scheduled_at: string;
+  status: "planned" | "published" | "skipped";
+  overdue: boolean;
+  post_url: string;
+  published_at: string | null;
+  caption: string;
+};
+export type PublishingOverview = {
+  items: Publication[];
+  ready: { id: number; title: string; format: string; platform: string }[];
+  accounts: Record<string, { id: number; title: string }[]>;
+};
+export type PublicationMetrics = { views?: number | null; likes?: number | null; comments?: number | null;
+  shares?: number | null; saves?: number | null };
+export type PublicationResult = {
+  id: number;
+  item_id: number;
+  title: string;
+  format: string;
+  platform: string;
+  post_url: string;
+  published_at: string | null;
+  source: "account" | "manual";
+  metrics: PublicationMetrics;
+  vs_median: number | null;
+  engagement: number | null;
+  hook: string;
+};

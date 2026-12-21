@@ -25,6 +25,7 @@ PURPOSES = {
     "production_image": "Grafiki: obrazy",
     "image_motion": "Grafiki: żywe tło",
     "design_proposal": "Branding: propozycja stylu",
+    "publishing_insights": "Publikacja: wnioski z wyników",
     "video_plan": "Wideo: plan ujęć",
     "video_frame": "Wideo: kadry w stylu marki",
     "visual_review": "Ocena wizualna (GPT)",

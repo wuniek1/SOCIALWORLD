@@ -13,7 +13,7 @@ import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { MyAccountsPage } from "./pages/MyAccountsPage";
-import { PlannedStep } from "./pages/PlannedStep";
+import { PublishingPage } from "./pages/PublishingPage";
 import { ProductionPage } from "./pages/ProductionPage";
 import { TeamPage } from "./pages/TeamPage";
 import { TopicsPage } from "./pages/TopicsPage";
@@ -39,7 +39,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="analiza" element={<AnalysisPage />} />
               <Route path="tematy" element={<TopicsPage />} />
               <Route path="produkcja" element={<ProductionPage />} />
-              <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
+              <Route path="publikacja" element={<PublishingPage />} />
               <Route path="branding" element={<BrandingPage />} />
               <Route path="konta" element={<MyAccountsPage />} />
               <Route path="zespol" element={<TeamPage />} />

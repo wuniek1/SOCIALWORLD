@@ -97,6 +97,9 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_wnioski":
+            report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta."},
+                                   {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie."}]}
         elif tool == "zapisz_uwagi":
             report = {"notes": ["Hak jest za długi: skróć do 6 słów.", "CTA na końcu jest za słabe."]}
         elif tool == "zapisz_styl_marki":

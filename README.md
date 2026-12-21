@@ -1,4 +1,4 @@
-# AI Brand Studio 0.31.0
+# AI Brand Studio 0.32.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.31.0
+## Co działa w 0.32.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -89,6 +89,12 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   przed zleceniem), a warstwa z tekstem, akcentem i logo wjeżdża na nie według animacji marki (Branding →
   Animacja grafik: Spokojna albo Dynamiczna). Klip żywego tła zostaje zapisany: po zmianie tekstu albo układu
   „Animuj z żywym tłem” nie wymaga nowego zlecenia.
+- Publikacja (krok 5): Kalendarz – zatwierdzone materiały planujesz na serwis, termin i konto marki; po terminie
+  przychodzi powiadomienie. „Pakiet (ZIP)” ma rolkę, grafiki, animacje i opis z CTA, hashtagami i przypomnieniem o
+  oznaczeniu treści AI; „Kopiuj opis” wkleja go od razu. Po publikacji wklejasz adres posta. Wyniki – opublikowane
+  materiały z liczbami z danych Twoich kont w Analizie (z porównaniem do mediany konta) albo wpisanymi ręcznie;
+  Analityk wyników wyciąga wnioski, które dodajesz do pamięci marki, a raport z Analizy uwzględnia te wyniki.
+  Publikacja bezpośrednio przez API serwisów (OAuth) dojdzie, gdy powstaną konta deweloperskie.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.
@@ -170,7 +176,6 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   dostawców, więc kolejne wywołania płacą za nie ułamek ceny; Koszty liczą te tokeny osobno (ceny w cenniku).
 - Szczegóły YouTube: własne kanały i konkurencja, statystyki i ostatnie 50 filmów, wynik filmu względem mediany kanału
   (osobno dla Shorts i dłuższych), wyświetlenia dziennie, reakcje. Każde odświeżenie zapisuje pomiary do historii.
-- Kroki Produkcja i Publikacja pokazują, co się w nich pojawi.
 - Studio odpowiada tylko na adres `127.0.0.1` / `localhost`.
 
 ## Struktura

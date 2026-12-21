@@ -1,6 +1,6 @@
 [project]
 name = "ai-brand-studio"
-version = "0.31.0"
+version = "0.32.0"
 description = "AI Brand Studio – od marki do gotowego kontentu"
 requires-python = ">=3.11"
 dependencies = [

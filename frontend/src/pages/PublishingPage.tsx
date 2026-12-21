@@ -1,0 +1,357 @@
+import { useState } from "react";
+import { useOutletContext, useSearchParams } from "react-router-dom";
+import { api } from "../api";
+import { nameOf, useCatalog } from "../catalog";
+import type { BrandContext } from "../components/Layout";
+import { useOnNotification } from "../components/Notifications";
+import { Badge, Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
+import { formatDateTime, formatNumber } from "../format";
+import { useLoad } from "../useLoad";
+import type { Brand, Publication, PublicationMetrics, PublicationResult, PublishingOverview } from "../types";
+
+const TABS: [string, string][] = [["kalendarz", "Kalendarz"], ["wyniki", "Wyniki"]];
+
+export function PublishingPage() {
+  const { brand, reload } = useOutletContext<BrandContext>();
+  const [params, setParams] = useSearchParams();
+  const step = brand.progress.find((item) => item.key === "publishing")!;
+  const view = params.get("widok") === "wyniki" ? "wyniki" : "kalendarz";
+
+  return (
+    <>
+      <PageHeader title={step.name} lead="Zaplanuj gotowe materiały, pobierz pakiet do publikacji, a po publikacji wklej adres posta – wyniki wrócą tutaj i do Analizy." />
+      <div className="tabs" role="tablist" aria-label="Publikacja">
+        {TABS.map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
+            onClick={() => setParams({ widok: key })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "wyniki" ? <Results brandId={brand.id} /> : <Calendar brand={brand} onPublished={reload} />}
+    </>
+  );
+}
+
+/** Wartość dla pola datetime-local w czasie lokalnym. */
+function localInput(date: Date): string {
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return shifted.toISOString().slice(0, 16);
+}
+
+function tomorrowEvening(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(18, 0, 0, 0);
+  return localInput(date);
+}
+
+function dayLabel(value: string): string {
+  const date = new Date(value);
+  const today = new Date();
+  const diff = Math.round((new Date(date.toDateString()).getTime() - new Date(today.toDateString()).getTime()) / 86400000);
+  if (diff === 0) return "Dziś";
+  if (diff === 1) return "Jutro";
+  if (diff === -1) return "Wczoraj";
+  return date.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
+}
+
+function Calendar({ brand, onPublished }: { brand: Brand; onPublished: () => Promise<void> }) {
+  const { data, setData, error } = useLoad(() => api.publishing(brand.id), [brand.id]);
+  const [actionError, setActionError] = useState("");
+  useOnNotification("publishing", brand.id, () => { api.publishing(brand.id).then(setData).catch(() => undefined); });
+  if (error) return <ErrorNotice message={error} />;
+  if (!data) return <Loading />;
+
+  async function act(action: () => Promise<PublishingOverview>) {
+    setActionError("");
+    try {
+      setData(await action());
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
+  const planned = data.items.filter((item) => item.status === "planned");
+  const published = data.items.filter((item) => item.status === "published").reverse();
+  const days = [...new Set(planned.map((item) => dayLabel(item.scheduled_at)))];
+
+  return (
+    <>
+      {actionError && <ErrorNotice message={actionError} />}
+      <section>
+        <h2 className="section-title">Gotowe do publikacji</h2>
+        {data.ready.length === 0 ? (
+          <p className="muted">Zatwierdzone materiały pojawią się tutaj. Wszystkie gotowe są już zaplanowane.</p>
+        ) : (
+          <div className="publish-ready">
+            {data.ready.map((item) => (
+              <ScheduleCard key={item.id} brand={brand} item={item} accounts={data.accounts}
+                onSchedule={(payload) => act(() => api.schedulePublication(brand.id, payload))} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="section-title">Zaplanowane</h2>
+        {planned.length === 0 && <p className="muted">Nic nie czeka na publikację.</p>}
+        {days.map((day) => (
+          <div key={day} className="publish-day">
+            <h3>{day}</h3>
+            <ul className="publish-list">
+              {planned.filter((item) => dayLabel(item.scheduled_at) === day).map((item) => (
+                <PlannedRow key={item.id} brandId={brand.id} item={item} act={act} onPublished={onPublished} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      {published.length > 0 && (
+        <section>
+          <h2 className="section-title">Opublikowane</h2>
+          <ul className="publish-list">
+            {published.slice(0, 10).map((item) => (
+              <li key={item.id} className="card publish-row">
+                <PlatformMark platform={item.platform} />
+                <div>
+                  <strong>{item.title}</strong>
+                  <span className="muted"> · {item.published_at && formatDateTime(item.published_at)}</span>
+                </div>
+                <a href={item.post_url} target="_blank" rel="noreferrer">Zobacz post</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+const PLATFORM_MARKS: Record<string, string> = { instagram: "IG", tiktok: "TT", youtube: "YT", facebook: "FB", linkedin: "in" };
+
+function PlatformMark({ platform }: { platform: string }) {
+  const catalog = useCatalog();
+  return <span className={`platform-mark platform-${platform}`} title={nameOf(catalog.platforms, platform)}>{PLATFORM_MARKS[platform] ?? platform}</span>;
+}
+
+function ScheduleCard({ brand, item, accounts, onSchedule }: {
+  brand: Brand; item: PublishingOverview["ready"][number]; accounts: PublishingOverview["accounts"];
+  onSchedule: (payload: { item_id: number; platform: string; scheduled_at: string; channel_id: number | null }) => void;
+}) {
+  const catalog = useCatalog();
+  const [platform, setPlatform] = useState(item.platform);
+  const [when, setWhen] = useState(tomorrowEvening());
+  const [account, setAccount] = useState("");
+  const options = accounts[platform] ?? [];
+
+  return (
+    <article className="card publish-card">
+      <div className="publish-card-head">
+        <PlatformMark platform={platform} />
+        <div>
+          <strong>{item.title}</strong>
+          <span className="muted">{nameOf(catalog.formats, item.format)}</span>
+        </div>
+      </div>
+      <div className="publish-fields">
+        <select aria-label="Serwis" value={platform} onChange={(e) => { setPlatform(e.target.value); setAccount(""); }}>
+          {brand.platforms.map((key) => <option key={key} value={key}>{nameOf(catalog.platforms, key)}</option>)}
+        </select>
+        <input aria-label="Termin" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+        {options.length > 0 && (
+          <select aria-label="Konto" value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value="">Konto marki</option>
+            {options.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="row">
+        <Button onClick={() => onSchedule({ item_id: item.id, platform, scheduled_at: new Date(when).toISOString(),
+          channel_id: account ? Number(account) : null })}>Zaplanuj</Button>
+        <a className="button button-quiet" href={api.packageUrl(brand.id, item.id)}>Pakiet (ZIP)</a>
+      </div>
+    </article>
+  );
+}
+
+function PlannedRow({ brandId, item, act, onPublished }: {
+  brandId: string; item: Publication; act: (action: () => Promise<PublishingOverview>) => Promise<void>;
+  onPublished: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"" | "publish" | "move">("");
+  const [url, setUrl] = useState("");
+  const [when, setWhen] = useState(localInput(new Date(item.scheduled_at)));
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <li className={`card publish-row${item.overdue ? " publish-overdue" : ""}`}>
+      <PlatformMark platform={item.platform} />
+      <div className="publish-main">
+        <strong>{new Date(item.scheduled_at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })} · {item.title}</strong>
+        {item.overdue && <Badge tone="warn">Czas minął</Badge>}
+        {mode === "publish" && (
+          <form className="row" onSubmit={(e) => { e.preventDefault(); act(async () => {
+            const result = await api.markPublished(brandId, item.id, url.trim());
+            await onPublished();
+            return result;
+          }); }}>
+            <input type="url" required placeholder="Adres posta, np. https://www.instagram.com/p/…" value={url}
+              onChange={(e) => setUrl(e.target.value)} />
+            <Button type="submit">Zapisz</Button>
+          </form>
+        )}
+        {mode === "move" && (
+          <div className="row">
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <Button onClick={() => act(() => api.reschedulePublication(brandId, item.id, new Date(when).toISOString()))}>Przesuń</Button>
+          </div>
+        )}
+      </div>
+      <div className="publish-actions">
+        <a className="button button-quiet" href={api.packageUrl(brandId, item.item_id)}>Pakiet</a>
+        <Button variant="quiet" onClick={async () => {
+          try { await navigator.clipboard.writeText(item.caption); setCopied(true); } catch { setCopied(false); }
+        }}>{copied ? "Skopiowano ✓" : "Kopiuj opis"}</Button>
+        <Button variant="quiet" onClick={() => setMode(mode === "move" ? "" : "move")}>Zmień termin</Button>
+        <Button variant="secondary" onClick={() => setMode(mode === "publish" ? "" : "publish")}>Opublikowane</Button>
+        <Button variant="quiet" onClick={() => act(() => api.deletePublication(brandId, item.id))}>Usuń</Button>
+      </div>
+    </li>
+  );
+}
+
+function Results({ brandId }: { brandId: string }) {
+  const { data, setData, error } = useLoad(() => api.publicationResults(brandId), [brandId]);
+  const [insights, setInsights] = useState<{ list: string[]; model: string } | null>(null);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  if (error) return <ErrorNotice message={error} />;
+  if (!data) return <Loading />;
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setActionError("");
+    try {
+      await action();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const best = [...data.results].sort((a, b) => (b.vs_median ?? 0) - (a.vs_median ?? 0))[0];
+  const views = data.results.reduce((sum, row) => sum + (row.metrics.views ?? 0), 0);
+
+  return (
+    <>
+      {actionError && <ErrorNotice message={actionError} />}
+      <div className="stat-tiles">
+        <div className="card stat-tile"><span className="muted">Opublikowane</span><strong>{data.results.length}</strong></div>
+        <div className="card stat-tile"><span className="muted">Wyświetlenia razem</span><strong>{formatNumber(views)}</strong></div>
+        <div className="card stat-tile"><span className="muted">Najlepszy względem mediany</span>
+          <strong>{best?.vs_median ? `${best.vs_median.toString().replace(".", ",")}×` : "—"}</strong>
+          {best?.vs_median && <span className="muted">{best.title}</span>}</div>
+      </div>
+      {data.results.length === 0 ? (
+        <p className="muted">Po oznaczeniu publikacji w Kalendarzu zobaczysz tu wyniki: z danych Twoich kont w Analizie
+          (odświeżanie kont) albo wpisane ręcznie.</p>
+      ) : (
+        <ul className="result-list">
+          {data.results.map((row) => <ResultRow key={row.id} brandId={brandId} row={row}
+            onSaved={(results) => setData({ results })} />)}
+        </ul>
+      )}
+      <section className="card insights">
+        <div className="section-head">
+          <div>
+            <h3>Wnioski Analityka wyników</h3>
+            <p className="muted">Co działa, a czego unikać – na podstawie wyników. Wybrane wnioski dodasz do pamięci marki, z której korzystają wszyscy agenci.</p>
+          </div>
+          <Button variant="secondary" disabled={busy || data.results.length < 2} onClick={() => run(async () => {
+            const answer = await api.publicationInsights(brandId);
+            setInsights({ list: answer.insights, model: answer.model });
+          })}>{busy ? "Analizuję…" : "Wyciągnij wnioski"}</Button>
+        </div>
+        {insights && (
+          <ul className="insight-list">
+            {insights.list.map((text) => (
+              <li key={text}>
+                <span>{text}</span>
+                {saved.includes(text) ? <Badge tone="ok">W pamięci marki</Badge> : (
+                  <Button variant="quiet" onClick={() => run(async () => {
+                    await api.addMemory(brandId, "insight", text);
+                    setSaved([...saved, text]);
+                  })}>Dodaj do pamięci</Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+const METRICS: [keyof PublicationMetrics, string][] = [
+  ["views", "Wyświetlenia"], ["likes", "Polubienia"], ["comments", "Komentarze"], ["shares", "Udostępnienia"], ["saves", "Zapisy"],
+];
+
+function ResultRow({ brandId, row, onSaved }: {
+  brandId: string; row: PublicationResult; onSaved: (results: PublicationResult[]) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<PublicationMetrics>(row.metrics);
+  const [error, setError] = useState("");
+
+  async function save() {
+    setError("");
+    try {
+      onSaved((await api.saveMetrics(brandId, row.id, draft)).results);
+      setEditing(false);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <li className="card result-row">
+      <div className="result-head">
+        <PlatformMark platform={row.platform} />
+        <div>
+          <strong>{row.title}</strong>
+          <span className="muted"> · {row.published_at && formatDateTime(row.published_at)} · <a href={row.post_url} target="_blank" rel="noreferrer">post</a></span>
+        </div>
+        {row.vs_median !== null && (
+          <Badge tone={row.vs_median >= 1.5 ? "ok" : row.vs_median < 0.7 ? "warn" : "neutral"}>
+            {row.vs_median.toString().replace(".", ",")}× mediany konta
+          </Badge>
+        )}
+      </div>
+      <div className="result-metrics">
+        {METRICS.filter(([key]) => row.metrics[key] !== undefined && row.metrics[key] !== null).map(([key, label]) => (
+          <span key={key}><strong>{formatNumber(row.metrics[key] ?? null)}</strong> {label.toLowerCase()}</span>
+        ))}
+        {Object.keys(row.metrics).length === 0 && <span className="muted">Brak danych.</span>}
+        <span className="muted">{row.source === "account" ? "z danych konta (Analiza)" : "wpisane ręcznie"}</span>
+        {row.source === "manual" && <Button variant="quiet" onClick={() => setEditing(!editing)}>{editing ? "Zamknij" : "Wpisz wyniki"}</Button>}
+      </div>
+      {editing && (
+        <div className="row metrics-form">
+          {METRICS.map(([key, label]) => (
+            <label key={key} className="field">
+              <span className="field-label">{label}</span>
+              <input type="number" min={0} value={draft[key] ?? ""}
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.value === "" ? null : Number(e.target.value) })} />
+            </label>
+          ))}
+          <Button onClick={save}>Zapisz wyniki</Button>
+        </div>
+      )}
+      {error && <ErrorNotice message={error} />}
+    </li>
+  );
+}

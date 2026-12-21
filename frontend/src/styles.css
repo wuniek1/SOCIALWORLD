@@ -211,7 +211,6 @@ input::placeholder, textarea::placeholder { color: #6b7783; }
 .inline-form { display: flex; gap: 0.75rem; align-items: flex-end; }
 .inline-form .field { flex: 1; margin: 0; }
 
-.planned-tag { display: inline-block; background: var(--warn-bg); color: var(--warn); font-weight: 700; padding: 0.2rem 0.75rem; border-radius: 999px; }
 .checklist { padding-left: 1.25rem; }
 .checklist li { margin: 0.35rem 0; }
 
@@ -523,3 +522,31 @@ td a { font-weight: 600; }
 .voice-settings audio { width: 100%; max-width: 420px; }
 .checkbox { display: flex; gap: 0.5rem; align-items: center; }
 .tuning-toggles { display: grid; gap: 0.35rem; margin-bottom: 0.75rem; }
+.publish-ready { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; }
+.publish-card { display: grid; gap: 0.6rem; }
+.publish-card-head { display: flex; gap: 0.6rem; align-items: center; }
+.publish-card-head div { display: grid; }
+.publish-fields { display: grid; gap: 0.4rem; }
+.publish-day h3 { margin: 1rem 0 0.4rem; font-size: 1rem; text-transform: capitalize; }
+.publish-list, .result-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.publish-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.75rem; align-items: center; }
+.publish-main { display: grid; gap: 0.4rem; }
+.publish-actions { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; justify-content: flex-end; }
+.publish-overdue { border-color: #e0a84b; }
+.platform-mark { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; font-weight: 700;
+  font-size: 0.8rem; color: #fff; background: #555; flex: none; }
+.platform-instagram { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+.platform-tiktok { background: #111; }
+.platform-youtube { background: #e62117; }
+.platform-facebook { background: #1877f2; }
+.platform-linkedin { background: #0a66c2; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.stat-tile { display: grid; gap: 0.2rem; }
+.stat-tile strong { font-size: 1.8rem; }
+.result-row { display: grid; gap: 0.5rem; }
+.result-head { display: grid; grid-template-columns: auto 1fr auto; gap: 0.75rem; align-items: center; }
+.result-metrics { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; align-items: center; }
+.metrics-form .field { max-width: 130px; }
+.insights { margin-top: 1rem; }
+.insight-list { margin: 0.5rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+.insight-list li span { margin-right: 0.5rem; }
