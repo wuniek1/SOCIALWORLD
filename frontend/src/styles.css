@@ -331,6 +331,8 @@ td a { font-weight: 600; }
 @media (max-width: 700px) { .topic { grid-template-columns: 1fr; } }
 
 .topbar-nav { display: flex; gap: 1rem; }
+.topbar-link.active { text-decoration: none; font-weight: 700; }
+.main-menu { display: flex; flex-direction: column; gap: 0.15rem; padding-bottom: 0.75rem; margin-bottom: 0.75rem; border-bottom: 1px solid #2c3d4c; }
 .month-switch { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .month-switch strong { min-width: 11ch; text-align: center; font-size: 1.15rem; }
 .cost-total .cost-big { font-size: 2.25rem; font-weight: 700; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }

@@ -38,7 +38,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   a błąd API pokazuje wyjaśnienie Claude i zapisuje diagnostykę (model, narzędzia, odpowiedź API; bez klucza).
 - Agenci pracują na instrukcjach zapisanych jako dane: Brand DNA + pamięć marki + instrukcja roli + włączone skille.
   Każde wywołanie modelu zapisuje zużycie tokenów i wyszukiwań.
-- Koszty (Studio → Koszty): suma miesiąca, koszt każdej marki, podział na usługi (Claude, OpenAI, Apify, YouTube)
+- Koszty (menu główne: pod logo w bocznym menu i w górnym pasku): suma miesiąca, koszt każdej marki, podział na usługi (Claude, OpenAI, Apify, YouTube)
   i zadania. Zapisywane jest zużycie wszystkich usług: tokeny i wyszukiwania modeli, wyniki pobrane przez Apify,
   jednostki dziennego limitu YouTube. Koszt liczy się z cennika (ceny dostawców z 21 grudnia 2026), który można
   zmienić w aplikacji; zmiana przelicza też poprzednie miesiące.

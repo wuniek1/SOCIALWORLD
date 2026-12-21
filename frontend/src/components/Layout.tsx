@@ -17,6 +17,14 @@ function StepMark({ state, index }: { state: string; index: number }) {
   return <span className={`step-mark step-${state}`} aria-hidden>{state === "done" ? "✓" : index + 1}</span>;
 }
 
+function MainMenu() {
+  return (
+    <nav className="main-menu" aria-label="Menu główne">
+      <NavLink to="/koszty" className="nav-link"><span className="nav-icon" aria-hidden>$</span>Koszty</NavLink>
+    </nav>
+  );
+}
+
 export function BrandLayout() {
   const { brandId = "" } = useParams();
   const { version } = useCatalog();
@@ -29,6 +37,7 @@ export function BrandLayout() {
     <div className="shell">
       <aside className="sidebar">
         <NavLink to="/" className="logo">AI Brand Studio</NavLink>
+        <MainMenu />
         <NavLink to="/" className="brand-switch" title="Zmień markę">
           <span className="brand-dot" style={{ background: brand.colors.primary ?? "#0f6e64" }} />
           <span>{brand.name}</span>
@@ -53,7 +62,6 @@ export function BrandLayout() {
           <NavLink to="pamiec" className="nav-link"><span className="nav-icon" aria-hidden>✦</span>Pamięć marki</NavLink>
           <p className="nav-title">Studio</p>
           <NavLink to="/ustawienia" className="nav-link"><span className="nav-icon" aria-hidden>⚙</span>Integracje</NavLink>
-          <NavLink to="/koszty" className="nav-link"><span className="nav-icon" aria-hidden>$</span>Koszty</NavLink>
         </nav>
         <p className="version">Wersja {version}</p>
       </aside>
@@ -71,9 +79,10 @@ export function PlainLayout() {
     <div className="plain">
       <header className="topbar">
         <NavLink to="/" className="logo">AI Brand Studio</NavLink>
-        <nav className="topbar-nav">
-          <NavLink to="/ustawienia" className="topbar-link">Integracje</NavLink>
+        <nav className="topbar-nav" aria-label="Menu główne">
+          <NavLink to="/" end className="topbar-link">Marki</NavLink>
           <NavLink to="/koszty" className="topbar-link">Koszty</NavLink>
+          <NavLink to="/ustawienia" className="topbar-link">Integracje</NavLink>
         </nav>
       </header>
       <main className="page page-narrow">
