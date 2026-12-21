@@ -80,7 +80,7 @@ def test_api_error_is_explained_and_logged(connect, url, brand, client):
     client.post(f"/api/brands/{brand['id']}/channels",
                 json={"address": "https://www.instagram.com/kawa.mistrz/", "role": "competitor"})
     body = {"type": "error", "error": {"type": "invalid_request_error", "message": "tools.0: unknown tool type"}}
-    client.app.state.http = lambda: httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(400, json=body)))
+    client.app.state.http = lambda: httpx.Client(transport=httpx.MockTransport(lambda _request: httpx.Response(400, json=body)))
     response = client.post(url)
     assert response.status_code == 422
     assert "unknown tool type" in response.json()["detail"]
