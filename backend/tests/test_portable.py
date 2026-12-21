@@ -34,7 +34,7 @@ def test_export_and_import_restore_the_brand(client, brand):
     fill_brand(client, brand)
     response = client.get(f"/api/brands/{brand['id']}/export?media=true")
     assert response.headers["content-type"] == "application/zip"
-    assert "kawa-testowa-ai-brand-studio.zip" in response.headers["content-disposition"]
+    assert "kawa-testowa-denega.zip" in response.headers["content-disposition"]
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         names = set(archive.namelist())
         manifest = json.loads(archive.read("brand.json"))

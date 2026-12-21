@@ -11,11 +11,14 @@ import time
 
 import httpx
 
+from studio.security import public_https
 from studio.services.ai import AIError
 
 API = "https://api.higgsfield.ai"
 TERMINAL = {"completed", "failed", "nsfw", "canceled"}
 MAX_WAIT_SECONDS = 20 * 60
+MAX_CLIP_BYTES = 500 * 1024**2
+MAX_REDIRECTS = 3
 ESTIMATE_KEYS = ("usd", "price_usd", "cost_usd", "price", "cost")
 # Kling 3.0 według jakości z ustawień produkcji: klip z opisu albo ożywienie kadru (pierwszej klatki).
 TEXT_TO_VIDEO = {"std": "kling-video/v3.0/std/text-to-video", "pro": "kling-video/v3.0/pro/text-to-video"}
@@ -111,10 +114,24 @@ class HiggsfieldClient:
         return slot["public_url"]
 
     def download(self, url: str) -> bytes:
-        try:
-            response = self._http.get(url, timeout=httpx.Timeout(300.0), follow_redirects=True)
-        except httpx.HTTPError as error:
-            raise HiggsfieldError("Nie udało się pobrać klipu z Higgsfield.") from error
-        if not response.is_success:
-            raise HiggsfieldError(f"Nie udało się pobrać klipu z Higgsfield (kod {response.status_code}).")
-        return response.content
+        """Gotowy klip spod adresu od Higgsfield. Przekierowania sprawdzamy sami: każdy adres musi być publicznym
+        https (nie sieć lokalna), a plik nie może przekroczyć limitu."""
+        for _ in range(MAX_REDIRECTS + 1):
+            if not public_https(url):
+                raise HiggsfieldError("Higgsfield podał nieprawidłowy adres klipu.", url[:300])
+            try:
+                with self._http.stream("GET", url, timeout=httpx.Timeout(300.0)) as response:
+                    if response.is_redirect:
+                        url = str(response.next_request.url) if response.next_request else ""
+                        continue
+                    if not response.is_success:
+                        raise HiggsfieldError(f"Nie udało się pobrać klipu z Higgsfield (kod {response.status_code}).")
+                    content = bytearray()
+                    for chunk in response.iter_bytes():
+                        content += chunk
+                        if len(content) > MAX_CLIP_BYTES:
+                            raise HiggsfieldError("Klip z Higgsfield jest większy niż dopuszczalne 500 MB.")
+                    return bytes(content)
+            except httpx.HTTPError as error:
+                raise HiggsfieldError("Nie udało się pobrać klipu z Higgsfield.") from error
+        raise HiggsfieldError("Higgsfield przekierował pobieranie klipu zbyt wiele razy.")

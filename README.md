@@ -1,4 +1,4 @@
-# DËNËGA 0.36.0
+# DËNËGA 0.36.1
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -12,6 +12,13 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 4. Kliknij dwukrotnie `START.cmd`. Przy pierwszym uruchomieniu program pobierze biblioteki.
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
+
+## Co działa w 0.36.1
+
+- Audyt bezpieczeństwa (szczegóły i plan pod SaaS w `SECURITY.md`): blokada żądań zmieniających dane z obcych stron
+  (CSRF), nagłówki bezpieczeństwa (CSP, zakaz ramek), wyłączona publiczna dokumentacja API, bezpieczne pobieranie
+  klipów od dostawcy (tylko publiczne https, limit 500 MB), plik klucza szyfrującego od razu prywatny, zamazywanie
+  kluczy i podpisów w logach, zależności bez znanych podatności (React Router 7, Vite 8).
 
 ## Co działa w 0.36.0
 

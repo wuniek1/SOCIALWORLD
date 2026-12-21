@@ -27,7 +27,7 @@ def _created(brand, notes: list[str]) -> dict:
 def export(brand: BrandDep, session: SessionDep, request: Request, media: bool = False) -> FileResponse:
     path = portable.export_zip(session, request.app.state.settings.data_dir, brand, media)
     slug = re.sub(r"[^a-z0-9]+", "-", brand.name.lower()).strip("-") or "marka"
-    return FileResponse(path, media_type="application/zip", filename=f"{slug}-ai-brand-studio.zip",
+    return FileResponse(path, media_type="application/zip", filename=f"{slug}-denega.zip",
                         background=BackgroundTask(path.unlink, missing_ok=True))
 
 

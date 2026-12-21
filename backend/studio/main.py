@@ -31,6 +31,7 @@ from studio.api import (
 )
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
+from studio.security import Guard
 from studio.services import publishing as publishing_service
 from studio.services import refresh_jobs, topic_jobs
 from studio.services.costs import BudgetExceeded
@@ -40,7 +41,8 @@ from studio.services.secrets import SecretBox
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
-    app = FastAPI(title="DËNËGA", version=__version__)
+    # Bez /docs i /openapi.json: mniej do zwiedzania dla obcych; API opisują testy i kod.
+    app = FastAPI(title="DËNËGA", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     engine = make_engine(settings.database_url)
     app.state.engine = engine
@@ -50,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http(), settings.data_dir)
     if settings.scheduler:
         start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due, publishing_service.check_due])
+    app.add_middleware(Guard, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
     routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
