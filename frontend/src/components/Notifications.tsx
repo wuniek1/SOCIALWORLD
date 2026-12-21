@@ -120,6 +120,13 @@ export function NotificationBell({ className }: { className: string }) {
     setOpen(!open);
   }
 
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+
   return (
     <>
       <button type="button" className={`bell ${className}`} aria-expanded={open} onClick={toggle}
@@ -127,11 +134,12 @@ export function NotificationBell({ className }: { className: string }) {
         <span className="nav-icon" aria-hidden>🔔</span>Powiadomienia
         {unread > 0 && <span className="bell-count">{unread}</span>}
       </button>
+      {open && <div className="drawer-backdrop" onClick={() => setOpen(false)} aria-hidden />}
       {open && (
-        <section className="notification-panel" aria-label="Powiadomienia">
+        <section className="notification-panel" role="dialog" aria-modal="true" aria-label="Powiadomienia">
           <header className="section-head">
             <h2>Powiadomienia</h2>
-            <Button variant="quiet" onClick={() => setOpen(false)}>Zamknij</Button>
+            <Button variant="quiet" onClick={() => setOpen(false)} autoFocus>Zamknij</Button>
           </header>
           {items.length === 0 ? <p className="muted">Na razie nic nowego.</p> : (
             <ul>

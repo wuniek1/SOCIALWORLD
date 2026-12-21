@@ -419,9 +419,13 @@ td a { font-weight: 600; }
 .bell-count { margin-left: auto; min-width: 26px; padding: 0 0.4rem; border-radius: 13px; background: #e0a84b;
   color: #1d2733; font-weight: 700; text-align: center; }
 .topbar .bell-count { margin-left: 0.4rem; display: inline-block; text-decoration: none; }
-.notification-panel { position: fixed; top: 1rem; right: 1rem; z-index: 40; width: min(420px, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem); overflow: auto; background: #fff; color: var(--ink); border-radius: var(--radius);
-  box-shadow: 0 12px 40px rgba(20, 28, 36, 0.25); padding: 1.25rem; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(20, 28, 36, 0.35); animation: fade-in 0.2s ease-out; }
+.notification-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(440px, 100vw);
+  overflow-y: auto; background: #fff; color: var(--ink); box-shadow: -12px 0 40px rgba(20, 28, 36, 0.25);
+  padding: 1.5rem; animation: slide-in 0.25s ease-out; }
+@keyframes slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .notification-panel, .drawer-backdrop { animation: none; } }
 .notification-panel h2 { margin: 0; }
 .notification-panel ul { list-style: none; padding: 0; margin: 0.5rem 0; }
 .notification-panel li { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 0 0.75rem 0.75rem;
