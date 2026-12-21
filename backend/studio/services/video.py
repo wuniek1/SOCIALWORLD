@@ -504,7 +504,7 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
         else:
             shots.append(montage.Shot(base / clip, False, scene["duration"]))
     kit = branding.kit_of(session, brand.id)
-    style = montage.CAPTION_STYLES.get(kit.caption_style, montage.CAPTION_STYLES[montage.DEFAULT_CAPTION_STYLE])
+    style = montage.caption_style(kit.caption_style, branding.tuning_of(kit))
     captions = montage.chunk_words(words_of(video.plan), style)
     font = branding.folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
     logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
@@ -516,7 +516,7 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
     video.duration = montage.assemble(shots, size, base / video.voice_file,
                                       base / video.music_file if video.music_file else None, captions, font, logo,
                                       work, base / name, accent=brand.colors.get("accent", ""),
-                                      panel=brand.colors.get("primary", ""), caption_style=kit.caption_style)
+                                      panel=brand.colors.get("primary", ""), style=style)
     for old in base.glob("rolka-*.mp4"):
         if old.name != name:
             old.unlink()

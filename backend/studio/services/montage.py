@@ -4,11 +4,13 @@ ffmpeg pochodzi z pakietu imageio-ffmpeg, więc działa bez osobnej instalacji (
 """
 
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageFont
+
+from studio.catalog.design import Tuning, uppercase
 
 FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FPS = 30
@@ -79,6 +81,13 @@ CAPTION_STYLES = {
                           "Spójny wygląd jak w siatce profilu.", 4, 26, 0.062, panel=True),
 }
 DEFAULT_CAPTION_STYLE = "highlight"
+
+
+def caption_style(key: str, tuning: Tuning) -> CaptionStyle:
+    """Styl napisów marki z jej dostrojeniem (wielkość, wersaliki)."""
+    style = CAPTION_STYLES.get(key, CAPTION_STYLES[DEFAULT_CAPTION_STYLE])
+    return replace(style, size=style.size * tuning.caption_scale,
+                   uppercase=uppercase(tuning.caption_case, style.uppercase))
 TEXT_AREA = 0.74  # szerokość napisów względem kadru: zapas na przyciski serwisu po prawej
 TEXT_CENTER = 0.47  # środek napisów lekko w lewo, z dala od przycisków polubień i komentarzy
 
@@ -183,7 +192,7 @@ def _caption_track(captions: list[Caption], width: int, font_path: Path | None, 
 
 def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],
              caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "",
-             panel: str = "", caption_style: str = DEFAULT_CAPTION_STYLE) -> float:
+             panel: str = "", style: CaptionStyle = CAPTION_STYLES[DEFAULT_CAPTION_STYLE]) -> float:
     """Składa MP4 i zwraca jego długość w sekundach."""
     width, height = size
     total = round(sum(shot.duration for shot in shots), 3)
@@ -204,8 +213,7 @@ def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path 
     if captions:
         caption_y = round(height * (0.62 if height > width else 0.78))
         inputs += ["-f", "concat", "-safe", "0", "-i", str(_caption_track(
-            captions, width, caption_font, CAPTION_STYLES.get(caption_style, CAPTION_STYLES[DEFAULT_CAPTION_STYLE]),
-            accent, panel, total, workdir))]
+            captions, width, caption_font, style, accent, panel, total, workdir))]
         filters.append(f"[{position}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[captions]")
         filters.append(f"[{stream}][captions]overlay=x=0:y={caption_y}:eof_action=pass[withcaptions]")
         stream, position = "withcaptions", position + 1

@@ -5,10 +5,13 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
+from studio.catalog.design import Tuning
 from studio.catalog.layouts import LAYOUTS
 from studio.models import now
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import branding, graphics
+from studio.services import branding, graphics, llm
+from studio.services import design_proposal as design_proposal_service
+from studio.services.ai import AIError
 from studio.services.branding import BrandingError
 from studio.services.elevenlabs import ElevenLabsClient, ElevenLabsError
 from studio.services.montage import CAPTION_STYLES
@@ -219,6 +222,50 @@ def save_motion(data: StyleChoiceIn, brand: BrandDep, session: SessionDep, reque
         raise HTTPException(422, "Nie ma takiej animacji.")
     kit = branding.kit_of(session, brand.id)
     kit.motion_style = data.style
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.put("/tuning")
+def save_tuning(data: Tuning, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    kit = branding.kit_of(session, brand.id)
+    kit.tuning = data.model_dump()
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+class DesignIn(BaseModel):
+    graphic_layout: str = Field(max_length=20)
+    caption_style: str = Field(max_length=20)
+    motion_style: str = Field(max_length=20)
+    tuning: Tuning
+
+
+@router.post("/proposal")
+def design_proposal(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> dict:
+    """Grafik proponuje układ, napisy, animację i dostrojenie dla marki; nic nie zmienia bez zatwierdzenia."""
+    problem = llm.missing(session, box, brand.id, ["graphic_designer"])
+    if problem:
+        raise HTTPException(409, problem)
+    try:
+        with request.app.state.http() as http:
+            designer, model = llm.brain_for(session, box, http, brand.id, "graphic_designer")
+            return design_proposal_service.propose(session, brand, designer, model)
+    except AIError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@router.put("/design")
+def save_design(data: DesignIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Zatwierdzenie propozycji: cały zestaw stylu marki naraz."""
+    if data.graphic_layout not in LAYOUTS or data.caption_style not in CAPTION_STYLES \
+            or data.motion_style not in MOTION_STYLES:
+        raise HTTPException(422, "Nieznany styl.")
+    kit = branding.kit_of(session, brand.id)
+    kit.graphic_layout, kit.caption_style, kit.motion_style = data.graphic_layout, data.caption_style, data.motion_style
+    kit.tuning = data.tuning.model_dump()
     session.add(kit)
     session.commit()
     return _view(request, session, brand)

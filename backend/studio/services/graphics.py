@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import Field
 from sqlmodel import Session, col, select
 
+from studio.catalog.design import Tuning, uppercase
 from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
 from studio.models import Brand, ProductionImage, ProductionItem, ProductionSettings, now
 from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage
@@ -26,6 +27,7 @@ from studio.services.openai import OpenAIClient
 from studio.services.prompts import system_prompt
 
 FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+DEFAULT_TUNING = Tuning()
 VIDEO = {"short_video", "long_video"}
 MAX_IMAGES = 10
 
@@ -216,9 +218,10 @@ def _block(draw, card: Card, fonts: dict[str, Path | None], width: int, size: tu
 
 
 def compose(background: bytes, size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path | None],
-            logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT) -> bytes:
+            logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT, tuning: Tuning = DEFAULT_TUNING) -> bytes:
     """Gotowa grafika PNG w układzie marki: tło przycięte do rozmiaru i warstwa z tekstem, akcentem i logo."""
-    picture = Image.alpha_composite(cover(background, size), layer(size, card, brand, fonts, logos, layout))
+    picture = Image.alpha_composite(cover(background, size),
+                                    layer(size, card, brand, fonts, logos, layout, tuning))
     output = io.BytesIO()
     picture.convert("RGB").save(output, "PNG")
     return output.getvalue()
@@ -230,7 +233,7 @@ def cover(background: bytes, size: tuple[int, int]) -> Image.Image:
 
 
 def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path | None],
-          logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT) -> Image.Image:
+          logos: dict[str, Path | None], layout: str = DEFAULT_LAYOUT, tuning: Tuning = DEFAULT_TUNING) -> Image.Image:
     """Przezroczysta warstwa nad tłem: tekst fontem marki, pola i przyciemnienia układu, akcent, logo i numer
     slajdu, poza strefami zasłanianymi przez aplikacje serwisów. Animacja grafiki porusza nią osobno od tła."""
     width, height = size
@@ -247,6 +250,13 @@ def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path
     has_text = bool(card.headline or card.body)
     layout = layout if layout in LAYOUTS else DEFAULT_LAYOUT
     lines = 2 if landscape else 3
+    scale, shade = tuning.text_scale, tuning.shade
+
+    def caps(default: bool) -> bool:
+        return uppercase(tuning.headline_case, default)
+
+    def alpha(value: int) -> int:
+        return max(0, min(255, round(value * shade)))
     counter_font = _font(fonts.get("body"), "DMSans-Bold.ttf", round(width * 0.03))
     counter_box = draw.textbbox((0, 0), card.counter, font=counter_font) if card.counter else (0, 0, 0, 0)
     below_counter = safe.top + (counter_box[3] + 16 + round(height * 0.02) if card.counter else 0)
@@ -256,17 +266,18 @@ def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path
         logo_position = (safe.left, safe.top) if logo else None
     elif layout == "editorial":
         shade = Image.linear_gradient("L").rotate(180).resize((width, round(height * 0.65)))
-        overlay.paste(Image.new("RGBA", shade.size, (0, 0, 0, 255)), (0, 0), shade.point(lambda v: v * 0.8))
+        overlay.paste(Image.new("RGBA", shade.size, (0, 0, 0, 255)), (0, 0), shade.point(lambda v: min(255, v * 0.8 * tuning.shade)))
         logo = _logo(logos, True, logo_box)
         logo_position = (safe.left, safe.top) if logo else None
         y = max(below_counter, safe.top + (logo.height + round(height * 0.02) if logo else 0))
-        block = _block(draw, card, fonts, text_width, size, scale=1.2, head_lines=lines)
+        block = _block(draw, card, fonts, text_width, size, scale=1.2 * scale, head_lines=lines, uppercase=caps(False))
         y = block.draw(draw, safe.left, y, text_width, (255, 255, 255))
         draw.rectangle((safe.left, y, safe.left + bar[0], y + bar[1]), fill=(*accent, 255))
     elif layout == "statement":
-        overlay.paste(Image.new("RGBA", size, (*primary, 165)), (0, 0))
+        overlay.paste(Image.new("RGBA", size, (*primary, alpha(165))), (0, 0))
         ink = (255, 255, 255) if dark else (20, 24, 30)
-        block = _block(draw, card, fonts, text_width, size, scale=1.35, head_lines=lines + 1, uppercase=True)
+        block = _block(draw, card, fonts, text_width, size, scale=1.35 * scale, head_lines=lines + 1,
+                       uppercase=caps(True))
         total = block.height(draw) + bar[1] * 4
         y = safe.top + (height - safe.top - safe.bottom - total) // 2
         center = safe.left + text_width // 2
@@ -281,14 +292,14 @@ def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path
             split = round(width * 0.56)
             draw.rectangle((split, 0, width, height), fill=(*primary, 255))
             inner = width - split - safe.left - safe.right
-            block = _block(draw, card, fonts, inner, size, scale=0.85, head_lines=4)
+            block = _block(draw, card, fonts, inner, size, scale=0.85 * scale, head_lines=4, uppercase=caps(False))
             y = (height - block.height(draw)) // 2
             draw.rectangle((split + safe.left, y - bar[1] * 4, split + safe.left + bar[0], y - bar[1] * 3),
                            fill=(*accent, 255))
             block.draw(draw, split + safe.left, y, inner, ink)
             logo_position = (split + safe.left, safe.top) if logo else None
         else:
-            block = _block(draw, card, fonts, text_width, size, head_lines=lines)
+            block = _block(draw, card, fonts, text_width, size, scale=scale, head_lines=lines, uppercase=caps(False))
             split = min(round(height * 0.58), height - safe.bottom - block.height(draw) - round(height * 0.08))
             draw.rectangle((0, split, width, height), fill=(*primary, 255))
             draw.rectangle((safe.left, split + round(height * 0.035), safe.left + bar[0],
@@ -298,11 +309,11 @@ def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path
     else:  # panel
         ink = (255, 255, 255) if dark else (20, 24, 30)
         logo = _logo(logos, dark, logo_box)
-        block = _block(draw, card, fonts, text_width, size, head_lines=lines)
+        block = _block(draw, card, fonts, text_width, size, scale=scale, head_lines=lines, uppercase=caps(False))
         margin, gap = safe.left, round(height * 0.012)
         header = max(logo.height if logo else 0, 8)
         top = height - (margin // 2 + header + gap * 2 + block.height(draw) + margin + safe.bottom - margin)
-        draw.rectangle((0, top, width, height), fill=(*primary, 232))
+        draw.rectangle((0, top, width, height), fill=(*primary, alpha(232)))
         bar_y = top + margin // 2 + header // 2 - bar[1] // 2
         draw.rectangle((margin, bar_y, margin + bar[0], bar_y + bar[1]), fill=(*accent, 255))
         block.draw(draw, margin, top + margin // 2 + header + gap * 2, text_width, ink)
@@ -318,14 +329,27 @@ def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path
     return overlay
 
 
-def _brand_assets(session: Session, data_dir: Path, brand: Brand) -> tuple[dict, dict, str]:
-    """Fonty, logo i układ grafik marki."""
+@dataclass(frozen=True)
+class Assets:
+    """Wszystko, czego grafika potrzebuje od marki poza tekstem."""
+
+    fonts: dict[str, Path | None]
+    logos: dict[str, Path | None]
+    layout: str
+    tuning: Tuning
+
+
+def _brand_assets(session: Session, data_dir: Path, brand: Brand) -> Assets:
     kit = branding.kit_of(session, brand.id)
     base = branding.folder(data_dir, brand.id)
     fonts = {role: base / getattr(kit, f"{role}_file") if getattr(kit, f"{role}_file") else None
              for role in branding.FONT_ROLES}
     logos = {kind: branding.logo_path(data_dir, brand.id, kind) for kind in ("main", "dark")}
-    return fonts, logos, kit.graphic_layout
+    return Assets(fonts, logos, kit.graphic_layout, branding.tuning_of(kit))
+
+
+def _compose(background: bytes, size: tuple[int, int], card: Card, brand: Brand, assets: Assets) -> bytes:
+    return compose(background, size, card, brand, assets.fonts, assets.logos, assets.layout, assets.tuning)
 
 
 def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
@@ -334,7 +358,7 @@ def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
     if not images:
         return
     brand = session.get(Brand, item.brand_id)
-    fonts, logos, layout = _brand_assets(session, data_dir, brand)
+    assets = _brand_assets(session, data_dir, brand)
     cards = cards_of(item)
     base = folder(data_dir, item)
     for image in images:
@@ -343,8 +367,8 @@ def recompose(session: Session, data_dir: Path, item: ProductionItem) -> None:
             session.delete(image)
             continue
         background = (base / image.background).read_bytes()
-        (base / image.image).write_bytes(compose(background, target_size(item.format, item.platform),
-                                                 cards[image.index], brand, fonts, logos, layout))
+        (base / image.image).write_bytes(_compose(background, target_size(item.format, item.platform),
+                                                  cards[image.index], brand, assets))
         if image.motion:  # animacja ma stary tekst lub układ; klip żywego tła zostaje do ponownej animacji
             (base / image.motion).unlink(missing_ok=True)
             image.motion, image.motion_status = "", ""
@@ -445,7 +469,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
             session.commit()
             return
         painter = OpenAIClient(connected_secret(session, context.box, "openai"), http)
-        fonts, logos, layout = _brand_assets(session, context.data_dir, brand)
+        assets = _brand_assets(session, context.data_dir, brand)
         references = branding.style_references(context.data_dir, brand.id)
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
@@ -462,8 +486,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
                 image.background = f"tlo-{image.index + 1}-{stamp}.png"
                 image.image = f"grafika-{image.index + 1}-{stamp}.png"
                 (base / image.background).write_bytes(background)
-                (base / image.image).write_bytes(compose(background, size, cards[image.index], brand, fonts, logos,
-                                                                  layout))
+                (base / image.image).write_bytes(_compose(background, size, cards[image.index], brand, assets))
                 image.status, image.error = "done", ""
             except (AIError, costs.BudgetExceeded) as error:
                 if isinstance(error, AIError) and error.diagnostics:
@@ -502,12 +525,13 @@ def layout_preview(session: Session, data_dir: Path, brand: Brand, layout: str) 
     """Podgląd układu grafiki fontem, kolorami i logo marki na neutralnym tle."""
     if layout not in LAYOUTS:
         raise ValueError(layout)
-    fonts, logos, _ = _brand_assets(session, data_dir, brand)
+    assets = _brand_assets(session, data_dir, brand)
     backdrop = Image.linear_gradient("L").resize((1080, 1350)).convert("RGB")
     backdrop = Image.blend(Image.new("RGB", (1080, 1350), (150, 120, 95)), backdrop, 0.45)
     buffer = io.BytesIO()
     backdrop.save(buffer, "PNG")
-    picture = Image.open(io.BytesIO(compose(buffer.getvalue(), (1080, 1350), PREVIEW_CARD, brand, fonts, logos, layout)))
+    picture = Image.open(io.BytesIO(compose(buffer.getvalue(), (1080, 1350), PREVIEW_CARD, brand, assets.fonts,
+                                            assets.logos, layout, assets.tuning)))
     picture.thumbnail((540, 675))
     output = io.BytesIO()
     picture.save(output, "PNG")
@@ -586,13 +610,14 @@ def _animate(context: JobContext, item_id: int, image_id: int, live: bool, paid:
                     (base / image.motion_clip).unlink(missing_ok=True)
                 image.motion_clip = clip
             size = target_size(item.format, item.platform)
-            fonts, logos, layout = _brand_assets(session, context.data_dir, brand)
+            assets = _brand_assets(session, context.data_dir, brand)
             work = base / f"animacja-{image.index + 1}"
             work.mkdir(parents=True, exist_ok=True)
             cover((base / image.background).read_bytes(), size).convert("RGB").save(work / "tlo.png")
-            layer(size, cards_of(item)[image.index], brand, fonts, logos, layout).save(work / "warstwa.png")
-            style = motion.MOTION_STYLES.get(branding.kit_of(session, brand.id).motion_style,
-                                             motion.MOTION_STYLES[motion.DEFAULT_MOTION])
+            layer(size, cards_of(item)[image.index], brand, assets.fonts, assets.logos, assets.layout,
+                  assets.tuning).save(work / "warstwa.png")
+            style = motion.tune(motion.MOTION_STYLES.get(branding.kit_of(session, brand.id).motion_style,
+                                                         motion.MOTION_STYLES[motion.DEFAULT_MOTION]), assets.tuning)
             name = f"ruch-{image.index + 1}-{stamp}.mp4"
             clip_path = base / image.motion_clip if live and image.motion_clip else None
             motion.render(work / "tlo.png", clip_path, work / "warstwa.png", size, style, base / name,

@@ -1,4 +1,4 @@
-# AI Brand Studio 0.26.0
+# AI Brand Studio 0.27.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.26.0
+## Co działa w 0.27.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -32,6 +32,10 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   wzorców (JPG, PNG, WebP; zapisywane jako JPG do 1536 px). Opis trafia do agentów razem z Brand DNA, a pierwsze 4
   wzorce dostaje generator obrazów OpenAI jako wskazówkę stylu (światło, kolory, nastrój, bez kopiowania treści)
   przy tłach grafik i kadrach wideo. Wzorce i opis są w kopii marki (ZIP).
+- Styl dopasowany do marki (Branding): Grafik proponuje układ grafik, styl napisów, animację i dostrojenie na podstawie
+  Brand DNA, kolorów i opisu stylu, z uzasadnieniem; zmiana dopiero po „Zastosuj”. Dostrojenie stylu: wielkość
+  nagłówków i napisów, wersaliki, siła przyciemnienia tła i krycia pola, tempo animacji; wspólne dla materiałów
+  marki i w kopii marki (ZIP).
 - Układ grafik (Marka → Branding → Układ grafik): Panel (tekst na pasie w kolorze marki u dołu), Magazyn (duży
   nagłówek u góry na przyciemnionym obrazie), Hasło (wielki nagłówek na środku, obraz w kolorze marki), Podział
   (obraz u góry, pole marki z tekstem pod nim; w miniaturze obok). Podgląd fontem, kolorami i logo marki. Tekst

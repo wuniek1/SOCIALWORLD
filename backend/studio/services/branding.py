@@ -8,10 +8,11 @@ from pathlib import Path
 from PIL import Image, UnidentifiedImageError
 from sqlmodel import Session
 
+from studio.catalog.design import Tuning
 from studio.catalog.fonts import FONTS
 from studio.catalog.layouts import LAYOUTS
 from studio.models import Brand, BrandKit
-from studio.services.montage import CAPTION_STYLES, caption_image
+from studio.services.montage import CAPTION_STYLES, caption_image, caption_style
 from studio.services.motion import MOTION_STYLES
 
 LOGOS = {"main": "Logo główne", "dark": "Logo na ciemne tło", "icon": "Sygnet (ikona)"}
@@ -103,12 +104,16 @@ def style_references(data_dir: Path, brand_id: str) -> list[bytes]:
     return [path.read_bytes() for path in style_images(data_dir, brand_id)[:STYLE_REFERENCES]]
 
 
+def tuning_of(kit: BrandKit) -> Tuning:
+    return Tuning.model_validate(kit.tuning or {})
+
+
 def caption_preview(data_dir: Path, brand: Brand, kit: BrandKit, style_key: str) -> bytes:
     """Podgląd stylu napisów fontem i kolorami marki na ciemnym tle (jak w kadrze rolki)."""
     if style_key not in CAPTION_STYLES:
         raise BrandingError("Nie ma takiego stylu napisów.")
     font = folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
-    style = CAPTION_STYLES[style_key]
+    style = caption_style(style_key, tuning_of(kit))
     caption = caption_image(PREVIEW_WORDS[:style.words], 1080, font, style, active=1,
                             accent=brand.colors.get("accent", ""), panel=brand.colors.get("primary", ""))
     background = Image.new("RGB", (1080, 420), (58, 52, 48))
@@ -175,6 +180,7 @@ def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
         "motion_style": kit.motion_style,
         "motion_styles": [{"key": key, "label": style.label, "description": style.description}
                           for key, style in MOTION_STYLES.items()],
+        "tuning": tuning_of(kit).model_dump(),
         "caption_style": kit.caption_style,
         "caption_styles": [{"key": key, "label": style.label, "description": style.description}
                            for key, style in CAPTION_STYLES.items()],

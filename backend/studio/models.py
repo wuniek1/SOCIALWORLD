@@ -293,6 +293,7 @@ class BrandKit(SQLModel, table=True):
     caption_style: str = "highlight"  # styl napisów w rolkach: klucz z montage.CAPTION_STYLES
     graphic_layout: str = "panel"  # układ grafik: klucz z graphics.LAYOUTS
     motion_style: str = "calm"  # animacja grafik: klucz z motion.MOTION_STYLES
+    tuning: dict = Field(default_factory=dict, sa_column=Column(JSON))  # dostrojenie stylów: catalog.design.Tuning
 
 
 class MediaAsset(SQLModel, table=True):

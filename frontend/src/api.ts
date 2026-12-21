@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, ReviewKind, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, ReviewKind, Tuning, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -198,6 +198,11 @@ export const api = {
     request<Branding>(`/api/brands/${id}/branding/layout`, json("PUT", { style })),
   layoutPreviewUrl: (id: string, layout: string, version: string) =>
     `/api/brands/${id}/branding/layout-preview/${layout}?v=${encodeURIComponent(version)}`,
+  saveTuning: (id: string, tuning: Tuning) =>
+    request<Branding>(`/api/brands/${id}/branding/tuning`, json("PUT", tuning)),
+  proposeDesign: (id: string) => request<DesignProposal>(`/api/brands/${id}/branding/proposal`, json("POST")),
+  saveDesign: (id: string, design: Omit<DesignProposal, "reason" | "model">) =>
+    request<Branding>(`/api/brands/${id}/branding/design`, json("PUT", design)),
   saveMotion: (id: string, style: string) =>
     request<Branding>(`/api/brands/${id}/branding/motion`, json("PUT", { style })),
   animateImage: (id: string, item: number, image: number, live = false, newClip = false) =>

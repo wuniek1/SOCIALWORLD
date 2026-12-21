@@ -95,6 +95,10 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_styl_marki":
+            report = {"graphic_layout": "Editorial", "caption_style": "dynamic", "motion_style": "dynamic",
+                      "tuning": {"text_scale": 2.5, "caption_case": "upper", "shade": "mocno"},
+                      "reason": "Marka mówi odważnie do młodych miłośników kawy, więc mocne nagłówki i szybkie tempo."}
         elif tool == "zapisz_plan_wideo":
             report = {"shots": [{"visual": "Close-up of sour espresso face, warm light", "material_id": None},
                                 {"visual": "Grinder and espresso machine, slow dolly", "material_id": video_material}],

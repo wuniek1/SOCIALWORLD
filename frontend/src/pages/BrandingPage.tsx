@@ -5,7 +5,7 @@ import { ColorsEditor } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
 import { Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
 import { useLoad } from "../useLoad";
-import type { Branding, FontRole, LogoKind, StyleOption, Voice } from "../types";
+import type { Branding, DesignProposal, FontRole, LogoKind, StyleOption, TextCase, Tuning, Voice } from "../types";
 
 const LOGO_HINTS: Record<LogoKind, string> = {
   main: "Do raportów PDF, grafik i miniatur.",
@@ -34,9 +34,11 @@ export function BrandingPage() {
         </div>
       </section>
       <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />
+      <DesignProposalPanel brandId={brand.id} branding={data} onChange={setData} />
       <GraphicLayouts brandId={brand.id} branding={data} onChange={setData} />
       <MotionStyles brandId={brand.id} branding={data} onChange={setData} />
       <CaptionStyles brandId={brand.id} branding={data} onChange={setData} />
+      <TuningForm key={JSON.stringify(data.tuning)} brandId={brand.id} tuning={data.tuning} onChange={setData} />
       <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
       <section>
         <h2 className="section-title">Własne pliki fontów</h2>
@@ -350,7 +352,7 @@ function StyleChoice({ title, lead, options, current, preview, save, onChange, w
 // Podgląd zależy od fontów, kolorów i logo marki: po ich zmianie obrazki wczytują się na nowo.
 const previewVersion = (branding: Branding) =>
   [branding.colors.primary, branding.colors.accent, ...branding.fonts.map((f) => f.name),
-    ...branding.logos.map((l) => String(l.present))].join("|");
+    ...branding.logos.map((l) => String(l.present)), ...Object.values(branding.tuning)].join("|");
 
 function GraphicLayouts({ brandId, branding, onChange }: ChoiceProps) {
   return (
@@ -375,5 +377,141 @@ function CaptionStyles({ brandId, branding, onChange }: ChoiceProps) {
       lead="Styl obowiązuje we wszystkich rolkach marki: napisy pojawiają się słowo po słowie razem z lektorem, fontem nagłówków i kolorami marki, z zapasem na przyciski serwisu po prawej. Zmiana stylu w gotowej rolce: „Zmontuj ponownie” (bez kosztów)."
       preview={(key) => api.captionPreviewUrl(brandId, key, previewVersion(branding))}
       save={(key) => api.saveCaptionStyle(brandId, key)} onChange={onChange} />
+  );
+}
+
+const labelOf = (options: StyleOption[], key: string) => options.find((option) => option.key === key)?.label ?? key;
+
+const TUNING_LABELS: Record<keyof Tuning, string> = {
+  text_scale: "Wielkość nagłówków grafik",
+  headline_case: "Nagłówki grafik",
+  shade: "Przyciemnienie tła i krycie pola",
+  caption_scale: "Wielkość napisów w rolkach",
+  caption_case: "Napisy w rolkach",
+  motion_speed: "Tempo animacji grafik",
+};
+const CASES: Record<TextCase, string> = { auto: "jak w stylu", upper: "WERSALIKI", normal: "zwykła pisownia" };
+const DEFAULT_TUNING: Tuning = {
+  text_scale: 1, headline_case: "auto", shade: 1, caption_scale: 1, caption_case: "auto", motion_speed: 1,
+};
+
+function tuningSummary(tuning: Tuning): string[] {
+  return (Object.keys(tuning) as (keyof Tuning)[])
+    .filter((key) => tuning[key] !== DEFAULT_TUNING[key])
+    .map((key) => {
+      const value = tuning[key];
+      return `${TUNING_LABELS[key]}: ${typeof value === "number" ? `${Math.round(value * 100)}%` : CASES[value]}`;
+    });
+}
+
+function DesignProposalPanel({ brandId, branding, onChange }: ChoiceProps) {
+  const [proposal, setProposal] = useState<DesignProposal | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card design-proposal">
+      <div className="section-head">
+        <div>
+          <h2>Styl dopasowany do marki</h2>
+          <p className="muted">
+            Grafik zaproponuje układ grafik, napisy, animację i dostrojenie na podstawie Brand DNA, kolorów i opisu
+            stylu. Nic się nie zmieni, dopóki nie zatwierdzisz. Kilka centów za propozycję.
+          </p>
+        </div>
+        {!proposal && (
+          <Button variant="secondary" disabled={busy} onClick={() => run(async () => setProposal(await api.proposeDesign(brandId)))}>
+            {busy ? "Grafik myśli…" : "Zaproponuj styl"}
+          </Button>
+        )}
+      </div>
+      {proposal && (
+        <>
+          <ul className="proposal-list">
+            <li><strong>Układ grafik:</strong> {labelOf(branding.graphic_layouts, proposal.graphic_layout)}</li>
+            <li><strong>Napisy w rolkach:</strong> {labelOf(branding.caption_styles, proposal.caption_style)}</li>
+            <li><strong>Animacja grafik:</strong> {labelOf(branding.motion_styles, proposal.motion_style)}</li>
+            {tuningSummary(proposal.tuning).map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <p>{proposal.reason} <span className="muted">({proposal.model})</span></p>
+          <div className="row">
+            <Button disabled={busy} onClick={() => run(async () => {
+              const { graphic_layout, caption_style, motion_style, tuning } = proposal;
+              onChange(await api.saveDesign(brandId, { graphic_layout, caption_style, motion_style, tuning }));
+              setProposal(null);
+            })}>Zastosuj</Button>
+            <Button variant="quiet" onClick={() => setProposal(null)}>Odrzuć</Button>
+          </div>
+        </>
+      )}
+      {error && <ErrorNotice message={error} />}
+    </section>
+  );
+}
+
+function TuningForm({ brandId, tuning, onChange }: { brandId: string; tuning: Tuning; onChange: (b: Branding) => void }) {
+  const [draft, setDraft] = useState(tuning);
+  const [error, setError] = useState("");
+  const changed = JSON.stringify(draft) !== JSON.stringify(tuning);
+  const set = (change: Partial<Tuning>) => setDraft({ ...draft, ...change });
+
+  async function save(value: Tuning) {
+    setError("");
+    try {
+      onChange(await api.saveTuning(brandId, value));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  const slider = (key: "text_scale" | "shade" | "caption_scale" | "motion_speed", min: number, max: number) => (
+    <label className="field tuning-slider">
+      <span className="field-label">{TUNING_LABELS[key]}: {Math.round(draft[key] * 100)}%</span>
+      <input type="range" min={min} max={max} step={0.05} value={draft[key]}
+        onChange={(e) => set({ [key]: Number(e.target.value) })} />
+    </label>
+  );
+  const caseSelect = (key: "headline_case" | "caption_case") => (
+    <label className="field">
+      <span className="field-label">{TUNING_LABELS[key]}</span>
+      <select value={draft[key]} onChange={(e) => set({ [key]: e.target.value as TextCase })}>
+        {(Object.keys(CASES) as TextCase[]).map((value) => <option key={value} value={value}>{CASES[value]}</option>)}
+      </select>
+    </label>
+  );
+
+  return (
+    <section className="card tuning">
+      <h2>Dostrojenie stylu</h2>
+      <p className="muted">
+        Drobne zmiany wybranych stylów, wspólne dla wszystkich materiałów marki. Podglądy powyżej pokazują efekt
+        po zapisaniu. W gotowych materiałach: „Zastosuj układ marki”, „Zmontuj ponownie” albo „Animuj ponownie”.
+      </p>
+      <div className="tuning-grid">
+        {slider("text_scale", 0.8, 1.3)}
+        {caseSelect("headline_case")}
+        {slider("shade", 0.5, 1.4)}
+        {slider("caption_scale", 0.8, 1.3)}
+        {caseSelect("caption_case")}
+        {slider("motion_speed", 0.6, 1.6)}
+      </div>
+      <div className="row">
+        <Button disabled={!changed} onClick={() => save(draft)}>Zapisz dostrojenie</Button>
+        <Button variant="quiet" onClick={() => { setDraft(DEFAULT_TUNING); save(DEFAULT_TUNING); }}>Przywróć domyślne</Button>
+      </div>
+      {error && <ErrorNotice message={error} />}
+    </section>
   );
 }

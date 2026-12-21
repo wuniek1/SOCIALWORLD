@@ -6,9 +6,10 @@ zostaje zapisany, więc zmiana tekstu albo układu nie wymaga nowego, płatnego 
 """
 
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from studio.catalog.design import Tuning
 from studio.services.montage import FPS, MontageError, ffmpeg
 
 DURATION = 6.0  # animacja z ruchem kamery; żywe tło trwa tyle, ile klip
@@ -30,6 +31,12 @@ MOTION_STYLES = {
     "dynamic": MotionStyle("Dynamiczna", "Wyraźny ruch kamery, tekst szybko wjeżdża od dołu.", 0.14, 0.15, 0.45, 0.06),
 }
 DEFAULT_MOTION = "calm"
+
+
+def tune(style: MotionStyle, tuning: Tuning) -> MotionStyle:
+    """Tempo z dostrojenia marki: szybciej to krótszy wjazd tekstu i mocniejszy ruch kamery."""
+    speed = tuning.motion_speed
+    return replace(style, zoom=style.zoom * speed, delay=style.delay / speed, entrance=style.entrance / speed)
 
 
 def render(background: Path, clip: Path | None, layer: Path, size: tuple[int, int], style: MotionStyle,
