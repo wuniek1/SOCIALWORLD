@@ -174,12 +174,12 @@ def render(path: Path, brand: Brand, content: ReportContent, data: dict, created
         canvas.saveState()
         canvas.setFont("DMSans", 8)
         canvas.setFillColor(MUTED)
-        canvas.drawString(18 * mm, 10 * mm, f"AI Brand Studio · {brand.name} · wnioski: Łowca trendów (Claude)")
+        canvas.drawString(18 * mm, 10 * mm, f"DËNËGA · {brand.name} · wnioski: Łowca trendów (Claude)")
         canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Strona {document.page}")
         canvas.restoreState()
 
     path.parent.mkdir(parents=True, exist_ok=True)
     document = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
                                  topMargin=18 * mm, bottomMargin=18 * mm, title=f"Raport z analizy · {brand.name}",
-                                 author="AI Brand Studio")
+                                 author="DËNËGA")
     document.build(story, onFirstPage=footer, onLaterPages=footer)

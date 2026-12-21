@@ -19,6 +19,7 @@ from studio.api import (
     media,
     memory,
     notifications,
+    overview,
     portable,
     production,
     publishing,
@@ -38,7 +39,7 @@ from studio.services.secrets import SecretBox
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
-    app = FastAPI(title="AI Brand Studio", version=__version__)
+    app = FastAPI(title="DËNËGA", version=__version__)
     app.state.settings = settings
     engine = make_engine(settings.database_url)
     app.state.engine = engine
@@ -50,7 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due, publishing_service.check_due])
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, production, publishing)
+    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing)
     for module in routers:
         app.include_router(module.router)
 

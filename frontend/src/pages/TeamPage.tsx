@@ -37,7 +37,7 @@ export function TeamPage() {
 
   return (
     <>
-      <PageHeader title="Zespół"
+      <PageHeader title="Załoga"
         lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń zespołu działa zawsze. Brakujące role dodasz w każdej grupie.`} />
       <div className="tabs" role="tablist" aria-label="Zespół">
         {([["zespol", "Zespół"], ["skille", "Skille"]] as const).map(([key, label]) => (

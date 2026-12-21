@@ -70,7 +70,7 @@ export function TopicsPage() {
 
   return (
     <>
-      <PageHeader title="Tematy"
+      <PageHeader title="Amber Finder"
         lead="Gorące tematy i analiza rynku. Łowca trendów (Claude) szuka w sieci, GPT sprawdza źródła, a wynik 0–100 pokazuje, co warto robić teraz."
         action={connected("anthropic") && (
           <Button onClick={start} disabled={running}>{running ? "Szukam tematów…" : "Szukaj teraz"}</Button>

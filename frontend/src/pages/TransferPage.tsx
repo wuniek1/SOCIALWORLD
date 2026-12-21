@@ -30,7 +30,7 @@ function Done({ result }: { result: ImportResult }) {
           <ul>{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>
         </>
       ) : <p>Wszystko przeniesione.</p>}
-      <Link to={`/marka/${result.brand_id}/marka`} className="button button-primary">Otwórz markę</Link>
+      <Link to={`/marka/${result.brand_id}/przyplyw`} className="button button-primary">Otwórz markę</Link>
     </section>
   );
 }
@@ -166,7 +166,7 @@ function FromFile({ onCreated }: { onCreated: (result: ImportResult) => void }) 
 
   return (
     <section className="card">
-      <h2>Z pliku AI Brand Studio</h2>
+      <h2>Z pliku DËNËGA</h2>
       <p>Plik ZIP zapisany przyciskiem „Zapisz kopię marki” na innym komputerze albo w innej wersji Studio.</p>
       <input ref={input} type="file" accept=".zip,application/zip" hidden
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) send(file); }} />

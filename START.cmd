@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title AI Brand Studio
+title DENEGA
 
 echo "%~dp0" | find /i "\Temp\" >nul && (
   echo Program jest uruchomiony z wnetrza archiwum ZIP.
@@ -32,7 +32,7 @@ if not exist ".venv\Scripts\python.exe" (
   goto fail
 )
 
-echo AI Brand Studio dziala pod adresem http://127.0.0.1:8765
+echo DENEGA dziala pod adresem http://127.0.0.1:8765
 echo Zamknij to okno, aby wylaczyc Studio.
 start "" http://127.0.0.1:8765
 ".venv\Scripts\python.exe" -m uvicorn studio.main:create_app --factory --host 127.0.0.1 --port 8765

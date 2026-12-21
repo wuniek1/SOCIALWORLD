@@ -273,7 +273,7 @@ def parse_text(text: str) -> tuple[Manifest, list[str]]:
 
 def _manifest(data: dict) -> tuple[Manifest, list[str]]:
     if data.get("format", FORMAT) != FORMAT or int(data.get("version", VERSION)) > VERSION:
-        raise PortableError("To nie jest plik marki z AI Brand Studio albo pochodzi z nowszej wersji programu.")
+        raise PortableError("To nie jest plik marki z aplikacji DËNËGA (dawniej AI Brand Studio) albo pochodzi z nowszej wersji programu.")
     try:
         return normalize(Manifest.model_validate(data))
     except ValidationError as error:
@@ -371,7 +371,7 @@ def read_zip(archive: zipfile.ZipFile) -> tuple[Manifest, list[str]]:
     try:
         info = archive.getinfo(MANIFEST)
     except KeyError as error:
-        raise PortableError("W pliku ZIP nie ma brand.json. Wybierz plik wyeksportowany z AI Brand Studio.") from error
+        raise PortableError("W pliku ZIP nie ma brand.json. Wybierz plik wyeksportowany z aplikacji DËNËGA.") from error
     if info.file_size > MAX_MANIFEST_BYTES:
         raise PortableError("Plik brand.json jest za duży.")
     try:
@@ -521,7 +521,7 @@ def transfer_prompt() -> str:
         "channels": [{"platform": "", "role": "own albo competitor", "address": "link do profilu"}],
         "topics": {"focus": ""},
     }
-    return f"""Przenoszę ten projekt do aplikacji AI Brand Studio. Przejrzyj wszystko, co wiesz o tym projekcie:
+    return f"""Przenoszę ten projekt do aplikacji DËNËGA. Przejrzyj wszystko, co wiesz o tym projekcie:
 instrukcje projektu, pliki, wcześniejsze rozmowy, ustalenia o marce, agentach (rolach) i skillach.
 Odpowiedz WYŁĄCZNIE jednym blokiem JSON w formacie poniżej, bez komentarzy. Nie wymyślaj niczego, czego nie ustaliliśmy:
 puste pola zostaw puste.
@@ -538,7 +538,7 @@ Zasady:
 - channels: konta marki (own) i konkurencji (competitor); platform z listy serwisów, address jako link.
 - fonts: nazwy fontów marki, jeśli je ustaliliśmy. topics.focus: na jakich tematach marka się skupia.
 
-Role w AI Brand Studio:
+Role w aplikacji DËNËGA:
 {agents}
 
 Skille:

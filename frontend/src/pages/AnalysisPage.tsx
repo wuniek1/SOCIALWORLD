@@ -45,7 +45,7 @@ export function AnalysisPage() {
 
   return (
     <>
-      <PageHeader title="Analiza"
+      <PageHeader title="Virtual Hunter"
         lead="Znajdź konkurencję w całym internecie, miej ją na oku i zamów raport z trendami i pomysłami." />
       <div className="tabs" role="tablist" aria-label="Analiza">
         {tabs.map(([key, label]) => (

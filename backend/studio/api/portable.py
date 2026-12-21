@@ -38,7 +38,7 @@ def import_file(file: UploadFile, session: SessionDep, request: Request) -> dict
             manifest, notes = portable.read_zip(archive)
             brand, more = portable.create_brand(session, request.app.state.settings.data_dir, manifest, archive)
     except zipfile.BadZipFile as error:
-        raise HTTPException(422, "To nie jest plik ZIP. Wybierz plik wyeksportowany z AI Brand Studio.") from error
+        raise HTTPException(422, "To nie jest plik ZIP. Wybierz plik wyeksportowany z aplikacji DËNËGA.") from error
     except PortableError as error:
         raise HTTPException(422, str(error)) from error
     return _created(brand, notes + more)

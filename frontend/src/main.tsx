@@ -9,6 +9,7 @@ import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
 import { BrandingPage } from "./pages/BrandingPage";
 import { CostsPage } from "./pages/CostsPage";
+import { FlowPage } from "./pages/FlowPage";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { MemoryPage } from "./pages/MemoryPage";
@@ -35,7 +36,8 @@ createRoot(document.getElementById("root")!).render(
               <Route path="przenies" element={<TransferPage />} />
             </Route>
             <Route path="marka/:brandId" element={<BrandLayout />}>
-              <Route index element={<Navigate to="marka" replace />} />
+              <Route index element={<Navigate to="przyplyw" replace />} />
+              <Route path="przyplyw" element={<FlowPage />} />
               <Route path="marka" element={<BrandPage />} />
               <Route path="analiza" element={<AnalysisPage />} />
               <Route path="tematy" element={<TopicsPage />} />

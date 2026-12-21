@@ -23,7 +23,7 @@ export function BrandPage() {
     <>
       {params.get("nowa") && (
         <p className="notice notice-ok">
-          Marka gotowa, a zespół startowy czeka. Następny krok to <Link to="../analiza">Analiza</Link>: znajdź
+          Marka gotowa, a zespół startowy czeka. Następny krok to <Link to="../analiza">Virtual Hunter</Link>: znajdź
           konkurencję i miej ją na oku. Swoje konta dodasz lub uzupełnisz w <Link to="../konta">Moich kontach</Link>.
         </p>
       )}
@@ -47,7 +47,7 @@ function BrandSummary({ brand, onEdit }: { brand: Brand; onEdit: () => void }) {
 
   return (
     <>
-      <PageHeader title={brand.name} lead="Brand DNA, czyli to, co każdy agent wie o marce."
+      <PageHeader title="Brand Compass" lead={`${brand.name}: Brand DNA, czyli to, co każdy agent wie o marce.`}
         action={<Button variant="secondary" onClick={onEdit}>Edytuj</Button>} />
       <div className="card">
         <dl className="facts">

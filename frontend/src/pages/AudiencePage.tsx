@@ -16,7 +16,7 @@ export function AudiencePage() {
   const view = params.get("widok") === "partnerzy" ? "partnerzy" : "segmenty";
   return (
     <>
-      <PageHeader title="Odbiorcy" lead="Dla kogo tworzysz treści i z kim współpracujesz. Segmenty prowadzą agentów przy pisaniu i dają gotowe targetowanie reklam." />
+      <PageHeader title="Harbor · Odbiorcy" lead="Dla kogo tworzysz treści i z kim współpracujesz. Segmenty prowadzą agentów przy pisaniu i dają gotowe targetowanie reklam." />
       <div className="tabs" role="tablist" aria-label="Odbiorcy">
         {TABS.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
@@ -80,7 +80,7 @@ function Segments({ brandId }: { brandId: string }) {
         }} />
       </div>
       <p className="field-hint">
-        Strateg korzysta z Brand DNA, danych Twoich kont i konkurencji z Analizy oraz wyników publikacji (kilka centów).
+        Strateg korzysta z Brand DNA, danych Twoich kont i konkurencji z Virtual Hunter oraz wyników publikacji (kilka centów).
         CSV: kolumny jak w eksporcie, listy rozdzielone przecinkiem.
       </p>
       {actionError && <ErrorNotice message={actionError} />}

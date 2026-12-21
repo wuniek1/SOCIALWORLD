@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, BrandOverview, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, TransferPreview, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -171,6 +171,8 @@ export const api = {
   updateSkill: (id: string, key: string, skill: CustomSkillInput) =>
     request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("PUT", skill)),
   deleteSkill: (id: string, key: string) => request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("DELETE")),
+  overview: (id: string, week: string) => request<BrandOverview>(`/api/brands/${id}/overview?week=${week}`),
+  streamUrl: (id: string) => `/api/brands/${id}/stream`,
   notifications: (after: number) => request<NotificationFeed>(`/api/notifications?after=${after}`),
   readNotifications: () => request<NotificationFeed>("/api/notifications/read", json("POST")),
   clearNotifications: () => request<NotificationFeed>("/api/notifications", json("DELETE")),

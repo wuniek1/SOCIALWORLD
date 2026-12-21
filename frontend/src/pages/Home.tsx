@@ -38,7 +38,7 @@ export function Home() {
           const done = brand.progress.filter((step) => step.state === "done").length;
           return (
             <li key={brand.id}>
-              <Link to={`/marka/${brand.id}/marka`} className="brand-row">
+              <Link to={`/marka/${brand.id}/przyplyw`} className="brand-row">
                 <span className="brand-dot brand-dot-large" style={{ background: brand.colors.primary }} />
                 <span className="brand-row-main">
                   <strong>{brand.name}</strong>

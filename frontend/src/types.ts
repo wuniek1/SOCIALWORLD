@@ -325,6 +325,27 @@ export type AppNotification = {
 };
 export type NotificationFeed = { items: AppNotification[]; unread: number };
 
+export type StepKey = "brand" | "analysis" | "topics" | "production" | "publishing";
+export type WaveState = "done" | "todo" | "running" | "waiting" | "error";
+export type WaveStep = { key: StepKey; name: string; state: WaveState; detail: string; running: number; link: string };
+export type FlowEntry = { module: StepKey; title: string; detail: string; link: string; at: string | null };
+export type CalendarEvent = {
+  kind: "publish" | "production" | "auto" | "decision";
+  title: string;
+  start: string;
+  minutes: number;
+  detail: string;
+  link: string;
+};
+export type BrandOverview = {
+  week: string;
+  wave: WaveStep[];
+  running: FlowEntry[];
+  waiting: FlowEntry[];
+  errors: FlowEntry[];
+  calendar: CalendarEvent[];
+};
+
 export type Scene = { time: string; visual: string; voice: string; on_screen: string };
 export type Slide = { headline: string; body: string };
 export type Draft = {

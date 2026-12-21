@@ -20,7 +20,7 @@ export function PublishingPage() {
 
   return (
     <>
-      <PageHeader title={step.name} lead="Zaplanuj gotowe materiały, pobierz pakiet do publikacji, a po publikacji wklej adres posta – wyniki wrócą tutaj i do Analizy." />
+      <PageHeader title={step.name} lead="Zaplanuj gotowe materiały, pobierz pakiet do publikacji, a po publikacji wklej adres posta – wyniki wrócą tutaj i do Virtual Hunter." />
       <div className="tabs" role="tablist" aria-label="Publikacja">
         {TABS.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
@@ -251,7 +251,7 @@ function Results({ brandId }: { brandId: string }) {
           {best?.vs_median && <span className="muted">{best.title}</span>}</div>
       </div>
       {data.results.length === 0 ? (
-        <p className="muted">Po oznaczeniu publikacji w Kalendarzu zobaczysz tu wyniki: z danych Twoich kont w Analizie
+        <p className="muted">Po oznaczeniu publikacji w Kalendarzu zobaczysz tu wyniki: z danych Twoich kont w Virtual Hunter
           (odświeżanie kont) albo wpisane ręcznie.</p>
       ) : (
         <ul className="result-list">
@@ -330,7 +330,7 @@ function ResultRow({ brandId, row, onSaved }: {
           <span key={key}><strong>{formatNumber(row.metrics[key] ?? null)}</strong> {label.toLowerCase()}</span>
         ))}
         {Object.keys(row.metrics).length === 0 && <span className="muted">Brak danych.</span>}
-        <span className="muted">{row.source === "account" ? "z danych konta (Analiza)" : "wpisane ręcznie"}</span>
+        <span className="muted">{row.source === "account" ? "z danych konta (Virtual Hunter)" : "wpisane ręcznie"}</span>
         {row.source === "manual" && <Button variant="quiet" onClick={() => setEditing(!editing)}>{editing ? "Zamknij" : "Wpisz wyniki"}</Button>}
       </div>
       {editing && (

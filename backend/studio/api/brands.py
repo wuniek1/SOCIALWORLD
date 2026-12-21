@@ -5,11 +5,11 @@ from sqlmodel import Session, select
 
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import PLATFORMS
-from studio.models import Brand, ChangeLog, Channel, ProductionItem, Publication, Topic, now
+from studio.models import Brand, ChangeLog, now
 from studio.schemas import BrandIn, NewBrandIn
 from studio.services.channels import add_profile
 from studio.services.memory import sync_brand_dna
-from studio.services.progress import progress_of
+from studio.services.progress import brand_progress
 from studio.services.social import ProfileError
 from studio.services.team import create_starter_team
 
@@ -18,21 +18,7 @@ PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 
 
 def _view(session: Session, brand: Brand) -> dict:
-    competitor = session.exec(
-        select(Channel.id).where(Channel.brand_id == brand.id, Channel.role == "competitor")
-    ).first()
-    chosen = session.exec(
-        select(Topic.id).where(Topic.brand_id == brand.id, Topic.status.in_(("saved", "production")))
-    ).first()
-    approved = session.exec(
-        select(ProductionItem.id).where(ProductionItem.brand_id == brand.id, ProductionItem.status == "approved")
-    ).first()
-    published = session.exec(
-        select(Publication.id).where(Publication.brand_id == brand.id, Publication.status == "published")
-    ).first()
-    return {**brand.model_dump(),
-            "progress": progress_of(brand, competitor is not None, chosen is not None, approved is not None,
-                                    published is not None)}
+    return {**brand.model_dump(), "progress": brand_progress(session, brand)}
 
 
 @router.get("")

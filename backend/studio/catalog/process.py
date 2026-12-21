@@ -11,11 +11,11 @@ class Step:
 
 
 STEPS: tuple[Step, ...] = (
-    Step("brand", "Marka", "Kim jest marka, do kogo mówi i jak brzmi."),
-    Step("analysis", "Analiza", "Twoje konta i konkurencja w liczbach, z raportem PDF."),
-    Step("topics", "Tematy", "Cotygodniowa lista tematów z szansą na zasięg."),
-    Step("production", "Produkcja", "Scenariusz, grafika i wideo gotowe do publikacji."),
-    Step("publishing", "Publikacja", "Kalendarz i kolejka publikacji."),
+    Step("brand", "Brand Compass", "DNA marki, styl wizualny i głos."),
+    Step("analysis", "Virtual Hunter", "Twoje konta i konkurencja w liczbach, z raportem PDF."),
+    Step("topics", "Amber Finder", "Cotygodniowe tematy z szansą na zasięg."),
+    Step("production", "Wave Studio", "Scenariusze, grafiki i rolki w stylu marki."),
+    Step("publishing", "High Tide", "Kalendarz publikacji, wyniki i wnioski."),
 )
 
 STEP_KEYS = {step.key for step in STEPS}

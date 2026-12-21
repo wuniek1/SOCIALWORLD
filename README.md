@@ -1,18 +1,38 @@
-# AI Brand Studio 0.33.0
+# DËNËGA 0.34.0
 
-Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
+Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
+**Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
 
 ## Uruchomienie (Windows)
 
 1. Zainstaluj [Python 3.11+](https://www.python.org/downloads/) i zaznacz „Add Python to PATH”.
 2. Pobierz program: zielony przycisk **Code → Download ZIP** albo [ten link](https://github.com/wuniek1/SOCIALWORLD/archive/refs/heads/main.zip).
-3. Kliknij ZIP prawym przyciskiem → „Wyodrębnij wszystkie” do zwykłego folderu, np. `Dokumenty\AI Brand Studio`.
+3. Kliknij ZIP prawym przyciskiem → „Wyodrębnij wszystkie” do zwykłego folderu, np. `Dokumenty\Denega`.
 4. Kliknij dwukrotnie `START.cmd`. Przy pierwszym uruchomieniu program pobierze biblioteki.
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.33.0
+## Co działa w 0.34.0
+
+- Nowy wygląd według księgi marki DËNËGA: kolory Słońce, Bursztyn, Papier i Grafit, fonty Space Grotesk i DM Sans
+  (dołączone do programu), logo i ikona karty. Moduły mają nowe nazwy, funkcje zostały bez zmian.
+- Przypływ – ekran startowy marki:
+  - Fala tygodnia: każdy z 5 modułów ma własny stan (gotowe, w toku z licznikiem zadań, czeka na Ciebie, błąd,
+    do zrobienia). Kilka modułów może pracować naraz.
+  - „Czeka na Ciebie”: najważniejsza decyzja (temat do wyboru, szkic do akceptacji, publikacja po terminie),
+    a gdy nic nie czeka – błąd do naprawy albo następny krok.
+  - „W tle pracuje”: szkice, grafiki, etapy wideo, oceny wizualne, przeglądy tematów i raporty w toku.
+  - Kalendarz fali (tydzień, poprzedni i następny): publikacje ▲, produkcja ◆, automaty ↻ (przegląd tematów,
+    odświeżanie kont) i Twoje decyzje ●, każde o swojej godzinie. Kliknięcie otwiera właściwy moduł.
+- Odświeżanie na żywo: serwer wysyła zmianę stanu marki strumieniem (SSE), więc fala, kalendarz, menu i dzwonek
+  aktualizują się bez przeładowania. Gdy strumień się zerwie, aplikacja sprawdza co 5 s przy pracy w tle
+  i co minutę, gdy nic nie pracuje.
+- Ster pod Ctrl K: przejście do modułu, decyzji, zadania w toku albo błędu bez szukania w menu.
+- Powiadomienia: dzwonek z licznikiem, panel pogrupowany według modułów, nowe wpisy wyróżnione. Dymki znikają
+  same po 8 s, błędy zostają do zamknięcia, kilka naraz łączy się w jeden dymek.
+
+## Co działało w 0.33.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.

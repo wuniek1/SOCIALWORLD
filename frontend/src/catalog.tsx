@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
-import type { Catalog } from "./types";
+import type { Catalog, StepKey } from "./types";
 import { ErrorNotice, Loading } from "./components/ui";
 
 const CatalogContext = createContext<Catalog | null>(null);
@@ -26,3 +26,8 @@ export function useCatalog(): Catalog {
 
 export const nameOf = (options: { key: string; name: string }[], key: string) =>
   options.find((option) => option.key === key)?.name ?? key;
+
+/** Adresy pięciu modułów fali w obrębie marki. */
+export const STEP_PATHS: Record<StepKey, string> = {
+  brand: "marka", analysis: "analiza", topics: "tematy", production: "produkcja", publishing: "publikacja",
+};
