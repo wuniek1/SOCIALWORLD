@@ -15,8 +15,8 @@ from sqlmodel import Session, delete, select
 
 from studio.models import Brand, Channel, CompetitorCandidate, DiscoveryProfile, DismissedChannel, now
 from studio.services import usage, web_discovery
-from studio.services.prompts import system_prompt
 from studio.services.claude import ClaudeClient, ClaudeError
+from studio.services.prompts import system_prompt
 from studio.services.youtube import VideoInfo, YouTubeClient, YouTubeError
 
 MAX_PHRASES = 5

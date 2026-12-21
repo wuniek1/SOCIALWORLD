@@ -4,7 +4,6 @@ from sqlmodel import Session, select
 
 from studio.models import Usage
 from tests import fake_claude
-from tests.test_discovery import connect  # noqa: F401  ta sama konfiguracja atrap
 
 
 @pytest.fixture

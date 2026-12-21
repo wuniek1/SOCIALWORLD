@@ -2,7 +2,6 @@
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
-
 from sqlmodel import select
 
 from studio.api.deps import BrandDep, SessionDep

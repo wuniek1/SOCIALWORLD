@@ -5,7 +5,6 @@ from dataclasses import asdict
 from fastapi import APIRouter
 
 from studio import __version__
-
 from studio.catalog.agents import AGENTS, COLLABORATION, GROUPS, MODEL_CHOICES
 from studio.catalog.integrations import CATEGORIES, PROVIDERS
 from studio.catalog.process import FORMATS, LANGUAGES, PLATFORM_DATA, PLATFORMS, STEPS, TONES

@@ -6,17 +6,16 @@ Od modelu bierzemy tylko wnioski i pomysły, w ściśle sprawdzanym formacie JSO
 
 import json
 from pathlib import Path
-
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import Field, ValidationError, field_validator
 from sqlmodel import Session, select
 
 from studio.catalog.process import PLATFORMS
 from studio.models import Brand, Channel, CompetitorCandidate
 from studio.services import diagnostics, usage
-from studio.services.channels import video_rows
 from studio.services.ai import Tolerant, rating, tool_schema
+from studio.services.channels import video_rows
 from studio.services.claude import ClaudeClient, StructuredError
 from studio.services.prompts import system_prompt
 

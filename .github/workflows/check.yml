@@ -15,9 +15,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Testy backendu
+      - name: Porządek kodu i testy backendu
         run: |
           pip install -e "backend[dev]"
+          ruff check backend
           pytest backend
 
       - uses: actions/setup-node@v4

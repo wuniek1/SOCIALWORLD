@@ -81,7 +81,12 @@ cd frontend && npm install && npm run dev     # http://localhost:5173, API przez
 npm run build                                  # buduje frontend/dist; commituj go razem ze zmianami w src
 ```
 
-Zasada repozytorium: błąd poprawiamy u źródła, nie dopisujemy obejść obok starego kodu.
+Zasady repozytorium:
+- Błąd poprawiamy u źródła, nie dopisujemy obejść obok starego kodu.
+- Po każdej zmianie usuwamy to, co niepotrzebne: nieużywane importy, funkcje, endpointy, typy i style.
+  Sprawdzają to `ruff check backend` oraz `npm run build` (TypeScript odrzuca nieużywane zmienne),
+  a automat na GitHubie uruchamia oba przy każdej zmianie.
+- Każda nowa funkcja ma testy; atrapy usług zewnętrznych są w backend/tests/fake_*.py.
 
 ## Licencja
 

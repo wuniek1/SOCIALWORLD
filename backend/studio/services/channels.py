@@ -1,6 +1,6 @@
 """Kanały marki: dodawanie, odświeżanie danych i wskaźniki filmów."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from statistics import median
 
 from sqlmodel import Session, delete, select
@@ -164,7 +164,7 @@ def _reach(video: Video) -> int:
 
 def video_rows(session: Session, channel: Channel, today: datetime | None = None) -> list[dict]:
     """Materiały z wynikiem względem mediany konta, osobno dla krótkich form i pozostałych."""
-    today = today or datetime.now(timezone.utc)
+    today = today or datetime.now(UTC)
     videos = session.exec(
         select(Video).where(Video.channel_id == channel.id).order_by(Video.published_at.desc())
     ).all()
@@ -176,7 +176,7 @@ def video_rows(session: Session, channel: Channel, today: datetime | None = None
     rows = []
     for video in videos:
         is_short = video.kind in SHORT_KINDS
-        published = video.published_at if video.published_at.tzinfo else video.published_at.replace(tzinfo=timezone.utc)
+        published = video.published_at if video.published_at.tzinfo else video.published_at.replace(tzinfo=UTC)
         age_days = max((today - published).total_seconds() / 86400, 1 / 24)
         reactions = (video.likes or 0) + (video.comments or 0)
         views = video.views if video.views_known else None

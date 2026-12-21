@@ -10,7 +10,6 @@ from sqlmodel import Session
 from studio.models import Brand
 from studio.services.credentials import connected_secret
 from studio.services.secrets import SecretBox
-from studio.services.claude import ClaudeClient
 from studio.services.youtube import YouTubeClient
 
 
@@ -43,11 +42,3 @@ def youtube_client(request: Request, session: Session, box: SecretBox) -> Iterat
         raise HTTPException(409, "Podłącz YouTube w Integracjach, żeby pobierać dane kanałów.")
     with request.app.state.http() as http:
         yield YouTubeClient(secret, http)
-
-
-def get_youtube(request: Request, session: SessionDep, box: SecretBoxDep):
-    with youtube_client(request, session, box) as client:
-        yield client
-
-
-YouTubeDep = Annotated[YouTubeClient, Depends(get_youtube)]

@@ -61,11 +61,6 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request, box: S
     return report.model_dump()
 
 
-@router.get("/{report_id}")
-def get_report(report_id: int, brand: BrandDep, session: SessionDep) -> Report:
-    return _report(session, brand.id, report_id)
-
-
 @router.get("/{report_id}/pdf")
 def download(report_id: int, brand: BrandDep, session: SessionDep, request: Request) -> FileResponse:
     report = _report(session, brand.id, report_id)

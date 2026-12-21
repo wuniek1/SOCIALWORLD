@@ -70,9 +70,7 @@ def handler(request: httpx.Request) -> httpx.Response:
 
 
 def route(request: httpx.Request) -> httpx.Response:
-    from tests import fake_claude
-
-    from tests import fake_apify
+    from tests import fake_apify, fake_claude
 
     if request.url.host == "api.anthropic.com":
         return fake_claude.handler(request)

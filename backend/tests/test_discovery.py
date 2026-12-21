@@ -2,26 +2,12 @@ import pytest
 
 from studio.services import connections
 from studio.services.web_discovery import parse_accounts
-from tests import fake_claude, fake_youtube
+from tests import fake_claude
 
 
 @pytest.fixture
 def url(brand):
     return f"/api/brands/{brand['id']}/discovery"
-
-
-@pytest.fixture
-def connect(client, monkeypatch):
-    monkeypatch.setattr(connections, "check", lambda provider, secret: connections.CheckResult(True, "Połączono."))
-    fake_youtube.install(client.app)
-
-    def _connect(*providers):
-        keys = {"youtube": "AIza-good", "anthropic": "sk-ant-good", "openai": "sk-openai-good"}
-        for provider in providers:
-            client.put(f"/api/integrations/{provider}", json={"secret": keys[provider]})
-        return client
-
-    return _connect
 
 
 def test_default_profile_comes_from_brand(client, url, brand):

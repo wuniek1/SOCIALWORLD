@@ -18,8 +18,6 @@ ACTORS = {
     "tiktok": "clockworks~tiktok-profile-scraper",
     "facebook": "apify~facebook-posts-scraper",
 }
-# Orientacyjne ceny z opisów aktorów, do pokazania użytkownikowi przed uruchomieniem (USD).
-COST_PER_PROFILE = {"instagram": 0.003, "tiktok": 0.005 * POSTS_PER_PROFILE, "facebook": 0.005 * POSTS_PER_PROFILE}
 SUPPORTED = frozenset(ACTORS)
 
 

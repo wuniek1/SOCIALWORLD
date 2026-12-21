@@ -13,8 +13,6 @@ const STEP_PATHS: Record<string, string> = {
   publishing: "publikacja",
 };
 
-export const pathOfStep = (key: string) => STEP_PATHS[key];
-
 function StepMark({ state, index }: { state: string; index: number }) {
   return <span className={`step-mark step-${state}`} aria-hidden>{state === "done" ? "✓" : index + 1}</span>;
 }

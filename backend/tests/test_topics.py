@@ -7,7 +7,6 @@ from studio.models import TopicRun, TopicSettings, Usage
 from studio.services import topic_jobs
 from studio.services.topics import Scores, score
 from tests import fake_openai
-from tests.test_discovery import connect  # noqa: F401  ta sama konfiguracja atrap
 
 
 @pytest.fixture

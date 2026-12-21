@@ -4,13 +4,13 @@ from fastapi import APIRouter, HTTPException, status
 from sqlmodel import Session, select
 
 from studio.api.deps import BrandDep, SessionDep
-from studio.models import Brand, ChangeLog, Channel, Topic, now
 from studio.catalog.process import PLATFORMS
+from studio.models import Brand, ChangeLog, Channel, Topic, now
 from studio.schemas import BrandIn, NewBrandIn
 from studio.services.channels import add_profile
-from studio.services.social import ProfileError
 from studio.services.memory import sync_brand_dna
 from studio.services.progress import progress_of
+from studio.services.social import ProfileError
 from studio.services.team import create_starter_team
 
 router = APIRouter(prefix="/api/brands", tags=["brands"])
@@ -67,9 +67,3 @@ def update_brand(data: BrandIn, brand: BrandDep, session: SessionDep) -> dict:
     session.commit()
     session.refresh(brand)
     return _view(session, brand)
-
-
-@router.get("/{brand_id}/changes")
-def changes(brand: BrandDep, session: SessionDep) -> list[ChangeLog]:
-    query = select(ChangeLog).where(ChangeLog.brand_id == brand.id).order_by(ChangeLog.created_at.desc())
-    return list(session.exec(query.limit(50)).all())
