@@ -23,7 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.get_session = session_factory(engine)
     app.state.secret_box = SecretBox(settings.secret_key_file)
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
-    app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http())
+    app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http(), settings.data_dir / "logs")
     if settings.scheduler:
         start_scheduler(app.state.jobs)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))

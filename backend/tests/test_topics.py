@@ -106,3 +106,33 @@ def test_scheduler_waits_until_next_morning_for_new_brand(client, brand):
         session.commit()
         assert topic_jobs.due_brands(session, datetime(2026, 12, 21, 11, 0).astimezone()) == []
         assert topic_jobs.due_brands(session, datetime(2026, 12, 22, 7, 45).astimezone()) == [brand["id"]]
+
+
+def test_messy_model_output_is_tidied_not_rejected():
+    from studio.services.topics import TopicsForm
+
+    form = TopicsForm.model_validate({"market_summary": "Krótko.", "topics": [{
+        "title": "  Kawa   na prezent ", "summary": "x" * 900, "why_now": None, "category": "Wydarzenia",
+        "sources": [{"url": "https://example.pl/a"}, {"url": "ftp://zly"}],
+        "scores": {"momentum": "90", "reach": 0.7, "fit": "95%", "freshness": 140},
+        "idea": {"format": "rolka"},
+    }, {"title": "Bez źródła", "sources": []}]})
+    topic = form.topics[0]
+    assert topic.title == "Kawa na prezent"
+    assert len(topic.summary) == 700 and topic.summary.endswith("…")
+    assert topic.category == "wydarzenie"
+    assert [s.url for s in topic.sources] == ["https://example.pl/a"]
+    assert (topic.sources[0].publisher, topic.sources[0].date) == ("example.pl", "brak daty")
+    assert topic.scores.model_dump() == {"momentum": 90, "reach": 70, "fit": 95, "freshness": 100}
+    assert len(form.topics) == 1
+
+
+def test_failed_review_is_logged(connect, url, monkeypatch):
+    from tests import fake_claude
+
+    client = connect("anthropic")
+    monkeypatch.setitem(fake_claude.TOPICS, "topics", [{"title": "Bez źródła", "sources": []}])
+    client.post(f"{url}/run")
+    latest = client.get(f"{url}/runs/latest").json()
+    assert latest["status"] == "failed" and "data/logs" in latest["error"]
+    assert list((client.app.state.settings.data_dir / "logs").glob("tematy-*.txt"))

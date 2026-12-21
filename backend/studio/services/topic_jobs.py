@@ -9,13 +9,14 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import httpx
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
 from studio.models import Brand, TopicRun, now
-from studio.services import topics
+from studio.services import diagnostics, topics
 from studio.services.ai import AIError
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
@@ -31,6 +32,7 @@ class JobContext:
     engine: Engine
     box: SecretBox
     http: Callable[[], httpx.Client]
+    log_dir: Path
     inline: bool = False
 
 
@@ -80,8 +82,11 @@ def execute(context: JobContext, run_id: int) -> None:
             topics.run(session, brand, run, ClaudeClient(claude_key, http),
                        OpenAIClient(openai_key, http) if openai_key else None)
             run.status = "done"
-        except (topics.TopicsError, AIError) as error:
+        except AIError as error:
             run.status, run.error = "failed", str(error)
+            if error.diagnostics:
+                diagnostics.save(context.log_dir, "tematy", error.diagnostics)
+                run.error += " Szczegóły zapisano w folderze data/logs."
         run.finished_at = now()
         session.add(run)
         session.commit()

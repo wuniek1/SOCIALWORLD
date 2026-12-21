@@ -3,6 +3,9 @@
 import json
 from dataclasses import dataclass
 
+from annotated_types import MaxLen
+from pydantic import BaseModel, model_validator
+
 
 class AIError(Exception):
     """Błąd z komunikatem dla użytkownika i szczegółami do diagnozy (bez klucza API)."""
@@ -51,3 +54,38 @@ def tool_schema(model) -> dict:
         return node
 
     return resolve(schema)
+
+
+def text(value, limit: int, default: str = "") -> str:
+    """Tekst od modelu AI uporządkowany do limitu: bez odrzucania za kilka znaków za dużo."""
+    cleaned = " ".join(str(value).split()) if value is not None else ""
+    if not cleaned:
+        return default
+    return cleaned if len(cleaned) <= limit else cleaned[: limit - 1].rstrip() + "…"
+
+
+def rating(value, default: int = 50) -> int:
+    """Ocena 0–100 od modelu AI: liczba, tekst albo ułamek zamieniony na liczbę całkowitą w zakresie."""
+    try:
+        number = float(str(value).replace(",", ".").rstrip("%"))
+    except (TypeError, ValueError):
+        return default
+    if 0 < number <= 1 and "." in str(value):
+        number *= 100
+    return max(0, min(100, round(number)))
+
+
+class Tolerant(BaseModel):
+    """Formularz od modelu AI, który skraca za długie teksty do limitu, zamiast odrzucać całą odpowiedź."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clip_texts(cls, data):
+        if not isinstance(data, dict):
+            return data
+        tidy = dict(data)
+        for name, field in cls.model_fields.items():
+            limit = next((item.max_length for item in field.metadata if isinstance(item, MaxLen)), None)
+            if limit and isinstance(tidy.get(name), str):
+                tidy[name] = text(tidy[name], limit)
+        return tidy

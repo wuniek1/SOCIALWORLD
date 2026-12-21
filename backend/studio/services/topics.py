@@ -6,16 +6,17 @@
 4. Aplikacja liczy wynik 0–100 i pomija tematy, które marka już widziała w ostatnich 14 dniach.
 """
 
+import json
 import re
 from datetime import timedelta
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from sqlmodel import Session, select
 
 from studio.models import Brand, Topic, TopicRun, TopicSettings, now
 from studio.services import usage
-from studio.services.ai import AIError, first_json, tool_schema
+from studio.services.ai import AIError, first_json, rating, text, tool_schema
 from studio.services.claude import ClaudeClient, StructuredError
 from studio.services.openai import OpenAIClient
 from studio.services.prompts import system_prompt
@@ -26,8 +27,18 @@ REPEAT_WINDOW = timedelta(days=14)
 WORD = re.compile(r"\w+")
 
 
-class TopicsError(Exception):
-    """Błąd z komunikatem, który można pokazać użytkownikowi."""
+class TopicsError(AIError):
+    """Nieudany przegląd tematów: komunikat dla użytkownika i surowa odpowiedź do diagnozy."""
+
+
+CATEGORIES = ("wydarzenie", "trend", "format", "badanie", "rozmowa")
+CATEGORY_ALIASES = {"news": "wydarzenie", "wiadomość": "wydarzenie", "wydarzenia": "wydarzenie", "kampania": "wydarzenie",
+                    "trendy": "trend", "formaty": "format", "dane": "badanie", "raport": "badanie",
+                    "badania": "badanie", "dyskusja": "rozmowa", "debata": "rozmowa"}
+
+
+def _dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
 class Source(BaseModel):
@@ -35,6 +46,16 @@ class Source(BaseModel):
     publisher: str = Field(max_length=120)
     url: str = Field(max_length=500)
     date: str = Field(max_length=40)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _tidy(cls, data):
+        data = _dict(data)
+        url = str(data.get("url", "")).strip()
+        host = url.split("/")[2] if url.count("/") >= 2 else ""
+        return {"url": url, "title": text(data.get("title"), 200, host or "Źródło"),
+                "publisher": text(data.get("publisher"), 120, host or "Źródło"),
+                "date": text(data.get("date"), 40, "brak daty")}
 
     @field_validator("url")
     @classmethod
@@ -50,11 +71,24 @@ class Scores(BaseModel):
     fit: int = Field(ge=0, le=100, description="Jak bardzo pasuje do marki i jej odbiorców")
     freshness: int = Field(ge=0, le=100, description="Jak świeży jest temat (100 = ostatnie 48 godzin)")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _tidy(cls, data):
+        data = _dict(data)
+        return {name: rating(data.get(name)) for name in ("momentum", "reach", "fit", "freshness")}
+
 
 class Idea(BaseModel):
     format: str = Field(max_length=80)
     platform: str = Field(max_length=40)
     hook: str = Field(max_length=250)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _tidy(cls, data):
+        data = _dict(data)
+        return {"format": text(data.get("format"), 80, "do ustalenia"), "platform": text(data.get("platform"), 40, "do ustalenia"),
+                "hook": text(data.get("hook"), 250)}
 
 
 class TopicDraft(BaseModel):
@@ -66,27 +100,48 @@ class TopicDraft(BaseModel):
     scores: Scores
     idea: Idea
 
-    @field_validator("sources", mode="before")
+    @model_validator(mode="before")
     @classmethod
-    def _valid_sources(cls, items: list) -> list:
-        return [item for item in items if isinstance(item, dict) and str(item.get("url", "")).startswith("https://")]
+    def _tidy(cls, data):
+        """Porządkujemy odpowiedź modelu; odrzucamy tylko temat bez tytułu albo bez źródła https."""
+        data = _dict(data)
+        category = text(data.get("category"), 40).lower()
+        sources = [item for item in data.get("sources") or [] if isinstance(item, dict)
+                   and str(item.get("url", "")).strip().startswith("https://")][:4]
+        return {
+            "title": text(data.get("title"), 200),
+            "summary": text(data.get("summary"), 700),
+            "why_now": text(data.get("why_now"), 400),
+            "category": category if category in CATEGORIES else CATEGORY_ALIASES.get(category, "trend"),
+            "sources": sources,
+            "scores": data.get("scores"),
+            "idea": data.get("idea"),
+        }
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, title: str) -> str:
+        if not title:
+            raise ValueError("Temat bez tytułu.")
+        return title
 
 
 class TopicsForm(BaseModel):
-    market_summary: str = Field(min_length=20, max_length=1200)
+    market_summary: str = Field(max_length=1200)
     topics: list[TopicDraft] = Field(min_length=1, max_length=10)
 
-    @field_validator("topics", mode="before")
+    @model_validator(mode="before")
     @classmethod
-    def _verifiable(cls, items: list) -> list:
-        """Temat bez sprawdzalnego źródła pomijamy, resztę zostawiamy."""
+    def _tidy(cls, data):
+        """Temat, którego nie da się naprawić (brak źródła https), pomijamy; resztę zostawiamy."""
+        data = _dict(data)
         valid = []
-        for item in items if isinstance(items, list) else []:
+        for item in data.get("topics") or []:
             try:
                 valid.append(TopicDraft.model_validate(item))
             except ValidationError:
                 continue
-        return valid
+        return {"market_summary": text(data.get("market_summary"), 1200), "topics": valid[:10]}
 
 
 FORM_SCHEMA = tool_schema(TopicsForm)
@@ -182,12 +237,13 @@ def run(session: Session, brand: Brand, run_row: TopicRun, claude: ClaudeClient,
                                              "Zapisuje przegląd tematów.", FORM_SCHEMA)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "topics_form", error.completion)
-        raise TopicsError(f"{error} Spróbuj ponownie.") from error
+        raise TopicsError(f"{error} Spróbuj ponownie.", error.completion.text) from error
     usage.record(session, brand.id, "trend_analyst", "topics_form", completion)
     try:
         form = TopicsForm.model_validate(data)
     except ValidationError as error:
-        raise TopicsError("Przegląd tematów był niekompletny. Spróbuj ponownie.") from error
+        raise TopicsError("Żaden temat nie miał sprawdzalnego źródła (linku https). Spróbuj ponownie.",
+                          f"{json.dumps(data, ensure_ascii=False, indent=1)}\n\n{error}") from error
 
     titles, urls = _seen(session, brand.id)
     fresh = [d for d in form.topics if _key(d.title) not in titles and not {s.url for s in d.sources} & urls]

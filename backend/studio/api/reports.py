@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.models import ChangeLog, Report, now
-from studio.services import analysis_report, pdf
+from studio.services import analysis_report, diagnostics, pdf
 from studio.services.claude import ClaudeClient, ClaudeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/reports", tags=["reports"])
@@ -44,7 +44,7 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request, box: S
         raise HTTPException(422, str(error)) from error
     except ClaudeError as error:
         session.commit()
-        analysis_report.save_failure(request.app.state.settings.data_dir / "logs", error.diagnostics)
+        diagnostics.save(request.app.state.settings.data_dir / "logs", "raport", error.diagnostics)
         raise HTTPException(422, f"{error} Szczegóły zapisano w folderze data/logs.") from error
 
     created = now()

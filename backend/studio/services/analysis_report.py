@@ -5,7 +5,6 @@ Od modelu bierzemy tylko wnioski i pomysły, w ściśle sprawdzanym formacie JSO
 """
 
 import json
-from datetime import datetime
 from pathlib import Path
 
 from typing import Literal
@@ -15,9 +14,9 @@ from sqlmodel import Session, select
 
 from studio.catalog.process import PLATFORMS
 from studio.models import Brand, Channel, CompetitorCandidate
-from studio.services import usage
+from studio.services import diagnostics, usage
 from studio.services.channels import video_rows
-from studio.services.ai import tool_schema
+from studio.services.ai import Tolerant, rating, tool_schema
 from studio.services.claude import ClaudeClient, StructuredError
 from studio.services.prompts import system_prompt
 
@@ -28,12 +27,12 @@ class ReportError(Exception):
     """Błąd z komunikatem, który można pokazać użytkownikowi."""
 
 
-class Finding(BaseModel):
+class Finding(Tolerant):
     title: str = Field(max_length=120)
     detail: str = Field(max_length=600)
 
 
-class TopicItem(BaseModel):
+class TopicItem(Tolerant):
     """Temat lub wydarzenie z sieci, ze źródłem i pomysłem na materiał."""
 
     title: str = Field(max_length=200)
@@ -52,7 +51,7 @@ class TopicItem(BaseModel):
         return url
 
 
-class Trend(BaseModel):
+class Trend(Tolerant):
     name: str = Field(max_length=120)
     description: str = Field(max_length=600)
     momentum: Literal["rośnie", "szczyt", "słabnie"]
@@ -61,32 +60,47 @@ class Trend(BaseModel):
     fit: int = Field(ge=0, le=100)
     how_to_use: str = Field(max_length=400)
 
+    @field_validator("momentum", mode="before")
+    @classmethod
+    def _momentum(cls, value) -> str:
+        word = str(value).strip().lower()
+        if word.startswith(("ros", "wzr", "up")):
+            return "rośnie"
+        if word.startswith(("spad", "słab", "malej", "down")):
+            return "słabnie"
+        return "szczyt" if word.startswith(("szczyt", "peak", "stab")) else word
+
+    @field_validator("fit", mode="before")
+    @classmethod
+    def _fit(cls, value) -> int:
+        return rating(value)
+
     @field_validator("links")
     @classmethod
     def _https_only(cls, links: list[str]) -> list[str]:
         return [link for link in links if link.startswith("https://")]
 
 
-class CompetitorLesson(BaseModel):
+class CompetitorLesson(Tolerant):
     name: str = Field(max_length=120)
     platform: str = Field(max_length=40)
     strength: str = Field(max_length=400)
     lesson: str = Field(max_length=400)
 
 
-class FormatTip(BaseModel):
+class FormatTip(Tolerant):
     format: str = Field(max_length=80)
     why: str = Field(max_length=400)
 
 
-class Idea(BaseModel):
+class Idea(Tolerant):
     title: str = Field(max_length=150)
     hook: str = Field(max_length=250)
     format: str = Field(max_length=80)
     platform: str = Field(max_length=40)
 
 
-class ReportContent(BaseModel):
+class ReportContent(Tolerant):
     summary: str = Field(min_length=20, max_length=1200)
     trend_of_day: str = Field(min_length=20, max_length=600)
     topics: list[TopicItem] = Field(min_length=1, max_length=8)
@@ -184,11 +198,6 @@ Zasady:
 REPORT_SCHEMA = tool_schema(ReportContent)
 
 
-def save_failure(log_dir: Path, raw: str) -> None:
-    log_dir.mkdir(parents=True, exist_ok=True)
-    (log_dir / f"raport-{datetime.now():%Y%m%d-%H%M%S}.txt").write_text(raw, encoding="utf-8")
-
-
 def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -> tuple[ReportContent, dict]:
     data = collect(session, brand)
     if not data["konkurencja"] and not data["ostatnie wyszukiwanie"]:
@@ -203,11 +212,11 @@ def write(session: Session, brand: Brand, claude: ClaudeClient, log_dir: Path) -
                                                 "Zapisuje gotowy raport z analizy.", REPORT_SCHEMA)
     except StructuredError as error:
         usage.record(session, brand.id, "trend_analyst", "analysis_report", error.completion)
-        save_failure(log_dir, error.completion.text)
+        diagnostics.save(log_dir, "raport", error.completion.text)
         raise ReportError(f"{error} Spróbuj ponownie.") from error
     usage.record(session, brand.id, "trend_analyst", "analysis_report", completion)
     try:
         return ReportContent.model_validate(content), data
     except ValidationError as error:
-        save_failure(log_dir, json.dumps(content, ensure_ascii=False, indent=1) + "\n\n" + str(error))
+        diagnostics.save(log_dir, "raport", json.dumps(content, ensure_ascii=False, indent=1) + "\n\n" + str(error))
         raise ReportError("Raport był niekompletny. Spróbuj ponownie; szczegóły zapisano w folderze data/logs.") from error
