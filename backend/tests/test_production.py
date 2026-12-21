@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import timedelta
 
 import pytest
@@ -138,3 +139,26 @@ def test_interrupted_draft_is_marked_failed_and_listed(connect, url, brand):
     items = client.get(url).json()["items"]
     assert items[0]["title"] == "Przerwany" and items[0]["status"] == "failed" and "zamknięte" in items[0]["error"]
     assert client.delete(f"{url}/{items[0]['id']}").status_code == 204
+
+
+def test_database_is_free_while_agents_wait_for_claude(connect, url, monkeypatch):
+    """Drugie zlecenie nie może czekać na pierwsze: agent nie trzyma zapisu w bazie w trakcie pracy modelu."""
+    client = connect("anthropic")
+    database = client.app.state.settings.data_dir / "studio.sqlite3"
+    original = fake_claude.handler
+    locked = []
+
+    def checking(request):
+        writer = sqlite3.connect(database, timeout=0.2)
+        try:
+            writer.execute("BEGIN IMMEDIATE")
+            writer.rollback()
+        except sqlite3.OperationalError:
+            locked.append(True)
+        finally:
+            writer.close()
+        return original(request)
+
+    monkeypatch.setattr(fake_claude, "handler", checking)
+    client.post(url, json=project())
+    assert locked == []

@@ -1,4 +1,4 @@
-# AI Brand Studio 0.16.1
+# AI Brand Studio 0.16.2
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.16.1
+## Co działa w 0.16.2
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -26,7 +26,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   (prawa do muzyki i wizerunku, oznaczenie AI i reklam, fakty bez źródła, wymogi formatu). Potem: Zatwierdź, popraw tekst sam albo poproś agentów o poprawkę
   z uwagą (poprzednia wersja i uwagi trafiają do agenta). Przycisk kopiowania opisu, CTA i hashtagów.
   Akceptacja: domyślnie ręczna; tryb automatyczny zatwierdza materiał tylko wtedy, gdy obie kontrole nie mają uwag. Ekran pokazuje,
-  ile zatwierdzonych materiałów przeszło bez poprawek. Powiadomienie, gdy szkic jest gotowy. Budżet marki obowiązuje.
+  ile zatwierdzonych materiałów przeszło bez poprawek. Powiadomienie, gdy szkic jest gotowy. Kilka szkiców może
+  powstawać naraz: każdy temat zlecasz osobno, bez czekania na poprzedni. Budżet marki obowiązuje.
 - Materiały (Produkcja → zakładka Materiały): biblioteka plików do produkcji. Zdjęcia i grafiki (JPG, PNG, WebP, GIF), filmy
   (MP4, MOV, M4V, WebM), audio (MP3, WAV, M4A) i dokumenty (PDF, DOCX, PPTX, XLSX, TXT, MD), do 4 GB każdy.
   Wiele plików naraz (przeciąganie albo wybór z dysku) z paskiem postępu. Zawartość pliku musi pasować do rozszerzenia.
@@ -47,6 +48,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Powiadomienia: gotowy lub nieudany raport, poranny przegląd tematów, odświeżone dane kont. Okienko w rogu
   ekranu z przyciskiem „Zobacz”, „Powiadomienia” z licznikiem w menu: lista wysuwana z prawej strony ekranu (Esc albo kliknięcie obok zamyka; „Usuń” przy powiadomieniu i „Wyczyść wszystkie”), opcjonalnie powiadomienia Windows,
   gdy Studio działa w tle. Otwarte listy kont odświeżają się same po nowych danych.
+- Baza danych (data/studio.sqlite3) działa w trybie WAL, więc ekran i agenci w tle zapisują równolegle. Przed
+  kopiowaniem folderu data zamknij Studio (okno START.cmd), żeby skopiować wszystkie zapisane zmiany.
 - Moje konta: konta marki w każdym serwisie, potrzebne do publikacji (połączenie kont powstanie razem z krokiem Publikacja).
   Kanał YouTube dodany bez klucza zapisuje się i pobiera dane po podłączeniu klucza.
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).

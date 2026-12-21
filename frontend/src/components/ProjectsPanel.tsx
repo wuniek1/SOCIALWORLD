@@ -21,6 +21,7 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   const { data, setData, error, reload } = useLoad(() => api.production(brand.id), [brand.id]);
   const [params, setParams] = useSearchParams();
   const [actionError, setActionError] = useState("");
+  const [started, setStarted] = useState("");
   const working = data?.items.some((item) => item.status === "generating") ?? false;
 
   useOnNotification("production", brand.id, reload);
@@ -50,9 +51,9 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   async function create(input: ProjectInput) {
     setActionError("");
     try {
-      const item = await api.createProject(brand.id, input);
+      await api.createProject(brand.id, input);
+      setStarted(input.title);
       await reload();
-      open(item.id);
     } catch (e) {
       setActionError((e as Error).message);
     }
@@ -72,6 +73,12 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
     <>
       <ApprovalSettings brandId={brand.id} data={data} onChange={setData} />
       {actionError && <ErrorNotice message={actionError} />}
+      {started && working && (
+        <p className="notice notice-info" role="status">
+          Agenci piszą szkic „{started}”. Możesz od razu zlecić kolejne tematy: każdy szkic powstaje osobno,
+          a o gotowych dostaniesz powiadomienie.
+        </p>
+      )}
       {data.waiting_topics.length > 0 && (
         <section className="card">
           <h2>Tematy czekające na produkcję</h2>

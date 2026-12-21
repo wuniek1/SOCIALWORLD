@@ -10,10 +10,13 @@ from studio import migrations, models  # noqa: F401  models rejestruje tabele
 
 
 def make_engine(url: str) -> Engine:
-    engine = create_engine(url, connect_args={"check_same_thread": False})
+    engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
 
     @event.listens_for(engine, "connect")
-    def _enable_foreign_keys(connection, _record):
+    def _configure(connection, _record):
+        # WAL: ekran czyta i zapisuje, gdy agenci w tle zapisują swoje wyniki.
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA busy_timeout=30000")
         connection.execute("PRAGMA foreign_keys=ON")
 
     migrations.apply(engine)
