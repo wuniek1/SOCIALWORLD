@@ -6,6 +6,7 @@ from studio.catalog.agents import AGENTS_BY_KEY
 from studio.catalog.process import LANGUAGES, TONES
 from studio.catalog.skills import SKILLS_BY_KEY
 from studio.models import Brand, MemoryEntry, TeamMember
+from studio.services import branding
 
 NAMES = {option.key: option.name for option in (*LANGUAGES, *TONES)}
 
@@ -31,6 +32,7 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
             f"Odbiorcy: {brand.audience or 'nie podano'}",
             f"Rynek: {brand.market}. Język publikacji: {NAMES.get(brand.language, brand.language)}.",
             f"Ton: {NAMES.get(brand.tone, brand.tone)}.",
+            *branding.describe(brand, branding.kit_of(session, brand.id)),
         ]),
     ]
     if rules:

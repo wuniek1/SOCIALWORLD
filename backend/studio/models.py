@@ -273,3 +273,13 @@ class BrandBudget(SQLModel, table=True):
 
     brand_id: str = Field(foreign_key="brand.id", primary_key=True)
     monthly_usd: float | None = None
+
+
+class BrandKit(SQLModel, table=True):
+    """Fonty marki; pliki logo i fontów leżą w data/brands/<id>/branding."""
+
+    brand_id: str = Field(foreign_key="brand.id", primary_key=True)
+    heading_font: str = ""
+    body_font: str = ""
+    heading_file: str = ""
+    body_file: str = ""

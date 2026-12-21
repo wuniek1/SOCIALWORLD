@@ -72,20 +72,28 @@ export function VoiceSection({ value, set }: SectionProps) {
 
 const COLOR_LABELS: Record<string, string> = { primary: "Główny", secondary: "Tło", accent: "Akcent" };
 
+type ColorsProps = { colors: Record<string, string>; onChange: (key: string, color: string) => void };
+
+export function ColorsEditor({ colors, onChange }: ColorsProps) {
+  return (
+    <div className="colors">
+      {Object.entries(COLOR_LABELS).map(([key, label]) => (
+        <label key={key} className="color-field">
+          <input type="color" value={colors[key] ?? "#ffffff"} onChange={(e) => onChange(key, e.target.value)} />
+          <span className="field-label">{label}</span>
+          <code>{colors[key]}</code>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function LookSection({ value, set }: SectionProps) {
   return (
     <>
-      <p className="field-hint">Kolory trafią do grafik, miniatur i napisów.</p>
-      <div className="colors">
-        {Object.entries(COLOR_LABELS).map(([key, label]) => (
-          <label key={key} className="color-field">
-            <input type="color" value={value.colors[key] ?? "#ffffff"}
-              onChange={(e) => set((current) => ({ colors: { ...current.colors, [key]: e.target.value } }))} />
-            <span className="field-label">{label}</span>
-            <code>{value.colors[key]}</code>
-          </label>
-        ))}
-      </div>
+      <p className="field-hint">Kolory trafią do grafik, miniatur i napisów. Logo i fonty dodasz później w Brandingu.</p>
+      <ColorsEditor colors={value.colors}
+        onChange={(key, color) => set((current) => ({ colors: { ...current.colors, [key]: color } }))} />
     </>
   );
 }

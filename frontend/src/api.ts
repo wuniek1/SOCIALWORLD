@@ -1,5 +1,5 @@
 import type {
-  AccountInput, Brand, BrandInput, CostSummary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, Brand, BrandInput, Branding, CostSummary, FontRole, LogoKind, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, VideoRow,
 } from "./types";
 
@@ -21,7 +21,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(path, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: init?.body instanceof FormData ? init.headers : { "Content-Type": "application/json", ...init?.headers },
     });
   } catch {
     throw new ApiError("Brak połączenia ze Studio. Sprawdź, czy okno programu jest otwarte.");
@@ -31,6 +31,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) throw new ApiError(describe(body.detail));
   return body as T;
 }
+
+const upload = (file: File): RequestInit => {
+  const form = new FormData();
+  form.append("file", file);
+  return { method: "PUT", body: form, headers: {} };
+};
 
 const json = (method: string, data?: unknown): RequestInit => ({
   method,
@@ -94,6 +100,16 @@ export const api = {
     request<TopicSettings>(`/api/brands/${id}/topics/settings`, json("PUT", settings)),
   runTopics: (id: string) => request<TopicRun>(`/api/brands/${id}/topics/run`, json("POST")),
   latestTopicRun: (id: string) => request<TopicRun | null>(`/api/brands/${id}/topics/runs/latest`),
+  branding: (id: string) => request<Branding>(`/api/brands/${id}/branding`),
+  saveBranding: (id: string, style: { colors: Record<string, string>; heading_font: string; body_font: string }) =>
+    request<Branding>(`/api/brands/${id}/branding`, json("PUT", style)),
+  uploadLogo: (id: string, kind: LogoKind, file: File) =>
+    request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, upload(file)),
+  deleteLogo: (id: string, kind: LogoKind) => request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, json("DELETE")),
+  logoUrl: (id: string, kind: LogoKind, version: number) => `/api/brands/${id}/branding/logos/${kind}?v=${version}`,
+  uploadFont: (id: string, role: FontRole, file: File) =>
+    request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, upload(file)),
+  deleteFont: (id: string, role: FontRole) => request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, json("DELETE")),
   costs: (month: string) => request<CostSummary>(`/api/costs?month=${month}`),
   prices: () => request<PriceList>("/api/costs/prices"),
   setPrice: (key: string, usd: number | null) =>

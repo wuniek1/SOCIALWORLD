@@ -1,0 +1,103 @@
+"""Branding marki: kolory, logo i fonty."""
+
+from fastapi import APIRouter, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from studio.api.deps import BrandDep, SessionDep
+from studio.models import now
+from studio.schemas import COLOR_KEYS, HEX_COLOR
+from studio.services import branding
+from studio.services.branding import BrandingError
+
+router = APIRouter(prefix="/api/brands/{brand_id}/branding", tags=["branding"])
+
+
+class StyleIn(BaseModel):
+    colors: dict[str, str]
+    heading_font: str = Field(default="", max_length=60)
+    body_font: str = Field(default="", max_length=60)
+
+
+def _data(request: Request):
+    return request.app.state.settings.data_dir
+
+
+def _view(request: Request, session: SessionDep, brand) -> dict:
+    return branding.view(_data(request), brand, branding.kit_of(session, brand.id))
+
+
+async def _read(file: UploadFile, limit: int) -> bytes:
+    content = await file.read(limit + 1)
+    if len(content) > limit:
+        raise HTTPException(413, f"Plik jest za duży. Najwięcej {limit // (1024 * 1024)} MB.")
+    return content
+
+
+@router.get("")
+def get_branding(brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _view(request, session, brand)
+
+
+@router.put("")
+def save_style(data: StyleIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    if set(data.colors) - COLOR_KEYS or not all(HEX_COLOR.match(color) for color in data.colors.values()):
+        raise HTTPException(422, "Kolor musi mieć postać #RRGGBB.")
+    kit = branding.kit_of(session, brand.id)
+    try:
+        branding.set_fonts(kit, data.heading_font.strip(), data.body_font.strip())
+    except BrandingError as error:
+        raise HTTPException(422, str(error)) from error
+    brand.colors = data.colors
+    brand.updated_at = now()
+    session.add_all([brand, kit])
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.put("/logos/{kind}")
+async def upload_logo(kind: str, file: UploadFile, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    try:
+        branding.save_logo(_data(request), brand.id, kind, await _read(file, branding.MAX_LOGO_BYTES))
+    except BrandingError as error:
+        raise HTTPException(422, str(error)) from error
+    return _view(request, session, brand)
+
+
+@router.get("/logos/{kind}")
+def logo(kind: str, brand: BrandDep, request: Request) -> FileResponse:
+    path = branding.logo_path(_data(request), brand.id, kind) if kind in branding.LOGOS else None
+    if not path:
+        raise HTTPException(404, "Tej wersji logo nie wgrano.")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
+@router.delete("/logos/{kind}")
+def delete_logo(kind: str, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    if kind not in branding.LOGOS:
+        raise HTTPException(404, "Nie ma takiej wersji logo.")
+    branding.remove_logo(_data(request), brand.id, kind)
+    return _view(request, session, brand)
+
+
+@router.put("/fonts/{role}")
+async def upload_font(role: str, file: UploadFile, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    kit = branding.kit_of(session, brand.id)
+    try:
+        branding.save_font(_data(request), kit, role, file.filename or "", await _read(file, branding.MAX_FONT_BYTES))
+    except BrandingError as error:
+        raise HTTPException(422, str(error)) from error
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.delete("/fonts/{role}")
+def delete_font(role: str, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    if role not in branding.FONT_ROLES:
+        raise HTTPException(404, "Nie ma takiej roli fontu.")
+    kit = branding.kit_of(session, brand.id)
+    branding.remove_font(_data(request), kit, role)
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)

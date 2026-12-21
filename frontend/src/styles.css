@@ -190,7 +190,7 @@ input::placeholder, textarea::placeholder { color: #6b7783; }
 .facts div:first-child { border-top: 0; }
 .facts dt { font-weight: 700; color: var(--muted); }
 .facts dd { margin: 0; }
-.swatches { display: flex; gap: 0.5rem; }
+.swatches { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .swatch { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); }
 
 /* Zespół i pamięć */
@@ -347,6 +347,18 @@ td a { font-weight: 600; }
 .cost-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 2rem; }
 .price-input { width: 7rem; text-align: right; min-height: 44px; }
 .price-actions { display: flex; gap: 0.25rem; flex-wrap: wrap; }
-.price-ok, .price-error { margin: 0.25rem 0 0; font-size: 0.95rem; }
-.price-ok { color: var(--ok); }
-.price-error { color: var(--error); }
+.status-ok, .status-error { margin: 0.25rem 0 0; font-size: 0.95rem; }
+.status-ok { color: var(--ok); }
+.status-error { color: var(--error); }
+
+.logo-grid, .font-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; align-items: start; }
+.logo-card h3, .font-file h3 { margin: 0 0 0.25rem; }
+.logo-preview { height: 120px; margin: 0.75rem 0; border: 1px dashed var(--line); border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center; padding: 0.75rem;
+  background: repeating-conic-gradient(#f1efe9 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px; }
+.logo-preview-dark { background: #1d2733; border-color: #1d2733; }
+.logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.font-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 1.5rem; }
+.font-grid select { min-height: 44px; font-size: 1rem; width: 100%; }
+.font-own { margin: 0.4rem 0; font-weight: 600; }
+.save-row { align-items: center; margin: 1rem 0 0.5rem; }

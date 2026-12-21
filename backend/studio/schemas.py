@@ -9,6 +9,7 @@ from studio.catalog.process import FORMAT_KEYS, LANGUAGE_KEYS, PLATFORM_KEYS, TO
 from studio.catalog.skills import SKILLS_BY_KEY
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+COLOR_KEYS = {"primary", "secondary", "accent"}
 
 
 def _only_known(values: list[str], known: set[str], label: str) -> list[str]:
@@ -53,9 +54,8 @@ class BrandIn(BaseModel):
     @field_validator("colors")
     @classmethod
     def _colors(cls, value: dict[str, str]) -> dict[str, str]:
-        allowed = {"primary", "secondary", "accent"}
         for key, color in value.items():
-            if key not in allowed or not HEX_COLOR.match(color):
+            if key not in COLOR_KEYS or not HEX_COLOR.match(color):
                 raise ValueError("Kolor musi mieć postać #RRGGBB")
         return value
 

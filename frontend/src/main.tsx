@@ -6,6 +6,7 @@ import { BrandLayout, PlainLayout } from "./components/Layout";
 import { AnalysisPage } from "./pages/AnalysisPage";
 import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
+import { BrandingPage } from "./pages/BrandingPage";
 import { CostsPage } from "./pages/CostsPage";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
@@ -34,6 +35,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="tematy" element={<TopicsPage />} />
             <Route path="produkcja" element={<PlannedStep stepKey="production" />} />
             <Route path="publikacja" element={<PlannedStep stepKey="publishing" />} />
+            <Route path="branding" element={<BrandingPage />} />
             <Route path="konta" element={<MyAccountsPage />} />
             <Route path="zespol" element={<TeamPage />} />
             <Route path="pamiec" element={<MemoryPage />} />

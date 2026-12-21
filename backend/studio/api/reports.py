@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.models import ChangeLog, Report, now
-from studio.services import analysis_report, costs, diagnostics, pdf
+from studio.services import analysis_report, branding, costs, diagnostics, pdf
 from studio.services.claude import ClaudeClient, ClaudeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/reports", tags=["reports"])
@@ -55,7 +55,8 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request, box: S
     session.add(report)
     session.flush()
     report.pdf_file = f"reports/{brand.id}-{report.id}.pdf"
-    pdf.render(request.app.state.settings.data_dir / report.pdf_file, brand, content, data, local)
+    data_dir = request.app.state.settings.data_dir
+    pdf.render(data_dir / report.pdf_file, brand, content, data, local, logo=branding.logo_path(data_dir, brand.id, "main"))
     session.add(ChangeLog(brand_id=brand.id, area="reports", summary=report.title))
     session.commit()
     session.refresh(report)

@@ -206,3 +206,12 @@ export type CostSummary = {
 };
 export type PriceRow = { key: string; label: string; unit: string; default: number; usd: number; changed: boolean };
 export type PriceList = { checked_on: string; prices: PriceRow[] };
+
+export type LogoKind = "main" | "dark" | "icon";
+export type FontRole = "heading" | "body";
+export type Branding = {
+  colors: Record<string, string>;
+  logos: { kind: LogoKind; label: string; present: boolean }[];
+  fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
+  font_choices: string[];
+};

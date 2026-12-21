@@ -3,7 +3,7 @@ import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import {
-  AudienceSection, BasicsSection, ChannelsSection, LookSection, VoiceSection, applyChange, missingFor, type BrandChange,
+  AudienceSection, BasicsSection, ChannelsSection, VoiceSection, applyChange, missingFor, type BrandChange,
 } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
 import { Button, ErrorNotice, PageHeader } from "../components/ui";
@@ -55,11 +55,12 @@ function BrandSummary({ brand, onEdit }: { brand: Brand; onEdit: () => void }) {
             <div key={label}><dt>{label}</dt><dd>{text}</dd></div>
           ))}
           <div>
-            <dt>Kolory</dt>
+            <dt>Wygląd</dt>
             <dd className="swatches">
               {Object.entries(brand.colors).map(([key, color]) => (
                 <span key={key} className="swatch" style={{ background: color }} title={color} />
               ))}
+              <Link to="../branding">Kolory, logo i fonty w Brandingu</Link>
             </dd>
           </div>
         </dl>
@@ -82,7 +83,6 @@ const EDIT_SECTIONS = [
   { key: "basics", title: "Podstawy", Section: BasicsSection },
   { key: "audience", title: "Odbiorcy i rynek", Section: AudienceSection },
   { key: "voice", title: "Głos marki", Section: VoiceSection },
-  { key: "look", title: "Wygląd", Section: LookSection },
   { key: "channels", title: "Co i gdzie publikujesz", Section: ChannelsSection },
 ];
 

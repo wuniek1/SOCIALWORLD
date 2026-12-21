@@ -233,7 +233,7 @@ function PriceEditor({ price, onSaved }: { price: PriceRow; onSaved: (list: Pric
         <input className="price-input" inputMode="decimal" value={value} aria-label={`Cena: ${price.label}`}
           onChange={(e) => { setValue(e.target.value); setMessage({ text: "", error: false }); }}
           onKeyDown={(e) => e.key === "Enter" && save(amount)} />
-        {message.text && <p className={message.error ? "price-error" : "price-ok"} role="status">{message.text}</p>}
+        {message.text && <p className={message.error ? "status-error" : "status-ok"} role="status">{message.text}</p>}
       </td>
       <td className="price-actions">
         <Button variant="secondary" disabled={busy || amount === price.usd} onClick={() => save(amount)}>Zapisz</Button>

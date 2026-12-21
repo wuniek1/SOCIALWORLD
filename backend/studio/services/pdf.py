@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from PIL import Image as PILImage
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -11,7 +12,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from studio.models import Brand
 from studio.services.analysis_report import ReportContent
@@ -78,12 +79,21 @@ def _highlight(label: str, text: str, s: dict, color: colors.Color, width: float
     return box
 
 
-def render(path: Path, brand: Brand, content: ReportContent, data: dict, created: datetime) -> None:
+def _logo(path: Path, height: float = 16 * mm, max_width: float = 70 * mm) -> Image:
+    with PILImage.open(path) as picture:
+        ratio = picture.width / picture.height
+    width = min(height * ratio, max_width)
+    return Image(str(path), width=width, height=width / ratio, hAlign="LEFT")
+
+
+def render(path: Path, brand: Brand, content: ReportContent, data: dict, created: datetime,
+           logo: Path | None = None) -> None:
     _register_fonts()
     accent = colors.HexColor(brand.colors.get("primary", "#0f5f57"))
     s = _styles(accent)
     width = A4[0] - 36 * mm
-    story = [
+    story = [_logo(logo), Spacer(1, 6)] if logo else []
+    story += [
         Paragraph(_text(f"RAPORT Z ANALIZY · {created:%d.%m.%Y}"), s["kicker"]),
         Paragraph(_text(brand.name), s["title"]),
         Paragraph(_text(brand.niche), s["muted"]),

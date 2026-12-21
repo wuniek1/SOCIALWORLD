@@ -1,0 +1,187 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useOutletContext } from "react-router-dom";
+import { api } from "../api";
+import { ColorsEditor } from "../components/BrandSections";
+import type { BrandContext } from "../components/Layout";
+import { Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
+import { useLoad } from "../useLoad";
+import type { Branding, FontRole, LogoKind } from "../types";
+
+const LOGO_HINTS: Record<LogoKind, string> = {
+  main: "Do raportów PDF, grafik i miniatur.",
+  dark: "Jasna wersja na ciemne zdjęcia i tła.",
+  icon: "Sam znak, do awatarów i małych miejsc.",
+};
+
+export function BrandingPage() {
+  const { brand, reload } = useOutletContext<BrandContext>();
+  const { data, setData, error } = useLoad(() => api.branding(brand.id), [brand.id]);
+
+  if (error) return <ErrorNotice message={error} />;
+  if (!data) return <Loading />;
+
+  return (
+    <>
+      <PageHeader title="Branding"
+        lead="Logo, kolory i fonty marki. Agenci dostają kolory i fonty razem z Brand DNA, a logo trafia na raporty PDF i do produkcji." />
+      <section>
+        <h2 className="section-title">Logo</h2>
+        <div className="logo-grid">
+          {data.logos.map((logo) => (
+            <LogoCard key={logo.kind} brandId={brand.id} kind={logo.kind} label={logo.label} present={logo.present}
+              onChange={setData} />
+          ))}
+        </div>
+      </section>
+      <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
+      <section>
+        <h2 className="section-title">Własne pliki fontów</h2>
+        <p className="muted">Masz font, którego nie ma na liście? Wgraj plik TTF albo OTF. Zastąpi wybór z listy.</p>
+        <div className="font-files">
+          {data.fonts.map((font) => (
+            <FontFile key={font.role} brandId={brand.id} role={font.role} label={font.label}
+              name={font.own_file ? font.name : ""} onChange={setData} />
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+type LogoProps = { brandId: string; kind: LogoKind; label: string; present: boolean; onChange: (b: Branding) => void };
+
+function LogoCard({ brandId, kind, label, present, onChange }: LogoProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const [version, setVersion] = useState(Date.now);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(action: () => Promise<Branding>) {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await action());
+      setVersion(Date.now());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <article className="card logo-card">
+      <h3>{label}</h3>
+      <p className="muted">{LOGO_HINTS[kind]}</p>
+      <div className={`logo-preview${kind === "dark" ? " logo-preview-dark" : ""}`}>
+        {present ? <img src={api.logoUrl(brandId, kind, version)} alt={label} /> : <span className="muted">Brak pliku</span>}
+      </div>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden
+        onChange={(e) => { const file = e.target.files?.[0]; if (file) run(() => api.uploadLogo(brandId, kind, file)); }} />
+      <div className="row">
+        <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? "Wgrywam…" : present ? "Zmień plik" : "Wgraj plik"}
+        </Button>
+        {present && <Button variant="quiet" disabled={busy} onClick={() => run(() => api.deleteLogo(brandId, kind))}>Usuń</Button>}
+      </div>
+      {error && <ErrorNotice message={error} />}
+    </article>
+  );
+}
+
+type StyleProps = { brandId: string; branding: Branding; onSaved: (b: Branding) => Promise<void> };
+
+function StyleForm({ brandId, branding, onSaved }: StyleProps) {
+  const fontOf = (role: FontRole) => branding.fonts.find((f) => f.role === role)!;
+  const [colors, setColors] = useState(branding.colors);
+  const [heading, setHeading] = useState(fontOf("heading").name);
+  const [body, setBody] = useState(fontOf("body").name);
+  const [message, setMessage] = useState({ text: "", error: false });
+  const [busy, setBusy] = useState(false);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await onSaved(await api.saveBranding(brandId, { colors, heading_font: heading, body_font: body }));
+      setMessage({ text: "Zapisano", error: false });
+    } catch (e) {
+      setMessage({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const select = (role: FontRole, value: string, set: (name: string) => void) => {
+    const font = fontOf(role);
+    return (
+      <label className="field">
+        <span className="field-label">{font.label}</span>
+        {font.own_file ? <p className="font-own">{font.name} <span className="muted">(własny plik)</span></p> : (
+          <select value={value} onChange={(e) => { set(e.target.value); setMessage({ text: "", error: false }); }}>
+            <option value="">Nie wybrano</option>
+            {branding.font_choices.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        )}
+      </label>
+    );
+  };
+
+  return (
+    <form onSubmit={save}>
+      <h2 className="section-title">Kolory</h2>
+      <ColorsEditor colors={colors} onChange={(key, color) => {
+        setColors((current) => ({ ...current, [key]: color }));
+        setMessage({ text: "", error: false });
+      }} />
+      <h2 className="section-title">Fonty</h2>
+      <p className="muted">Darmowe fonty z polskimi znakami. Agenci użyją ich w projektach grafik i miniatur.</p>
+      <div className="font-grid">
+        {select("heading", heading, setHeading)}
+        {select("body", body, setBody)}
+      </div>
+      <div className="row save-row">
+        <Button type="submit" disabled={busy}>{busy ? "Zapisuję…" : "Zapisz kolory i fonty"}</Button>
+        {message.text && <span className={message.error ? "status-error" : "status-ok"} role="status">{message.text}</span>}
+      </div>
+    </form>
+  );
+}
+
+type FontProps = { brandId: string; role: FontRole; label: string; name: string; onChange: (b: Branding) => void };
+
+function FontFile({ brandId, role, label, name, onChange }: FontProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(action: () => Promise<Branding>) {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await action());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <div className="card font-file">
+      <h3>{label}</h3>
+      <p>{name || <span className="muted">Font z listy</span>}</p>
+      <input ref={input} type="file" accept=".ttf,.otf" hidden
+        onChange={(e) => { const file = e.target.files?.[0]; if (file) run(() => api.uploadFont(brandId, role, file)); }} />
+      <div className="row">
+        <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? "Wgrywam…" : name ? "Zmień plik" : "Wgraj plik fontu"}
+        </Button>
+        {name && <Button variant="quiet" disabled={busy} onClick={() => run(() => api.deleteFont(brandId, role))}>Usuń</Button>}
+      </div>
+      {error && <ErrorNotice message={error} />}
+    </div>
+  );
+}
