@@ -356,3 +356,35 @@ def test_brand_voice_settings_reach_the_narrator_and_preview(studio, url, brand)
 
 def test_voice_preview_needs_elevenlabs(client, brand):
     assert client.post(f"/api/brands/{brand['id']}/branding/voice-preview", json={}).status_code == 409
+
+
+def test_reel_pacing_cuts_and_screen_text(studio, url, brand, tmp_path):
+    from studio.services.production import draft_prompt
+    from studio.services.video import _titles
+
+    assert montage.cut_points(1.5) == [(0.0, 1.5, 1.0)]
+    assert [zoom for _, _, zoom in montage.cut_points(4.0)] == [1.0, montage.PUNCH_IN]
+    assert montage.cut_points(5.4)[-1][1] == 5.4
+
+    item_class = type("Item", (), {"content": {"script": [{"on_screen": "Kwaśne espresso?"}, {"on_screen": ""}]}})
+    titles = _titles(item_class(), [{"index": 0, "duration": 1.5}, {"index": 1, "duration": 3.0, "on_screen": "Mielenie"}])
+    assert [(t.text, t.start, t.end, t.hook) for t in titles] == [("Kwaśne espresso?", 0.0, 1.5, True),
+                                                                  ("Mielenie", 1.5, 4.5, False)]
+    track = montage._title_track(titles, 1080, None, False, "#E0A84B", 6.0, tmp_path).read_text()
+    durations = [float(line.split()[1]) for line in track.splitlines() if line.startswith("duration")]
+    assert sum(durations) == pytest.approx(6.0)
+    sizes = {montage.title_image(text, 1080, None, hook, False, "").size for text, hook in [("A", True), ("B", False)]}
+    assert len(sizes) == 1  # jeden rozmiar klatek: wymóg ścieżki concat
+
+    client = studio
+    item = project(client, url)
+    from sqlmodel import Session as DbSession
+
+    from studio.models import ProductionItem
+    with DbSession(client.app.state.engine) as session:
+        prompt = draft_prompt(session, session.get(ProductionItem, item["id"]))
+    assert "scena 1 to hak – najwyżej 1,5 s" in prompt
+    tuning = client.get(f"/api/brands/{brand['id']}/branding").json()["tuning"]
+    assert tuning["screen_text"] is True and tuning["punch_cuts"] is True
+    client.put(f"/api/brands/{brand['id']}/branding/tuning", json={**tuning, "screen_text": False, "punch_cuts": False})
+    assert client.post(f"{url}/{item['id']}/video").json()["video"]["ready"]

@@ -16,7 +16,11 @@ FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FPS = 30
 MUSIC_VOLUME = 0.12  # muzyka pod lektorem: wyraźnie ciszej niż głos
 TARGET_LOUDNESS = -14  # LUFS, poziom zalecany przez serwisy wideo
-DEFAULT_ACCENT = (255, 214, 10, 255)  # podświetlenie słowa, gdy marka nie ma koloru akcentu
+DEFAULT_ACCENT = (255, 214, 10, 255)
+TITLE_SIZE = 0.064  # tekst na ekranie sceny względem szerokości kadru
+CUT_AFTER = 2.6  # od tej długości scena dostaje cięcia z przybliżeniem
+CUT_EVERY = 1.8
+PUNCH_IN = 1.14  # podświetlenie słowa, gdy marka nie ma koloru akcentu
 
 
 class MontageError(Exception):
@@ -32,6 +36,16 @@ class Shot:
     path: Path
     still: bool  # zdjęcie albo grafika: obraz stoi przez cały czas ujęcia
     duration: float
+
+
+@dataclass(frozen=True)
+class Title:
+    """Tekst na ekranie sceny; hook: pierwsza scena, większy tekst z akcentem marki."""
+
+    text: str
+    start: float
+    end: float
+    hook: bool = False
 
 
 @dataclass(frozen=True)
@@ -183,7 +197,71 @@ def _caption_track(captions: list[Caption], width: int, font_path: Path | None, 
             position = max(position, end)
     if position < total:
         segments.append((blank, total - position))
-    listing = workdir / "napisy.txt"
+    return _concat_list(segments, blank, workdir / "napisy.txt")
+
+
+def cut_points(duration: float) -> list[tuple[float, float, float]]:
+    """Cięcia z przybliżeniem w dłuższej scenie: (początek, koniec, przybliżenie). Krótka scena zostaje w całości;
+    dłuższa co ok. 1,8 s przeskakuje między pełnym kadrem a przybliżonym, jak w montażu rolek."""
+    if duration < CUT_AFTER:
+        return [(0.0, duration, 1.0)]
+    parts = max(2, round(duration / CUT_EVERY))
+    step = duration / parts
+    return [(round(i * step, 3), round(duration if i == parts - 1 else (i + 1) * step, 3),
+             PUNCH_IN if i % 2 else 1.0) for i in range(parts)]
+
+
+def title_image(text: str, width: int, font_path: Path | None, hook: bool, upper: bool,
+                accent: str) -> Image.Image:
+    """Tekst na ekranie sceny (hasło u góry kadru); hak w pierwszej scenie jest większy, z akcentem marki."""
+    size = round(width * (TITLE_SIZE * 1.25 if hook else TITLE_SIZE))
+    font = _font(font_path, size)
+    text = text.upper() if upper else text
+    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    words, lines = text.split(), [""]
+    for word in words:
+        candidate = f"{lines[-1]} {word}".strip()
+        if lines[-1] and probe.textlength(candidate, font=font) > width * TEXT_AREA:
+            lines.append(word)
+        else:
+            lines[-1] = candidate
+    stroke, line_height = max(4, size // 9), round(size * 1.2)
+    bar = max(6, size // 9) if hook else 0
+    # Jedno płótno dla wszystkich scen (rozmiar haka): klatki ścieżki concat muszą mieć ten sam rozmiar.
+    biggest = round(width * TITLE_SIZE * 1.25)
+    image = Image.new("RGBA", (width, round(biggest * 1.2) * 2 + max(4, biggest // 9) * 2 + max(6, biggest // 9) * 3),
+                      (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    for row, line in enumerate(lines[:2]):
+        draw.text((width * TEXT_CENTER, stroke + row * line_height), line, font=font, anchor="ma",
+                  fill=(255, 255, 255, 255), stroke_width=stroke, stroke_fill=(10, 12, 16, 255))
+    if hook and words:
+        y = stroke * 2 + line_height * min(len(lines), 2) + bar
+        draw.rectangle((width * TEXT_CENTER - width * 0.06, y, width * TEXT_CENTER + width * 0.06, y + bar),
+                       fill=_rgb(accent, DEFAULT_ACCENT))
+    return image
+
+
+def _title_track(titles: list[Title], width: int, font_path: Path | None, upper: bool, accent: str,
+                 total: float, workdir: Path) -> Path:
+    blank = workdir / "haslo-puste.png"
+    title_image("", width, font_path, False, upper, accent).save(blank)
+    segments: list[tuple[Path, float]] = []
+    position = 0.0
+    for number, title in enumerate(titles):
+        if title.start > position:
+            segments.append((blank, title.start - position))
+        png = workdir / f"haslo-{number}.png"
+        title_image(title.text, width, font_path, title.hook, upper, accent).save(png)
+        segments.append((png, title.end - max(title.start, position)))
+        position = max(position, title.end)
+    if position < total:
+        segments.append((blank, total - position))
+    return _concat_list(segments, blank, workdir / "hasla.txt")
+
+
+def _concat_list(segments: list[tuple[Path, float]], blank: Path, listing: Path) -> Path:
+    """Lista obrazów z czasami dla wejścia concat ffmpeg (ostatni plik powtórzony, jak wymaga concat)."""
     lines = [f"file '{path.as_posix()}'\nduration {duration:.3f}" for path, duration in segments if duration > 0.001]
     last = segments[-1][0] if segments else blank
     listing.write_text("\n".join([*lines, f"file '{last.as_posix()}'"]) + "\n", encoding="utf-8")
@@ -192,24 +270,41 @@ def _caption_track(captions: list[Caption], width: int, font_path: Path | None, 
 
 def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],
              caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "",
-             panel: str = "", style: CaptionStyle = CAPTION_STYLES[DEFAULT_CAPTION_STYLE]) -> float:
+             panel: str = "", style: CaptionStyle = CAPTION_STYLES[DEFAULT_CAPTION_STYLE],
+             titles: list[Title] | None = None, cuts: bool = True, title_upper: bool = False) -> float:
     """Składa MP4 i zwraca jego długość w sekundach."""
     width, height = size
     total = round(sum(shot.duration for shot in shots), 3)
     inputs: list[str] = []
     filters: list[str] = []
+    parts: list[str] = []
     for index, shot in enumerate(shots):
         if shot.still:
             inputs += ["-loop", "1", "-t", f"{shot.duration:.3f}", "-i", str(shot.path)]
         else:
             inputs += ["-i", str(shot.path)]
+        pieces = cut_points(shot.duration) if cuts else [(0.0, shot.duration, 1.0)]
         filters.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
             f"fps={FPS},setsar=1,tpad=stop_mode=clone:stop_duration={shot.duration:.3f},"
-            f"trim=duration={shot.duration:.3f},setpts=PTS-STARTPTS[v{index}]")
-    filters.append("".join(f"[v{i}]" for i in range(len(shots))) + f"concat=n={len(shots)}:v=1:a=0[base]")
+            f"trim=duration={shot.duration:.3f},setpts=PTS-STARTPTS"
+            + (f",split={len(pieces)}" + "".join(f"[s{index}_{k}]" for k in range(len(pieces)))
+               if len(pieces) > 1 else f"[s{index}_0]"))
+        for k, (start, end, zoom) in enumerate(pieces):
+            crop = f",scale={round(width * zoom / 2) * 2}:-2,crop={width}:{height},setsar=1" if zoom != 1.0 else ""
+            filters.append(f"[s{index}_{k}]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS{crop}"
+                           f"[v{index}_{k}]")
+            parts.append(f"[v{index}_{k}]")
+    filters.append("".join(parts) + f"concat=n={len(parts)}:v=1:a=0[base]")
 
     stream, position = "base", len(shots)
+    if titles:
+        inputs += ["-f", "concat", "-safe", "0", "-i", str(_title_track(titles, width, caption_font, title_upper,
+                                                                          accent, total, workdir))]
+        filters.append(f"[{position}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[titles]")
+        title_y = round(height * (0.15 if height > width else 0.07))
+        filters.append(f"[{stream}][titles]overlay=x=0:y={title_y}:eof_action=pass[withtitles]")
+        stream, position = "withtitles", position + 1
     if captions:
         caption_y = round(height * (0.62 if height > width else 0.78))
         inputs += ["-f", "concat", "-safe", "0", "-i", str(_caption_track(

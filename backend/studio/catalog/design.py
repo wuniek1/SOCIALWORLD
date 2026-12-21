@@ -14,6 +14,8 @@ class Tuning(BaseModel):
     caption_scale: float = Field(default=1.0, ge=0.8, le=1.3)  # wielkość napisów w rolkach
     caption_case: Case = "auto"
     motion_speed: float = Field(default=1.0, ge=0.6, le=1.6)  # tempo animacji grafik
+    screen_text: bool = True  # tekst na ekranie scen rolki (hasło u góry kadru, hak w pierwszej scenie)
+    punch_cuts: bool = True  # cięcia z przybliżeniem w dłuższych scenach rolki
 
 
 def uppercase(case: Case, default: bool) -> bool:

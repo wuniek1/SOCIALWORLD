@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
+from studio.catalog.design import uppercase
 from studio.models import Brand, ProductionItem, ProductionVideo, now
 from studio.services import (
     branding,
@@ -295,6 +296,12 @@ Dla każdej sceny:
   bez napisów, liter i logo w kadrze; bez rozpoznawalnych osób publicznych; bez twarzy dzieci;
 - material_id: id nagrania albo zdjęcia z biblioteki marki, jeśli naprawdę pasuje do sceny (wtedy Studio użyje go
   zamiast klipu AI); w innym razie puste.
+Rytm i hak:
+- scena 1 zatrzymuje kciuk: najmocniejszy, najbardziej zaskakujący kadr rolki, zbliżenie albo wyraźny ruch od
+  pierwszej klatki (bez spokojnego wprowadzenia, bez pustego tła);
+- kolejne ujęcia zmieniają plan (zbliżenie, plan średni, detal) i kierunek ruchu kamery, żeby rolka miała tempo;
+- górna część kadru (ok. 25%) i środek dolnej połowy bez kluczowych elementów: tam Studio stawia tekst na ekranie
+  i napisy.
 music: krótki opis instrumentalnej muzyki po angielsku (nastrój, tempo, instrumenty) pasującej do marki i rolki.
 
 Scenariusz:
@@ -322,6 +329,7 @@ def plan_video(session: Session, brand: Brand, item: ProductionItem, director: l
         shot = form.shots[index] if index < len(form.shots) else form.shots[-1]
         material = shot.material_id if shot.material_id in known else None
         scenes.append({"index": index, "voice": str(part.get("voice", "")).strip(), "visual": shot.visual,
+                       "on_screen": str(part.get("on_screen", "")).strip(),
                        "source": "material" if material else "ai", "material_id": material,
                        "duration": 0.0, "clip_file": "", "status": "pending", "error": ""})
     return {"scenes": scenes, "music": form.music}
@@ -504,8 +512,10 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
         else:
             shots.append(montage.Shot(base / clip, False, scene["duration"]))
     kit = branding.kit_of(session, brand.id)
-    style = montage.caption_style(kit.caption_style, branding.tuning_of(kit))
+    tuning = branding.tuning_of(kit)
+    style = montage.caption_style(kit.caption_style, tuning)
     captions = montage.chunk_words(words_of(video.plan), style)
+    titles = _titles(item, video.plan["scenes"]) if tuning.screen_text else []
     font = branding.folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
     logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
     work = base / "montaz"
@@ -516,13 +526,27 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
     video.duration = montage.assemble(shots, size, base / video.voice_file,
                                       base / video.music_file if video.music_file else None, captions, font, logo,
                                       work, base / name, accent=brand.colors.get("accent", ""),
-                                      panel=brand.colors.get("primary", ""), style=style)
+                                      panel=brand.colors.get("primary", ""), style=style, titles=titles,
+                                      cuts=tuning.punch_cuts, title_upper=uppercase(tuning.headline_case, False))
     for old in base.glob("rolka-*.mp4"):
         if old.name != name:
             old.unlink()
     video.video_file = name
     shutil.rmtree(work, ignore_errors=True)
     _save(session, video)
+
+
+def _titles(item: ProductionItem, scenes: list[dict]) -> list[montage.Title]:
+    """Tekst na ekranie każdej sceny (z planu, a w planach sprzed 0.29.0 ze scenariusza); pierwsza scena to hak."""
+    script = item.content.get("script", [])
+    titles, position = [], 0.0
+    for scene in scenes:
+        index = scene["index"]
+        text = scene.get("on_screen") or (str(script[index].get("on_screen", "")) if index < len(script) else "")
+        if text.strip():
+            titles.append(montage.Title(text.strip(), position, position + scene["duration"], hook=index == 0))
+        position += scene["duration"]
+    return titles
 
 
 def remove_all(session: Session, item: ProductionItem) -> None:

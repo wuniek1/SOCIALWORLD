@@ -229,6 +229,8 @@ export type Tuning = {
   caption_scale: number;
   caption_case: TextCase;
   motion_speed: number;
+  screen_text: boolean;
+  punch_cuts: boolean;
 };
 export type DesignProposal = {
   graphic_layout: string;

@@ -522,3 +522,4 @@ td a { font-weight: 600; }
 .voice-settings h3 { margin: 0; }
 .voice-settings audio { width: 100%; max-width: 420px; }
 .checkbox { display: flex; gap: 0.5rem; align-items: center; }
+.tuning-toggles { display: grid; gap: 0.35rem; margin-bottom: 0.75rem; }

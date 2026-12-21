@@ -177,10 +177,22 @@ def _assets(session: Session, brand_id: str) -> str:
     return "\n".join(lines)
 
 
+PACING = {
+    "short_video": (
+        "Rytm krótkiego wideo: scena 1 to hak – najwyżej 1,5 s mówienia (do 8 słów): mocna teza, pytanie, liczba albo "
+        "zaskoczenie, bez powitań i przedstawiania się; jej on_screen to skrót haka (do 6 słów). Kolejne sceny po 2–4 s "
+        "(do 12 słów lektora), każda z on_screen (2–6 słów: hasło sceny, nie powtórzenie lektora). Całość 20–45 s, "
+        "ostatnia scena z CTA."),
+    "long_video": (
+        "Rytm długiego wideo: pierwsze 5 s to hak (obietnica wartości filmu albo pytanie), bez długich powitań; "
+        "on_screen tylko przy ważnych momentach (2–6 słów)."),
+}
+
+
 def draft_prompt(session: Session, item: ProductionItem) -> str:
     video = item.format in VIDEO
     shape = ("script: sceny po kolei (czas, co widać, co mówi lektor albo osoba w kadrze, tekst na ekranie); "
-             "slides zostaw puste." if video else
+             f"slides zostaw puste. {PACING[item.format]}" if video else
              "slides: slajdy karuzeli albo jeden slajd grafiki (nagłówek i krótki tekst); script zostaw puste.")
     lines = [
         f"Przygotuj tekst materiału: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.",

@@ -390,10 +390,13 @@ const TUNING_LABELS: Record<keyof Tuning, string> = {
   caption_scale: "Wielkość napisów w rolkach",
   caption_case: "Napisy w rolkach",
   motion_speed: "Tempo animacji grafik",
+  screen_text: "Tekst na ekranie scen rolki",
+  punch_cuts: "Cięcia z przybliżeniem w dłuższych scenach",
 };
 const CASES: Record<TextCase, string> = { auto: "jak w stylu", upper: "WERSALIKI", normal: "zwykła pisownia" };
 const DEFAULT_TUNING: Tuning = {
   text_scale: 1, headline_case: "auto", shade: 1, caption_scale: 1, caption_case: "auto", motion_speed: 1,
+  screen_text: true, punch_cuts: true,
 };
 
 function tuningSummary(tuning: Tuning): string[] {
@@ -401,7 +404,9 @@ function tuningSummary(tuning: Tuning): string[] {
     .filter((key) => tuning[key] !== DEFAULT_TUNING[key])
     .map((key) => {
       const value = tuning[key];
-      return `${TUNING_LABELS[key]}: ${typeof value === "number" ? `${Math.round(value * 100)}%` : CASES[value]}`;
+      const shown = typeof value === "boolean" ? (value ? "tak" : "nie")
+        : typeof value === "number" ? `${Math.round(value * 100)}%` : CASES[value];
+      return `${TUNING_LABELS[key]}: ${shown}`;
     });
 }
 
@@ -507,6 +512,18 @@ function TuningForm({ brandId, tuning, onChange }: { brandId: string; tuning: Tu
         {slider("caption_scale", 0.8, 1.3)}
         {caseSelect("caption_case")}
         {slider("motion_speed", 0.6, 1.6)}
+      </div>
+      <div className="tuning-toggles">
+        {(["screen_text", "punch_cuts"] as const).map((key) => (
+          <label key={key} className="checkbox">
+            <input type="checkbox" checked={draft[key]} onChange={(e) => set({ [key]: e.target.checked })} />
+            {TUNING_LABELS[key]}
+          </label>
+        ))}
+        <p className="field-hint">
+          Tekst na ekranie: hasło każdej sceny u góry kadru, a w pierwszej scenie większy hak z akcentem marki.
+          Cięcia: sceny dłuższe niż ok. 2,5 s co ok. 1,8 s przeskakują na przybliżony kadr, bez nowych klipów.
+        </p>
       </div>
       <div className="row">
         <Button disabled={!changed} onClick={() => save(draft)}>Zapisz dostrojenie</Button>

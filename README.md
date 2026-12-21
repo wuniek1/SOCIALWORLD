@@ -1,4 +1,4 @@
-# AI Brand Studio 0.28.0
+# AI Brand Studio 0.29.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.28.0
+## Co działa w 0.29.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -75,6 +75,11 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   stylem marki i spójność, czytelność tekstu, błędy AI, kompozycję. Uwagi wskazują numer grafiki lub sceny; gdy
   problem dotyczy samego obrazu, „Popraw tło” albo „Popraw ujęcie” generuje go od nowa z opisem od GPT (ujęcie
   z wyceną). Po zmianie materiału ocena jest oznaczona jako nieaktualna. Wymaga OpenAI; koszt w Kosztach.
+- Hak i tempo rolek: Scenarzysta pisze krótkie wideo według rytmu (scena 1 to hak do 1,5 s i 8 słów, bez powitań;
+  kolejne sceny 2–4 s, każda z tekstem na ekranie; całość 20–45 s, na końcu CTA), a Reżyser wideo daje w scenie 1
+  najmocniejszy kadr z ruchem od pierwszej klatki i zmienia plany między ujęciami. Montaż: tekst na ekranie każdej
+  sceny u góry kadru (hak w scenie 1 większy, z akcentem marki) i cięcia z przybliżeniem w scenach dłuższych niż
+  ok. 2,5 s (bez nowych klipów). Oba można wyłączyć w Brandingu → Dostrojenie stylu.
 - Animowane grafiki (Grafiki projektu → „Animuj”): MP4 bez dźwięku do rolki, relacji albo slajdu karuzeli. Tło
   rusza się (powolne przybliżenie, bez kosztów) albo jako „żywe tło” ożywione przez Kling (ok. 5 s, z wyceną
   przed zleceniem), a warstwa z tekstem, akcentem i logo wjeżdża na nie według animacji marki (Branding →
