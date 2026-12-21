@@ -213,6 +213,14 @@ export type CostSummary = {
 export type PriceRow = { key: string; label: string; unit: string; default: number; usd: number; changed: boolean };
 export type PriceList = { checked_on: string; prices: PriceRow[] };
 
+export type VoiceSettings = {
+  stability: number;
+  similarity_boost: number;
+  style: number;
+  speed: number;
+  use_speaker_boost: boolean;
+};
+export type VoicePreset = { key: string; label: string; description: string; settings: VoiceSettings };
 export type TextCase = "auto" | "upper" | "normal";
 export type Tuning = {
   text_scale: number;
@@ -238,7 +246,7 @@ export type Branding = {
   logos: { kind: LogoKind; label: string; present: boolean }[];
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
-  voice: { id: string; name: string };
+  voice: { id: string; name: string; settings: VoiceSettings; presets: VoicePreset[] };
   style: { note: string; images: string[]; max_images: number };
   caption_style: string;
   caption_styles: StyleOption[];

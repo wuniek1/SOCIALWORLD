@@ -28,6 +28,7 @@ PURPOSES = {
     "video_frame": "Wideo: kadry w stylu marki",
     "visual_review": "Ocena wizualna (GPT)",
     "video_voice": "Wideo: lektor",
+    "voice_preview": "Branding: próbka lektora",
     "video_clip": "Wideo: klipy AI",
     "video_music": "Wideo: muzyka",
 }

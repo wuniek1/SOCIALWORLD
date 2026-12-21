@@ -239,6 +239,7 @@ function VoicePicker({ brandId, current, onChange }: {
           </select>
         </label>
       )}
+      <VoiceSettingsForm key={JSON.stringify(current.settings)} brandId={brandId} voice={current} onChange={onChange} />
       {error && <ErrorNotice message={error} />}
     </section>
   );
@@ -513,5 +514,81 @@ function TuningForm({ brandId, tuning, onChange }: { brandId: string; tuning: Tu
       </div>
       {error && <ErrorNotice message={error} />}
     </section>
+  );
+}
+
+const VOICE_SLIDERS: { key: "stability" | "style" | "speed" | "similarity_boost"; label: string; hint: string;
+  min: number; max: number }[] = [
+  { key: "stability", label: "Stabilność", hint: "mniej: więcej emocji, więcej: równiej", min: 0, max: 1 },
+  { key: "style", label: "Ekspresja", hint: "podkreślenie charakteru głosu", min: 0, max: 1 },
+  { key: "speed", label: "Tempo", hint: "0,7–1,2 × naturalne tempo", min: 0.7, max: 1.2 },
+  { key: "similarity_boost", label: "Wierność głosowi", hint: "jak blisko oryginalnego głosu", min: 0, max: 1 },
+];
+
+function VoiceSettingsForm({ brandId, voice, onChange }: {
+  brandId: string; voice: Branding["voice"]; onChange: (b: Branding) => void;
+}) {
+  const [draft, setDraft] = useState(voice.settings);
+  const [sample, setSample] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const changed = JSON.stringify(draft) !== JSON.stringify(voice.settings);
+  const preset = voice.presets.find((p) => JSON.stringify(p.settings) === JSON.stringify(draft));
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card voice-settings">
+      <h3>Charakter lektora</h3>
+      <div className="row">
+        {voice.presets.map((p) => (
+          <button key={p.key} type="button" title={p.description} aria-pressed={preset?.key === p.key}
+            className={`chip${preset?.key === p.key ? " chip-on" : ""}`} onClick={() => setDraft(p.settings)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted">{preset ? preset.description : "Własne ustawienia."}</p>
+      <div className="tuning-grid">
+        {VOICE_SLIDERS.map((slider) => (
+          <label key={slider.key} className="field tuning-slider">
+            <span className="field-label">{slider.label}: {draft[slider.key].toFixed(2).replace(".", ",")}</span>
+            <input type="range" min={slider.min} max={slider.max} step={0.01} value={draft[slider.key]}
+              onChange={(e) => setDraft({ ...draft, [slider.key]: Number(e.target.value) })} />
+            <span className="field-hint">{slider.hint}</span>
+          </label>
+        ))}
+      </div>
+      <label className="checkbox">
+        <input type="checkbox" checked={draft.use_speaker_boost}
+          onChange={(e) => setDraft({ ...draft, use_speaker_boost: e.target.checked })} />
+        Wzmocnienie podobieństwa do mówcy
+      </label>
+      <div className="row">
+        <Button variant="secondary" disabled={busy} onClick={() => run(async () => {
+          if (sample) URL.revokeObjectURL(sample);
+          setSample(await api.voicePreview(brandId, draft));
+        })}>{busy ? "Nagrywam…" : "Odsłuchaj próbkę"}</Button>
+        <Button disabled={!changed || busy} onClick={() => run(async () => onChange(await api.saveVoiceSettings(brandId, draft)))}>
+          Zapisz ustawienia lektora
+        </Button>
+      </div>
+      {sample && <audio controls autoPlay src={sample} />}
+      <p className="field-hint">
+        Próbka to jedno zdanie (kilkadziesiąt znaków lektora ElevenLabs, ułamek centa). Ustawienia działają przy
+        następnym nagraniu: w gotowej rolce kliknij „Nowy lektor”.
+      </p>
+      {error && <ErrorNotice message={error} />}
+    </div>
   );
 }

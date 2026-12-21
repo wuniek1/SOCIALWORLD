@@ -289,6 +289,7 @@ class BrandKit(SQLModel, table=True):
     body_file: str = ""
     voice_id: str = ""
     voice_name: str = ""
+    voice_settings: dict = Field(default_factory=dict, sa_column=Column(JSON))  # catalog.voice.VoiceSettings
     style_note: str = ""
     caption_style: str = "highlight"  # styl napisów w rolkach: klucz z montage.CAPTION_STYLES
     graphic_layout: str = "panel"  # układ grafik: klucz z graphics.LAYOUTS

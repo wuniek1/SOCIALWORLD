@@ -335,7 +335,7 @@ def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: Eleve
     if not narration:
         raise AIError("Scenariusz nie ma tekstu dla lektora.")
     costs.ensure_budget(session, brand.id)
-    audio, alignment = voices.speak(narration, voice_id)
+    audio, alignment = voices.speak(narration, voice_id, branding.voice_settings_of(kit).model_dump())
     usage.record_units(session, brand.id, "elevenlabs", "video_voice", len(narration), model="tts")
     video.voice_file = "lektor.mp3"
     (base / video.voice_file).write_bytes(audio)

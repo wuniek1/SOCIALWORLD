@@ -11,6 +11,7 @@ from sqlmodel import Session
 from studio.catalog.design import Tuning
 from studio.catalog.fonts import FONTS
 from studio.catalog.layouts import LAYOUTS
+from studio.catalog.voice import VOICE_PRESETS, VoiceSettings
 from studio.models import Brand, BrandKit
 from studio.services.montage import CAPTION_STYLES, caption_image, caption_style
 from studio.services.motion import MOTION_STYLES
@@ -104,6 +105,10 @@ def style_references(data_dir: Path, brand_id: str) -> list[bytes]:
     return [path.read_bytes() for path in style_images(data_dir, brand_id)[:STYLE_REFERENCES]]
 
 
+def voice_settings_of(kit: BrandKit) -> VoiceSettings:
+    return VoiceSettings.model_validate(kit.voice_settings or {})
+
+
 def tuning_of(kit: BrandKit) -> Tuning:
     return Tuning.model_validate(kit.tuning or {})
 
@@ -173,7 +178,9 @@ def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
         "fonts": [{"role": role, "label": label, "name": getattr(kit, f"{role}_font"),
                    "own_file": bool(getattr(kit, f"{role}_file"))} for role, label in FONT_ROLES.items()],
         "font_choices": list(FONTS),
-        "voice": {"id": kit.voice_id, "name": kit.voice_name},
+        "voice": {"id": kit.voice_id, "name": kit.voice_name, "settings": voice_settings_of(kit).model_dump(),
+                  "presets": [{"key": key, "label": label, "description": description, "settings": preset.model_dump()}
+                              for key, (label, description, preset) in VOICE_PRESETS.items()]},
         "graphic_layout": kit.graphic_layout,
         "graphic_layouts": [{"key": key, "label": layout.label, "description": layout.description}
                             for key, layout in LAYOUTS.items()],

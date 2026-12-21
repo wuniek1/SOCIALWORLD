@@ -1,6 +1,6 @@
 import type {
   AccountInput, Draft, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, ReviewKind, Tuning, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -30,6 +30,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(describe(body.detail));
   return body as T;
+}
+
+/** Odpowiedź binarna (np. próbka audio) jako adres do odtworzenia w przeglądarce. */
+async function requestBlobUrl(path: string, init: RequestInit): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, headers: { "Content-Type": "application/json" } });
+  } catch {
+    throw new ApiError("Brak połączenia ze Studio. Sprawdź, czy okno programu jest otwarte.");
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new ApiError(describe(body.detail));
+  }
+  return URL.createObjectURL(await response.blob());
 }
 
 const upload = (file: File): RequestInit => {
@@ -225,6 +240,10 @@ export const api = {
   deleteStyleImage: (id: string, name: string) =>
     request<Branding>(`/api/brands/${id}/branding/style-images/${name}`, json("DELETE")),
   styleImageUrl: (id: string, name: string) => `/api/brands/${id}/branding/style-images/${name}`,
+  saveVoiceSettings: (id: string, settings: VoiceSettings) =>
+    request<Branding>(`/api/brands/${id}/branding/voice-settings`, json("PUT", settings)),
+  voicePreview: (id: string, settings: VoiceSettings) =>
+    requestBlobUrl(`/api/brands/${id}/branding/voice-preview`, json("POST", settings)),
   voices: (id: string) => request<Voice[]>(`/api/brands/${id}/branding/voices`),
   saveVoice: (id: string, voice: { voice_id: string; voice_name: string }) =>
     request<Branding>(`/api/brands/${id}/branding/voice`, json("PUT", voice)),

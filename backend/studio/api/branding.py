@@ -7,15 +7,18 @@ from pydantic import BaseModel, Field
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret
 from studio.catalog.design import Tuning
 from studio.catalog.layouts import LAYOUTS
+from studio.catalog.voice import VoiceSettings
 from studio.models import now
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import branding, graphics, llm
+from studio.services import branding, costs, graphics, llm, usage
 from studio.services import design_proposal as design_proposal_service
 from studio.services.ai import AIError
 from studio.services.branding import BrandingError
 from studio.services.elevenlabs import ElevenLabsClient, ElevenLabsError
 from studio.services.montage import CAPTION_STYLES
 from studio.services.motion import MOTION_STYLES
+
+PREVIEW_TEXT = "Cześć! Tu {brand}. Tak brzmi lektor naszych rolek: wyraźnie, z energią i bez pośpiechu."
 
 router = APIRouter(prefix="/api/brands/{brand_id}/branding", tags=["branding"])
 
@@ -269,3 +272,36 @@ def save_design(data: DesignIn, brand: BrandDep, session: SessionDep, request: R
     session.add(kit)
     session.commit()
     return _view(request, session, brand)
+
+
+@router.put("/voice-settings")
+def save_voice_settings(data: VoiceSettings, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    kit = branding.kit_of(session, brand.id)
+    kit.voice_settings = data.model_dump()
+    session.add(kit)
+    session.commit()
+    return _view(request, session, brand)
+
+
+@router.post("/voice-preview")
+def voice_preview(data: VoiceSettings, brand: BrandDep, session: SessionDep, request: Request,
+                  box: SecretBoxDep) -> Response:
+    """Krótka próbka lektora marki z podanymi ustawieniami (płatna jak zwykły lektor, kilkadziesiąt znaków)."""
+    secret = connected_secret(session, box, "elevenlabs")
+    if secret is None:
+        raise HTTPException(409, "Podłącz ElevenLabs w Integracjach, żeby odsłuchać lektora.")
+    costs.ensure_budget(session, brand.id)
+    kit = branding.kit_of(session, brand.id)
+    text = PREVIEW_TEXT.format(brand=brand.name)
+    try:
+        with request.app.state.http() as http:
+            voices = ElevenLabsClient(secret, http)
+            voice_id = kit.voice_id or next(iter(v["id"] for v in voices.voices()), "")
+            if not voice_id:
+                raise HTTPException(409, "Konto ElevenLabs nie ma żadnego głosu.")
+            audio, _ = voices.speak(text, voice_id, data.model_dump())
+    except ElevenLabsError as error:
+        raise HTTPException(422, str(error)) from error
+    usage.record_units(session, brand.id, "elevenlabs", "voice_preview", len(text), model="tts")
+    session.commit()
+    return Response(audio, media_type="audio/mpeg")

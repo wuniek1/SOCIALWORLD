@@ -1,4 +1,4 @@
-# AI Brand Studio 0.27.0
+# AI Brand Studio 0.28.0
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.27.0
+## Co działa w 0.28.0
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -32,6 +32,10 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   wzorców (JPG, PNG, WebP; zapisywane jako JPG do 1536 px). Opis trafia do agentów razem z Brand DNA, a pierwsze 4
   wzorce dostaje generator obrazów OpenAI jako wskazówkę stylu (światło, kolory, nastrój, bez kopiowania treści)
   przy tłach grafik i kadrach wideo. Wzorce i opis są w kopii marki (ZIP).
+- Lektor marki (Branding → Głos lektora): głos z konta ElevenLabs i charakter lektora: Naturalny, Ekspresyjny,
+  Energiczny, Spokojny albo własne ustawienia (stabilność, ekspresja, tempo 0,7–1,2, wierność głosowi, wzmocnienie
+  podobieństwa). „Odsłuchaj próbkę” nagrywa jedno zdanie z tymi ustawieniami (koszt w Kosztach). Ustawienia
+  działają przy każdym nagraniu lektora i są w kopii marki (ZIP).
 - Styl dopasowany do marki (Branding): Grafik proponuje układ grafik, styl napisów, animację i dostrojenie na podstawie
   Brand DNA, kolorów i opisu stylu, z uzasadnieniem; zmiana dopiero po „Zastosuj”. Dostrojenie stylu: wielkość
   nagłówków i napisów, wersaliki, siła przyciemnienia tła i krycia pola, tempo animacji; wspólne dla materiałów

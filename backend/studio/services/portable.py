@@ -21,6 +21,7 @@ from studio.catalog.fonts import FONTS
 from studio.catalog.layouts import LAYOUTS
 from studio.catalog.process import FORMATS, LANGUAGES, PLATFORMS, TONES
 from studio.catalog.skills import SKILLS, SKILLS_BY_KEY
+from studio.catalog.voice import VoiceSettings
 from studio.models import (
     Brand,
     BrandBudget,
@@ -148,6 +149,7 @@ class Manifest(BaseModel):
     graphic_layout: str = Field(default="panel", max_length=20)
     motion_style: str = Field(default="calm", max_length=20)
     tuning: Tuning = Field(default_factory=Tuning)
+    voice_settings: VoiceSettings = Field(default_factory=VoiceSettings)
     style_images: list[str] = Field(default_factory=list, max_length=branding.MAX_STYLE_IMAGES)
     skills: list[SkillData] = Field(default_factory=list)
     team: list[AgentData] = Field(default_factory=list)
@@ -324,6 +326,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         graphic_layout=kit.graphic_layout,
         motion_style=kit.motion_style,
         tuning=branding.tuning_of(kit),
+        voice_settings=branding.voice_settings_of(kit),
         style_images=[f"branding/{path.name}" for path in branding.style_images(data_dir, brand.id)],
         skills=[SkillData(key=s.key, name=s.name, summary=s.summary, instructions=s.instructions, custom=s.custom)
                 for s in brand_skills],
@@ -432,7 +435,7 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
                    caption_style=manifest.caption_style if manifest.caption_style in CAPTION_STYLES else "highlight",
                    graphic_layout=manifest.graphic_layout if manifest.graphic_layout in LAYOUTS else "panel",
                    motion_style=manifest.motion_style if manifest.motion_style in MOTION_STYLES else "calm",
-                   tuning=manifest.tuning.model_dump())
+                   tuning=manifest.tuning.model_dump(), voice_settings=manifest.voice_settings.model_dump())
     session.add(kit)
     session.commit()
 

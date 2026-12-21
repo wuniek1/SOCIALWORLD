@@ -327,3 +327,32 @@ def test_brand_caption_style_and_preview(client, brand):
     preview = client.get(f"{url}/caption-preview/dynamic")
     assert preview.headers["content-type"] == "image/png" and preview.content.startswith(b"\x89PNG")
     assert client.get(f"{url}/caption-preview/neon").status_code == 404
+
+
+def test_brand_voice_settings_reach_the_narrator_and_preview(studio, url, brand):
+    client = studio
+    base = f"/api/brands/{brand['id']}/branding"
+    voice = client.get(base).json()["voice"]
+    assert voice["settings"]["stability"] == 0.5 and [p["key"] for p in voice["presets"]] == \
+        ["natural", "expressive", "energetic", "calm"]
+    energetic = next(p for p in voice["presets"] if p["key"] == "energetic")["settings"]
+    assert client.put(f"{base}/voice-settings", json={**energetic, "speed": 1.5}).status_code == 422
+    assert client.put(f"{base}/voice-settings", json=energetic).json()["voice"]["settings"]["speed"] == 1.12
+
+    fake_media.elevenlabs_calls.clear()
+    sample = client.post(f"{base}/voice-preview", json={**energetic, "stability": 0.2})
+    assert sample.headers["content-type"] == "audio/mpeg" and len(sample.content) > 100
+    call = fake_media.elevenlabs_calls[0]
+    assert call["body"]["voice_settings"]["stability"] == 0.2 and "Kawa Testowa" in call["body"]["text"]
+    costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
+    assert costs["voice_preview"] > 0
+
+    item = project(client, url)
+    fake_media.elevenlabs_calls.clear()
+    client.post(f"{url}/{item['id']}/video")
+    narrator = next(c for c in fake_media.elevenlabs_calls if "with-timestamps" in c["path"])
+    assert narrator["body"]["voice_settings"] == energetic
+
+
+def test_voice_preview_needs_elevenlabs(client, brand):
+    assert client.post(f"/api/brands/{brand['id']}/branding/voice-preview", json={}).status_code == 409

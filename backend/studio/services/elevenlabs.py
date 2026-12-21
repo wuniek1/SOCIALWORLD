@@ -67,10 +67,13 @@ class ElevenLabsClient:
                  "description": ", ".join(str(v) for v in (voice.get("labels") or {}).values())}
                 for voice in response.json().get("voices", [])]
 
-    def speak(self, text: str, voice_id: str) -> tuple[bytes, dict]:
-        """Lektor MP3 i czasy liter: alignment ma klucze characters, character_start_times_seconds i *_end_*."""
-        body = self._post(f"text-to-speech/{voice_id}/with-timestamps",
-                          {"text": text, "model_id": VOICE_MODEL}).json()
+    def speak(self, text: str, voice_id: str, settings: dict | None = None) -> tuple[bytes, dict]:
+        """Lektor MP3 i czasy liter: alignment ma klucze characters, character_start_times_seconds i *_end_*.
+        settings to voice_settings marki (stabilność, ekspresja, tempo); bez nich głos ma swoje ustawienia."""
+        request = {"text": text, "model_id": VOICE_MODEL}
+        if settings:
+            request["voice_settings"] = settings
+        body = self._post(f"text-to-speech/{voice_id}/with-timestamps", request).json()
         try:
             audio = base64.b64decode(body["audio_base64"], validate=True)
             alignment = body["alignment"]
