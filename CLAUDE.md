@@ -1,0 +1,91 @@
+# DËNËGA – wskazówki dla Claude
+
+Studio kreatywne AI (dawniej AI Brand Studio). Repozytorium: https://github.com/wuniek1/SOCIALWORLD (gałąź `main`).
+Użytkownik pisze po polsku – odpowiadaj po polsku. Nazwa w tekstach: **DËNËGA** (oba Ë), w adresach i plikach: `denega`.
+
+## Zasady pracy
+
+- Czysty, schludny i przejrzysty kod. Błędy usuwamy u źródła albo nadpisujemy; nie dobudowujemy warstw poprawek.
+  Po każdej zmianie przejrzyj kod i usuń to, co niepotrzebne.
+- Grafika i wideo: najlepsze narzędzia i modele (jakość i powtarzalność ważniejsze niż cena). Oszczędzamy na tekstach
+  i formularzach (pamięć podręczna promptów, tańszy model do prostych formularzy).
+- Nie zmieniamy działających funkcji bez prośby. Workflow 5 kroków zostaje.
+- Każda płatna albo publiczna akcja wymaga zatwierdzenia przez człowieka (wycena przed zleceniem wideo, plan Steru).
+- Bezpieczeństwo:
+  - klucze API wpisuje się tylko w aplikacji, nigdy w czacie,
+  - klucze szyfruje Fernet (`data/secret.key`); nie trafiają do eksportu ZIP ani do logów,
+  - diagnostyka bez treści promptów,
+  - Studio odpowiada tylko na localhost.
+  - Zasady i plan pod SaaS: `SECURITY.md`.
+- Nie używaj nieoficjalnych serwerów MCP Higgsfield (biorą ciasteczka logowania). Nie wypychaj tagów.
+
+## Bramka przed każdym commitem (wszystko musi przejść)
+
+```bash
+cd backend && ruff check . && vulture studio tests --min-confidence 70
+set -o pipefail; python3 -m pytest -q > /tmp/pytest.txt 2>&1; echo $?   # wynik z pliku, nie przez | tail
+cd ../frontend && npx tsc --noEmit --noUnusedLocals --noUnusedParameters -p . && npm run build   # dist jest w repo
+pip-audit; npm audit   # przy zmianie zależności
+```
+
+Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `frontend/package.json`,
+`frontend/package-lock.json`; opis zmian na górze `README.md`. Commit `X.Y.Z: opis po polsku`, push do `main`.
+
+## Uruchomienie
+
+- Windows: `START.cmd` (venv, `pip install -e backend`, uvicorn na 127.0.0.1:8765, otwiera przeglądarkę).
+- Ręcznie: `cd backend && python -m uvicorn studio.main:create_app --factory --host 127.0.0.1 --port 8765`.
+- Interfejs w trybie deweloperskim: `cd frontend && npm run dev` (proxy `/api` na 8765).
+- Dane: folder `data` (SQLite w trybie WAL, pliki marek, logi w `data/logs`). Przy aktualizacji zostaje.
+
+## Architektura
+
+**Backend** (`backend/studio`, FastAPI + SQLModel + SQLite):
+- `main.py` – składanie aplikacji, middleware (`TrustedHost`, `security.Guard`), harmonogram zadań
+  (`topic_jobs`, `refresh_jobs`, `publishing.check_due`).
+- `models.py` – tabele; `migrations.py` – kroki jednorazowe i automatyczne dodawanie brakujących kolumn.
+- `api/` – endpointy (jeden plik na obszar). `services/` – logika.
+- `catalog/` – dane stałe: proces (5 kroków i nazwy modułów), agenci, skille, ceny, układy, style, głosy.
+- Zadania w tle: `services/jobs.py` (`JobContext`, `launch`; w testach inline).
+- Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
+  wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
+- Koszty: `services/usage.py` + `services/costs.py` (cele w `PURPOSES`, budżet marki).
+- Przypływ i Ster: `services/overview.py` (fala, praca w tle, decyzje, błędy, kalendarz), `api/overview.py` (SSE
+  `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).
+
+**Frontend** (`frontend/src`, React 18 + React Router 7 + Vite 8, bez biblioteki UI):
+- `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek; `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
+- Ekrany: `pages/Home.tsx` (powitanie), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
+- Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`, `ui.tsx`.
+- Styl: `styles.css` z tokenami księgi marki; fonty i logo w `src/assets`.
+
+**Testy** (`backend/tests`, pytest): atrapy dostawców `fake_claude.py`, `fake_openai.py`, `fake_media.py`, `fake_youtube.py`, `fake_apify.py`.
+
+## Moduły (5 kroków fali)
+
+| Krok | Moduł | Ścieżka | Co robi |
+|---|---|---|---|
+| 01 | Brand Compass | `marka` | Brand DNA, styl wizualny, głos |
+| 02 | Virtual Hunter | `analiza` | konta, konkurencja, raporty PDF |
+| 03 | Amber Finder | `tematy` | cotygodniowe tematy z wynikiem 0–100 |
+| 04 | Wave Studio | `produkcja` | szkice, kontrole, grafiki, rolki wideo |
+| 05 | High Tide | `publikacja` | kalendarz, pakiet, wyniki, wnioski |
+| – | Harbor | `odbiorcy` | segmenty, targetowanie, partnerzy |
+
+Start marki: Przypływ (`przyplyw`). Ekran główny: powitanie z imieniem (`/api/profile`, `/api/welcome`).
+
+## Marka DËNËGA (księga marki)
+
+- Kolory:
+  - Słońce `#FFDB26` – główne działanie i bieżący wybór,
+  - Bursztyn `#FFB300` – akcenty i najechanie,
+  - Poświata `#FFF1A8` – zaznaczenie,
+  - Papier `#FFFCF3` – tło,
+  - Grafit `#1B1B18` – tekst,
+  - Popiół `#58584F` – opisy,
+  - Piasek `#DFDED5` – podziały.
+- Fonty: Space Grotesk 700 (nagłówki), DM Sans 400/700 (tekst).
+- Logo z pliku SVG, nigdy z fontu: na jasnym tle wersja Kolor, na żółtym Grafit, na ciemnym Jasne.
+- Hasło: „Twórz kolejną falę.” / „Create the next wave.”
+- Język: „Mów jak redaktor” – zacznij od konkretu, wyjaśnij dlaczego, zostaw decyzję i pokaż następny krok.
+- Kontrast WCAG AA; kolor zawsze z podpisem lub znakiem.
