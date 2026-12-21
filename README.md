@@ -1,4 +1,4 @@
-# AI Brand Studio 0.14.1
+# AI Brand Studio 0.14.2
 
 Aplikacja prowadzi markę przez pięć kroków: **Marka → Analiza → Tematy → Produkcja → Publikacja**.
 Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne centrum integracji.
@@ -12,7 +12,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.14.1
+## Co działa w 0.14.2
 
 - Kreator marki w 7 krokach (z opcjonalnymi linkami do własnych kont) i edycja Brand DNA.
 - Branding (Marka → Branding): logo w trzech wersjach (główne, na ciemne tło, sygnet), kolory i fonty.
@@ -37,7 +37,7 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Zespół startowy dobierany do formatów marki (katalog 18 ról, rdzeń 6 agentów).
 - Ustawienia agenta: włączenie, model, sposób pracy, przywrócenie domyślnych. Skille agenta: lista przypisanych
   z przyciskiem „Odejmij” i „Dodaj skill” z każdego skilla marki (polecane dla roli, własne, pozostałe Studio).
-  Przypisane skille widać w wierszu agenta.
+  Przypisane skille widać w wierszu agenta. „Przywróć domyślne skille” zmienia tylko skille (model i instrukcja zostają).
 - Poziom Ekspert (Zespół): instrukcja roli każdego agenta do edycji dla marki (z przywróceniem instrukcji Studio).
   Zakładka Skille: własne skille marki (nazwa, opis, instrukcja, np. z pliku SKILL.md, przypisanie do agentów)
   oraz zmiana instrukcji skilli Studio dla tej marki. Agenci dostają te instrukcje w każdym zadaniu.

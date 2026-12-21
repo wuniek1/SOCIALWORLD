@@ -177,6 +177,7 @@ type SkillsProps = { agent: Agent; assigned: BrandSkill[]; skills: BrandSkill[];
 function AgentSkills({ agent, assigned, skills, onChange }: SkillsProps) {
   const [choice, setChoice] = useState("");
   const keys = assigned.map((skill) => skill.key);
+  const isDefault = keys.length === agent.skills.length && agent.skills.every((key) => keys.includes(key));
   const available = skills.filter((skill) => !keys.includes(skill.key));
   const suggested = available.filter((skill) => skill.agents.includes(agent.key));
   const own = available.filter((skill) => skill.custom);
@@ -218,6 +219,9 @@ function AgentSkills({ agent, assigned, skills, onChange }: SkillsProps) {
             Dodaj
           </Button>
         </div>
+      )}
+      {!isDefault && (
+        <Button variant="quiet" onClick={() => onChange([...agent.skills])}>Przywróć domyślne skille</Button>
       )}
       <p className="muted">Treść skilli zmienisz w zakładce Skille.</p>
     </section>
