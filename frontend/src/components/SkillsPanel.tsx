@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useCatalog } from "../catalog";
 import type { BrandSkill, CustomSkillInput, TeamMember } from "../types";
-import { Badge, Button, ErrorNotice, Field } from "./ui";
+import { Badge, Button, ConfirmButton, ErrorNotice, Field } from "./ui";
 
 type Props = {
   brandId: string;
@@ -105,7 +105,6 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
   const [value, setValue] = useState(initial);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const set = (change: Partial<CustomSkillInput>) => { setValue({ ...value, ...change }); setSaved(false); };
 
   async function run(action: () => Promise<void>) {
@@ -126,7 +125,7 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
   }
 
   return (
-    <form className="skill-form" onSubmit={submit}>
+    <form onSubmit={submit}>
       <Field label="Nazwa" value={value.name} onChange={(name) => set({ name })} maxLength={60} placeholder="np. Redaktor Superdady" />
       <Field label="Krótko: do czego służy" value={value.summary} onChange={(summary) => set({ summary })} maxLength={200} />
       <Field label="Instrukcja" multiline value={value.instructions} onChange={(instructions) => set({ instructions })}
@@ -145,13 +144,7 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
       <div className="row">
         <Button type="submit">{submitLabel}</Button>
         {onCancel && <Button variant="quiet" onClick={onCancel}>Anuluj</Button>}
-        {onDelete && (confirming ? (
-          <>
-            <span>Usunąć skill?</span>
-            <Button variant="secondary" onClick={() => run(onDelete)}>Tak, usuń</Button>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-          </>
-        ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń</Button>)}
+        {onDelete && <ConfirmButton label="Usuń" question="Usunąć skill?" onConfirm={() => run(onDelete)} />}
         {saved && !onCancel && <span className="status-ok" role="status">Zapisano</span>}
       </div>
       {error && <ErrorNotice message={error} />}

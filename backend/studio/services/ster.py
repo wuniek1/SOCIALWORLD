@@ -6,11 +6,11 @@ Plan niczego nie zleca – projekt powstaje dopiero po zatwierdzeniu, zwykłą �
 from datetime import datetime
 
 from pydantic import Field
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from studio.catalog.agents import AGENTS_BY_KEY
 from studio.catalog.process import FORMATS, PLATFORMS
-from studio.models import Brand
+from studio.models import Brand, Report
 from studio.services import costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.audiences import segments_of
@@ -43,6 +43,17 @@ def _publish_at(text: str, moment: datetime) -> datetime | None:
     return when if when > moment else None
 
 
+def _last_report(session: Session, brand: Brand) -> str:
+    """Skrót ostatniego raportu, żeby polecenie mogło się do niego odwołać („karuzela z ostatniego raportu”)."""
+    report = session.exec(select(Report).where(Report.brand_id == brand.id, Report.status == "done")
+                          .order_by(Report.created_at.desc())).first()
+    if not report:
+        return "brak"
+    content = report.content
+    findings = "; ".join(f"{item['title']}: {item['detail']}" for item in content.get("findings", [])[:4])
+    return f"{report.title}. {content.get('summary', '')} Wnioski: {findings or 'brak'}"
+
+
 def steps(session: Session, brand: Brand, format_key: str, publish_at: datetime | None) -> list[dict]:
     """Kolejne kroki Załogi dla planu – te same, które Produkcja wykona po zleceniu."""
     author = AGENTS_BY_KEY[author_for(session, brand.id, format_key)].name
@@ -69,12 +80,13 @@ def plan(session: Session, brand: Brand, text: str, producer: Brain, moment: dat
 Dziś jest {WEEKDAYS[moment.weekday()]}, {moment:%Y-%m-%d %H:%M}.
 
 Polecenie: „{text}”
+Ostatni raport marki (tylko gdy polecenie mówi o raporcie): {_last_report(session, brand)}
 
 Wypełnij: title (roboczy tytuł materiału), brief (2–4 zdania dla autora: o czym, dla kogo, jaki efekt, co pokazać),
 format (jeden klucz z: {formats}), platform (jeden klucz z: {platforms}),
 segment (nazwa jednego z segmentów: {", ".join(s.name for s in segments) or "brak – zostaw puste"}),
 publish_at (termin publikacji RRRR-MM-DDTGG:MM, jeśli polecenie go podaje lub sugeruje dzień; bez godziny przyjmij 18:00;
-bez terminu zostaw puste). Nie wymyślaj faktów, których nie ma w poleceniu ani w Brand DNA."""
+bez terminu zostaw puste). Nie wymyślaj faktów, których nie ma w poleceniu, raporcie ani w Brand DNA."""
     try:
         form, completion = producer.structured(system_prompt(session, brand, "producer"), prompt, "zapisz_plan",
                                                "Zapisuje plan materiału dla zespołu.", SCHEMA,

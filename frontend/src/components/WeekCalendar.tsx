@@ -2,8 +2,8 @@ import { useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../types";
 
-const HOUR_PX = 44;
-const MIN_BOX_MINUTES = 55; // krótkie zdarzenie i tak dostaje dwie linijki tekstu
+const HOUR_PX = 34;
+const MIN_BOX_MINUTES = 65; // krótkie zdarzenie i tak dostaje dwie linijki tekstu
 const SNAP_MINUTES = 15;
 const KINDS: Record<CalendarEvent["kind"], { symbol: string; name: string }> = {
   publish: { symbol: "▲", name: "Publikacja" },
@@ -16,18 +16,23 @@ const clock = new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-dig
 
 type Placed = CalendarEvent & { begin: Date; lane: number; lanes: number };
 
-/** Zdarzenia jednego dnia rozłożone na tory, żeby nachodzące na siebie stały obok siebie. */
+const boxMinutes = (event: CalendarEvent) => Math.max(event.minutes, MIN_BOX_MINUTES);
+
+/** Zdarzenia jednego dnia rozłożone na tory: obok siebie stoją tylko te, które się nakładają. */
 function placeDay(events: CalendarEvent[]): Placed[] {
   const sorted = events.map((e) => ({ ...e, begin: new Date(e.start), lane: 0, lanes: 1 }))
     .sort((a, b) => a.begin.getTime() - b.begin.getTime());
-  const ends: number[] = [];
+  let group: Placed[] = [];
+  let ends: number[] = [];
   for (const event of sorted) {
     const start = event.begin.getTime();
+    if (ends.every((end) => end <= start)) [group, ends] = [[], []];
     const free = ends.findIndex((end) => end <= start);
     event.lane = free === -1 ? ends.length : free;
-    ends[event.lane] = start + Math.max(event.minutes, MIN_BOX_MINUTES) * 60_000;
+    ends[event.lane] = start + boxMinutes(event) * 60_000;
+    group.push(event);
+    group.forEach((item) => { item.lanes = ends.length; });
   }
-  sorted.forEach((event) => { event.lanes = ends.length; });
   return sorted;
 }
 
@@ -46,8 +51,8 @@ export function WeekCalendar({ monday, events, onMove }: Props) {
   const hours = events.map((e) => new Date(e.start));
   const first = Math.min(8, ...hours.map((h) => h.getHours()));
   const last = Math.max(21, ...events.map((e) => {
-    const end = new Date(new Date(e.start).getTime() + Math.max(e.minutes, MIN_BOX_MINUTES) * 60_000);
-    return Math.min(24, end.getHours() + (end.getMinutes() ? 1 : 0));
+    const start = new Date(e.start);
+    return Math.min(24, start.getHours() + Math.ceil((start.getMinutes() + boxMinutes(e)) / 60));
   }));
   const now = new Date();
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
@@ -113,7 +118,7 @@ export function WeekCalendar({ monday, events, onMove }: Props) {
                       onDragEnd={() => setDragged(null)}
                       style={{
                         top: offset(event.begin),
-                        height: Math.max(event.minutes, MIN_BOX_MINUTES) * (HOUR_PX / 60) - 3,
+                        height: boxMinutes(event) * (HOUR_PX / 60) - 3,
                         left: `${(event.lane / event.lanes) * 100}%`,
                         width: `${100 / event.lanes}%`,
                       }}

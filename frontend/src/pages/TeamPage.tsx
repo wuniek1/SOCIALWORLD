@@ -3,7 +3,7 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
-import { Badge, Button, ErrorNotice, Loading, PageHeader, Toggle } from "../components/ui";
+import { Badge, Button, Drawer, ErrorNotice, IconButton, Loading, PageHeader, Tabs, Toggle } from "../components/ui";
 import { useLoad } from "../useLoad";
 import { SkillsPanel } from "../components/SkillsPanel";
 import type { Agent, BrandSkill, TeamMember } from "../types";
@@ -38,22 +38,16 @@ export function TeamPage() {
   return (
     <>
       <PageHeader title="Załoga"
-        lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń zespołu działa zawsze. Brakujące role dodasz w każdej grupie.`} />
-      <div className="tabs" role="tablist" aria-label="Zespół">
-        {([["zespol", "Zespół"], ["skille", "Skille"]] as const).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
-            onClick={() => setParams({ widok: key })}>
-            {label}
-          </button>
-        ))}
-      </div>
+        lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń działa zawsze.`} />
+      <Tabs label="Zespół" tabs={[["zespol", "Zespół", team.length], ["skille", "Skille", skills.length]]} value={view}
+        onChange={(key) => setParams({ widok: key })} />
       {actionError && <ErrorNotice message={actionError} />}
 
       {view === "skille" && (
         <SkillsPanel brandId={brand.id} team={team} skills={skills}
           onChange={async (next) => { setSkills(next); await reloadTeam(); }} />
       )}
-      {view === "zespol" && groups.map((group) => (
+      {view === "zespol" && <div className="team-grid">{groups.map((group) => (
         <section key={group.key} className="card">
           <h2>{group.name}</h2>
           <ul className="agent-list">
@@ -70,7 +64,7 @@ export function TeamPage() {
             })}
           </ul>
         </section>
-      ))}
+      ))}</div>}
     </>
   );
 }
@@ -84,10 +78,10 @@ function AvailableRow({ agent, onAdd }: { agent: Agent; onAdd: () => void }) {
     <li className="agent-row agent-available">
       <div className="agent-main">
         <strong>{agent.name} <Badge>Poza zespołem</Badge></strong>
-        <span>{agent.duty}</span>
-        <span className="agent-reason">{reason}</span>
+        <span className="clamp-1" title={agent.duty}>{agent.duty}</span>
+        <span className="small clamp-1" title={reason}>{reason}</span>
       </div>
-      <Button variant="secondary" onClick={onAdd}>Dodaj do zespołu</Button>
+      <Button variant="secondary" onClick={onAdd}>Dodaj</Button>
     </li>
   );
 }
@@ -118,20 +112,16 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
         <strong>
           {agent.name} {agent.core && <Badge>Rdzeń</Badge>} {member.instructions && <Badge tone="warn">Własna instrukcja</Badge>}
         </strong>
-        <span>{agent.duty}</span>
-        <span className="agent-skills">
-          Skille: {assigned.length ? assigned.map((skill) => skill.name).join(", ") : "brak"}
-        </span>
+        <span className="clamp-1" title={agent.duty}>{agent.duty}</span>
       </div>
-      <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Zwiń" : "Ustawienia"}
-      </Button>
+      <IconButton icon="settings" label={`Ustawienia: ${agent.name}`} onClick={() => setOpen(true)} />
       <Toggle label={`${agent.name} – włączony`} checked={member.enabled} disabled={agent.core}
         onChange={(enabled) => onChange({ enabled })} />
 
       {open && (
-        <div className="agent-settings">
-          <p className="example"><span>Przykład pracy:</span> {agent.example}</p>
+        <Drawer wide label={`Ustawienia: ${agent.name}`} title={agent.name} kicker={agent.duty} onClose={() => setOpen(false)}
+          footer={<Button variant="quiet" onClick={onReset}>Przywróć wszystkie ustawienia domyślne</Button>}>
+          <p className="highlight"><strong>Przykład pracy:</strong> {agent.example}</p>
           <div className="settings-grid">
             <label className="field">
               <span className="field-label">Model</span>
@@ -159,8 +149,7 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
           <AgentSkills agent={agent} assigned={assigned} skills={skills}
             onChange={(keys) => onChange({ skills: keys })} />
           <InstructionsEditor key={member.instructions ?? "studio"} agent={agent} member={member} onSave={(instructions) => onChange({ instructions })} />
-          <Button variant="quiet" onClick={onReset}>Przywróć wszystkie ustawienia domyślne</Button>
-        </div>
+        </Drawer>
       )}
     </li>
   );

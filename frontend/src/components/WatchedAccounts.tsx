@@ -1,294 +1,277 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { nameOf, useCatalog } from "../catalog";
-import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } from "../format";
-import { useLoad } from "../useLoad";
-import type { Channel, DataSources, VideoRow } from "../types";
+import { APIFY_COST_HINT, canRefresh, refreshCost } from "../accounts";
+import { useCatalog } from "../catalog";
+import { formatCompact, formatDate, formatNumber, formatUsd } from "../format";
+import type { Channel, ChannelTrend, DataSources } from "../types";
+import { AccountDrawer, Growth, historyLabel } from "./AccountDrawer";
+import { Sparkline } from "./charts";
+import { Icon } from "./Icon";
 import { countBy, PlatformFilter } from "./PlatformFilter";
-import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
+import { PlatformMark } from "./PlatformMark";
+import { Button, ConfirmButton, ErrorNotice, Field, IconButton, Popover } from "./ui";
 
-const STANDOUT = 3;
-const PROFILE_URL: Record<string, (id: string) => string> = {
-  youtube: (id) => `https://www.youtube.com/channel/${id}`,
-  instagram: (id) => `https://www.instagram.com/${id}/`,
-  tiktok: (id) => `https://www.tiktok.com/@${id}`,
-  facebook: (id) => `https://www.facebook.com/${id}`,
-  linkedin: (id) => `https://www.linkedin.com/company/${id}/`,
+const PAGE = 50;
+
+type Row = Channel & { trend?: ChannelTrend };
+type SortKey = "title" | "subscribers" | "growth" | "recent" | "synced_at";
+const SORT: Record<SortKey, (row: Row) => string | number | null> = {
+  title: (row) => row.title.toLocaleLowerCase("pl"),
+  subscribers: (row) => row.subscribers,
+  growth: (row) => row.trend?.growth ?? null,
+  recent: (row) => (row.synced_at ? row.trend?.recent ?? null : null),
+  synced_at: (row) => row.synced_at,
 };
-
-const APIFY_PLATFORMS = new Set(["instagram", "tiktok", "facebook"]);
-const KIND_LABELS: Record<string, string> = {
-  short: "Short", reel: "Rolka", carousel: "Karuzela", image: "Zdjęcie", post: "Post", video: "Wideo",
-};
-export const APIFY_COST_HINT =
-  "Odświeżenie Instagrama, TikToka i Facebooka jest płatne w Apify: ok. 0,003 USD za profil Instagrama " +
-  "i ok. 0,10 USD za profil TikToka lub stronę Facebooka.";
-
-export const canRefresh = (channel: Channel, sources: DataSources) =>
-  (channel.platform === "youtube" && sources.youtube) || (APIFY_PLATFORMS.has(channel.platform) && sources.apify);
-
-const profileUrl = (channel: Channel) =>
-  channel.platform === "youtube" && !channel.external_id.startsWith("UC")
-    ? `https://www.youtube.com/@${channel.external_id}`
-    : PROFILE_URL[channel.platform](channel.external_id);
-
-type WatchedProps = {
-  brandId: string;
-  channels: Channel[];
-  sources: DataSources;
-  onAdded: (channel: Channel) => void;
-  onChange: (channel: Channel) => void;
-  onReplace: (channels: Channel[]) => void;
-  onRemoved: (id: number) => void;
-};
-
-export function WatchedAccounts({ brandId, channels, sources, onAdded, onChange, onReplace, onRemoved }: WatchedProps) {
-  const { platform_data } = useCatalog();
-  const [platform, setPlatform] = useState("all");
-  const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState("");
-  const shown = channels.filter((c) => platform === "all" || c.platform === platform);
-  const note = platform_data.find((item) => item.key === platform)?.note;
-  const refreshable = channels.some((c) => canRefresh(c, sources));
-  const [notes, setNotes] = useState<string[]>([]);
-
-  async function syncAll() {
-    setSyncing(true);
-    setError("");
-    try {
-      const result = await api.syncChannels(brandId, "competitor");
-      onReplace(result.channels);
-      setNotes(result.notes);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSyncing(false);
-    }
-  }
-
-  return (
-    <section className="watched">
-      <div className="section-head">
-        <p className="field-hint">Konta, które masz na oku. Swoje konta znajdziesz w zakładce „Moje konta”.</p>
-        {refreshable && (
-          <Button variant="secondary" onClick={syncAll} disabled={syncing}>
-            {syncing ? "Pobieram dane… to potrwa do kilku minut" : "Odśwież dane wszystkich kont"}
-          </Button>
-        )}
-      </div>
-      {error && <ErrorNotice message={error} />}
-      {notes.map((note) => <p key={note} className="notice notice-info">{note}</p>)}
-      {sources.apify && channels.some((c) => APIFY_PLATFORMS.has(c.platform)) && (
-        <p className="field-hint">{APIFY_COST_HINT}</p>
-      )}
-      <div className="watched-toolbar">
-        <PlatformFilter value={platform} onChange={setPlatform} counts={countBy(channels)} />
-        <AddAccount brandId={brandId} onAdded={onAdded} />
-      </div>
-      {note && <p className="notice notice-info">{note}</p>}
-      {shown.length === 0 && <p className="muted">Brak kont. Znajdź je wyszukiwarką powyżej albo dodaj link ręcznie.</p>}
-      {shown.map((channel) => (
-        <ChannelCard key={channel.id} brandId={brandId} channel={channel}
-          canSync={canRefresh(channel, sources)}
-          onChange={onChange} onRemoved={() => onRemoved(channel.id)} />
-      ))}
-    </section>
-  );
-}
-
-const PLATFORM_CHOICES: [string, string][] = [
-  ["", "Rozpoznaj z linku"], ["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"],
-  ["facebook", "Facebook"], ["linkedin", "LinkedIn"],
+const COLUMNS: [SortKey, string, boolean][] = [
+  ["title", "Konto", false], ["subscribers", "Obserwujący", true], ["growth", "Zmiana, 30 dni", true],
+  ["recent", "Materiały, 30 dni", true], ["synced_at", "Dane z", true],
 ];
 
-function AddAccount({ brandId, onAdded }: { brandId: string; onAdded: (c: Channel) => void }) {
-  const [address, setAddress] = useState("");
-  const [platform, setPlatform] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (address.trim().length < 2) return setError("Wklej link do profilu.");
-    setBusy(true);
-    setError("");
-    try {
-      onAdded(await api.addChannel(brandId, address, "competitor", platform));
-      setAddress("");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <details className="add-account">
-      <summary>Dodaj konto ręcznie</summary>
-      <form onSubmit={submit} noValidate>
-        <Field label="Link do profilu" value={address} onChange={setAddress} maxLength={300}
-          placeholder="np. https://www.instagram.com/nazwa/" />
-        <label className="field">
-          <span className="field-label">Serwis</span>
-          <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            {PLATFORM_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-          </select>
-        </label>
-        {error && <ErrorNotice message={error} />}
-        <Button type="submit" disabled={busy}>{busy ? "Dodaję…" : "Dodaj konto"}</Button>
-      </form>
-    </details>
-  );
+/** Kolejność wierszy; konta bez wartości zawsze na końcu. */
+function sortRows(rows: Row[], key: SortKey, descending: boolean): Row[] {
+  const value = SORT[key];
+  return [...rows].sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    const order = typeof x === "string" ? x.localeCompare(String(y), "pl") : x - Number(y);
+    return descending ? -order : order;
+  });
 }
 
-type CardProps = {
+type Props = {
   brandId: string;
-  channel: Channel;
-  canSync: boolean;
-  onChange: (channel: Channel) => void;
-  onRemoved: () => void;
+  channels: Channel[];
+  trends: Record<number, ChannelTrend>;
+  sources: DataSources;
+  onAdded: (channel: Channel) => void;
+  /** Dane kont się zmieniły: wczytaj listę i przebiegi na nowo. */
+  onRefreshed: () => Promise<void>;
+  onRemoved: (ids: number[]) => void;
 };
 
-export function ChannelCard({ brandId, channel, canSync, onChange, onRemoved }: CardProps) {
-  const { platforms } = useCatalog();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+/** Obserwowane konta w jednej tabeli: szukanie, filtr serwisu, sortowanie i strony po 50, także przy tysiącach kont. */
+export function WatchedAccounts({ brandId, channels, trends, sources, onAdded, onRefreshed, onRemoved }: Props) {
+  const [params] = useSearchParams();
+  const [platform, setPlatform] = useState("all");
+  const [onlyBroken, setOnlyBroken] = useState(params.has("bledy"));
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: "subscribers", descending: true });
+  const [page, setPage] = useState(0);
+  const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
+  const [opened, setOpened] = useState<number | null>(null);
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [notes, setNotes] = useState<string[]>([]);
 
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
+  const rows = useMemo(() => {
+    const text = query.trim().toLocaleLowerCase("pl");
+    const matching = channels.filter((channel) => (platform === "all" || channel.platform === platform) && (!onlyBroken || channel.error)
+      && (!text || `${channel.title} ${channel.handle}`.toLocaleLowerCase("pl").includes(text)));
+    return sortRows(matching.map((channel) => ({ ...channel, trend: trends[channel.id] })), sort.key, sort.descending);
+  }, [channels, trends, platform, onlyBroken, query, sort]);
+
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const current = Math.min(page, pages - 1);
+  const shown = rows.slice(current * PAGE, (current + 1) * PAGE);
+  const selected = rows.filter((row) => chosen.has(row.id));
+  const targets = (selected.length ? selected : rows).filter((channel) => canRefresh(channel, sources));
+  const broken = channels.filter((channel) => channel.error).length;
+  const account = channels.find((channel) => channel.id === opened);
+
+  function choose(ids: number[], on: boolean) {
+    const next = new Set(chosen);
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+    setChosen(next);
+  }
+
+  function filter(change: () => void) {
+    change();
+    setPage(0);
+    setChosen(new Set());
+  }
+
+  async function run(label: string, action: () => Promise<void>) {
+    setBusy(label);
     setError("");
+    setNotes([]);
     try {
       await action();
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setBusy("");
+    }
+  }
+
+  const refresh = () => run("Pobieram dane… to potrwa do kilku minut", async () => {
+    const { notes: remarks } = await api.syncChannels(brandId, "competitor", targets.map((channel) => channel.id));
+    await onRefreshed();
+    setNotes(remarks);
+  });
+  const remove = () => run("Usuwam…", async () => {
+    const ids = selected.map((channel) => channel.id);
+    await api.removeChannels(brandId, ids);
+    setChosen(new Set());
+    onRemoved(ids);
+  });
+
+  return (
+    <section>
+      <div className="toolbar">
+        <input type="search" className="search-input" placeholder="Szukaj konta" aria-label="Szukaj konta" value={query}
+          onChange={(e) => filter(() => setQuery(e.target.value))} />
+        <span className="toolbar-end">
+          {targets.length > 0 && (
+            <Popover align="right" className="button button-secondary" label={<><Icon name="refresh" size={16} /> Odśwież dane</>}>
+              {(close) => (
+                <>
+                  <p><strong>{selected.length ? "Zaznaczone konta" : "Konta z listy"}: {formatNumber(targets.length)}</strong></p>
+                  <p>Koszt w Apify: ok. {formatUsd(refreshCost(targets))}. YouTube jest bezpłatny.</p>
+                  <p className="muted small">{APIFY_COST_HINT}</p>
+                  <Button disabled={Boolean(busy)} onClick={() => { close(); refresh(); }}>Odśwież</Button>
+                </>
+              )}
+            </Popover>
+          )}
+          <Popover align="right" className="button button-primary" label={<><Icon name="plus" size={16} /> Dodaj konto</>}>
+            <AddAccount brandId={brandId} onAdded={onAdded} />
+          </Popover>
+        </span>
+      </div>
+      <div className="toolbar">
+        <PlatformFilter value={platform} onChange={(key) => filter(() => setPlatform(key))} counts={countBy(channels)} />
+        {(broken > 0 || onlyBroken) && (
+          <button type="button" className={`chip${onlyBroken ? " chip-on" : ""}`} aria-pressed={onlyBroken}
+            onClick={() => filter(() => setOnlyBroken(!onlyBroken))}>! Bez nowych danych <span className="chip-count">{formatNumber(broken)}</span></button>
+        )}
+      </div>
+      {busy && <p className="notice notice-info" role="status">{busy}</p>}
+      {error && <ErrorNotice message={error} />}
+      {notes.map((note) => <p key={note} className="notice notice-info">{note}</p>)}
+
+      {selected.length > 0 && (
+        <div className="selection" role="status">
+          <strong>Zaznaczone: {formatNumber(selected.length)}</strong>
+          {selected.length < rows.length && (
+            <Button variant="quiet" onClick={() => choose(rows.map((row) => row.id), true)}>Zaznacz wszystkie {formatNumber(rows.length)}</Button>
+          )}
+          <Button variant="quiet" onClick={() => setChosen(new Set())}>Odznacz</Button>
+          <ConfirmButton label="Usuń zaznaczone" question={`Usunąć konta (${selected.length}) i ich historię?`} disabled={Boolean(busy)}
+            onConfirm={remove} />
+        </div>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="empty">{channels.length ? "Żadne konto nie pasuje. Zmień wyszukiwanie albo serwis."
+          : "Nie obserwujesz jeszcze żadnego konta. Znajdź je w „Szukaj konkurencji” albo dodaj link."}</p>
+      ) : (
+        <div className="table-card">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th className="cell-check">
+                  <input type="checkbox" aria-label="Zaznacz konta na tej stronie" checked={shown.every((row) => chosen.has(row.id))}
+                    onChange={(e) => choose(shown.map((row) => row.id), e.target.checked)} />
+                </th>
+                {COLUMNS.map(([key, label, numeric]) => (
+                  <th key={key} className={numeric ? "num" : ""}
+                    aria-sort={sort.key === key ? (sort.descending ? "descending" : "ascending") : undefined}>
+                    <button type="button" className="sort-button" onClick={() => {
+                      setSort({ key, descending: sort.key === key ? !sort.descending : numeric });
+                      setPage(0);
+                    }}>{label}<span aria-hidden>{sort.key === key ? (sort.descending ? " ↓" : " ↑") : ""}</span></button>
+                  </th>
+                ))}
+                <th>Przebieg, 90 dni</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row) => (
+                <tr key={row.id} className={chosen.has(row.id) ? "row-chosen" : ""} onClick={() => setOpened(row.id)}>
+                  <td className="cell-check" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Zaznacz ${row.title}`} checked={chosen.has(row.id)}
+                      onChange={(e) => choose([row.id], e.target.checked)} />
+                  </td>
+                  <td>
+                    <span className="account-cell">
+                      <PlatformMark platform={row.platform} />
+                      <span>
+                        <button type="button" className="row-open">{row.title || row.external_id}</button>
+                        {row.error ? <span className="status-error small">! {row.error}</span>
+                          : <span className="muted small">{row.handle}</span>}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="num"><strong>{row.synced_at ? formatCompact(row.subscribers) : "—"}</strong></td>
+                  <td className="num"><Growth value={row.trend?.growth ?? null} /></td>
+                  <td className="num">{row.synced_at ? row.trend?.recent ?? 0 : "—"}</td>
+                  <td className="num muted">{row.synced_at ? formatDate(row.synced_at) : "brak danych"}</td>
+                  <td><Sparkline values={row.trend?.history ?? []} label={historyLabel(row.trend?.history ?? [0])} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="pager">
+            <span className="muted">
+              {formatNumber(current * PAGE + 1)}–{formatNumber(current * PAGE + shown.length)} z {formatNumber(rows.length)}
+            </span>
+            {pages > 1 && (
+              <span className="row">
+                <IconButton icon="left" label="Poprzednia strona" disabled={current === 0} onClick={() => setPage(current - 1)} />
+                <span>{current + 1} / {pages}</span>
+                <IconButton icon="right" label="Następna strona" disabled={current === pages - 1} onClick={() => setPage(current + 1)} />
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {account && (
+        <AccountDrawer brandId={brandId} channel={account} trend={trends[account.id]} canSync={canRefresh(account, sources)}
+          onRefreshed={onRefreshed} onClose={() => setOpened(null)}
+          onRemoved={() => { setOpened(null); choose([account.id], false); onRemoved([account.id]); }} />
+      )}
+    </section>
+  );
+}
+
+function AddAccount({ brandId, onAdded }: { brandId: string; onAdded: (c: Channel) => void }) {
+  const { platforms } = useCatalog();
+  const [address, setAddress] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState({ text: "", error: false });
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (address.trim().length < 2) return setMessage({ text: "Wklej link do profilu.", error: true });
+    setBusy(true);
+    try {
+      const channel = await api.addChannel(brandId, address, "competitor", platform);
+      onAdded(channel);
+      setAddress("");
+      setMessage({ text: `Dodano: ${channel.title || channel.external_id}`, error: false });
+    } catch (e) {
+      setMessage({ text: (e as Error).message, error: true });
+    } finally {
       setBusy(false);
     }
   }
 
   return (
-    <article className="card channel">
-      <header className="channel-head">
-        {channel.thumbnail_url && (
-          <img src={channel.thumbnail_url} alt="" className="channel-avatar"
-            onError={(event) => { event.currentTarget.hidden = true; }} />
-        )}
-        <div className="channel-name">
-          <h3><Badge>{nameOf(platforms, channel.platform)}</Badge> {channel.title}</h3>
-          <a href={profileUrl(channel)} target="_blank" rel="noreferrer">
-            {channel.synced_at ? channel.handle || channel.external_id : "Otwórz profil"}
-          </a>
-        </div>
-        {channel.synced_at && <dl className="channel-stats">
-          <div><dt>Obserwujący</dt><dd>{formatCompact(channel.subscribers)}</dd></div>
-          {channel.platform === "youtube" && <div><dt>Wyświetlenia</dt><dd>{formatCompact(channel.views)}</dd></div>}
-          <div><dt>{channel.platform === "youtube" ? "Filmy" : "Posty"}</dt><dd>{formatNumber(channel.video_count)}</dd></div>
-        </dl>}
-      </header>
-
-      {channel.error && <p className="notice notice-error">{channel.error}</p>}
-      {error && <ErrorNotice message={error} />}
-
-      <div className="row channel-actions">
-        {channel.synced_at && (
-          <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? "Ukryj materiały" : "Pokaż materiały"}
-          </Button>
-        )}
-        {canSync && (
-          <Button variant="quiet" disabled={busy}
-            onClick={() => run(async () => onChange(await api.syncChannel(brandId, channel.id)))}>
-            {busy ? "Odświeżam…" : "Odśwież"}
-          </Button>
-        )}
-        {confirming ? (
-          <>
-            <span>Usunąć kanał i jego historię?</span>
-            <Button variant="quiet" onClick={() => run(async () => { await api.removeChannel(brandId, channel.id); onRemoved(); })}>
-              Tak, usuń
-            </Button>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-          </>
-        ) : (
-          <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń</Button>
-        )}
-        {channel.synced_at && <span className="muted synced">Dane z {formatDateTime(channel.synced_at)}</span>}
-      </div>
-
-      {open && <VideoTable brandId={brandId} channel={channel} />}
-    </article>
-  );
-}
-
-const SORTS: Record<string, { label: string; compare: (a: VideoRow, b: VideoRow) => number }> = {
-  newest: { label: "Najnowsze", compare: (a, b) => b.published_at.localeCompare(a.published_at) },
-  standout: { label: "Najlepsze względem mediany", compare: (a, b) => (b.vs_median ?? 0) - (a.vs_median ?? 0) },
-  views: { label: "Najwięcej wyświetleń", compare: (a, b) => (b.views ?? -1) - (a.views ?? -1) },
-};
-
-function VideoTable({ brandId, channel }: { brandId: string; channel: Channel }) {
-  const { data: videos, error } = useLoad(() => api.videos(brandId, channel.id), [brandId, channel.id, channel.synced_at]);
-  const [sort, setSort] = useState("standout");
-
-  if (error) return <ErrorNotice message={error} />;
-  if (!videos) return <Loading />;
-  if (videos.length === 0) return <p className="muted">Brak filmów do pokazania.</p>;
-
-  const sorted = [...videos].sort(SORTS[sort].compare);
-
-  return (
-    <div className="videos">
-      <div className="videos-toolbar">
-        <p className="field-hint">
-          Ostatnie materiały: {videos.length}. „Wynik” porównuje materiał z medianą konta, osobno krótkie formy
-          (shorts, rolki) i pozostałe. Liczymy go z wyświetleń, a gdy serwis ich nie podaje (Instagram), z reakcji.
-          Od {STANDOUT}× materiał wyraźnie się wyróżnia.
-        </p>
-        <label className="field sort">
-          <span className="field-label">Kolejność</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Materiał</th>
-              <th>Dodany</th>
-              <th className="num">Wyświetlenia</th>
-              <th className="num">Dziennie</th>
-              <th className="num">Reakcje (zaangażowanie)</th>
-              <th className="num">Wynik</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((video) => (
-              <tr key={video.id}>
-                <td>
-                  <a href={video.url} target="_blank" rel="noreferrer">{video.title}</a>
-                  {" "}<Badge>{KIND_LABELS[video.kind] ?? video.kind}</Badge>
-                </td>
-                <td>{formatDate(video.published_at)}</td>
-                <td className="num">{formatNumber(video.views)}</td>
-                <td className="num">{formatNumber(video.views_per_day)}</td>
-                <td className="num">
-                  {formatNumber((video.likes ?? 0) + (video.comments ?? 0))}
-                  {video.engagement != null && <span className="muted"> ({video.engagement.toLocaleString("pl-PL")}%)</span>}
-                </td>
-                <td className="num">
-                  {video.vs_median != null && video.vs_median >= STANDOUT
-                    ? <Badge tone="ok">{formatRatio(video.vs_median)}</Badge>
-                    : formatRatio(video.vs_median)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <form onSubmit={submit} noValidate>
+      <Field label="Link do profilu" value={address} onChange={setAddress} maxLength={300} autoFocus
+        placeholder="np. https://www.instagram.com/nazwa/" />
+      <label className="field">
+        <span className="field-label">Serwis</span>
+        <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+          <option value="">Rozpoznaj z linku</option>
+          {platforms.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
+        </select>
+      </label>
+      {message.text && <p className={message.error ? "status-error" : "status-ok"} role="status">{message.text}</p>}
+      <Button type="submit" disabled={busy}>{busy ? "Dodaję…" : "Dodaj konto"}</Button>
+    </form>
   );
 }

@@ -43,6 +43,15 @@ def create_report(brand: BrandDep, session: SessionDep, request: Request) -> dic
     return _summary(session.get(Report, report.id))
 
 
+@router.get("/{report_id}")
+def read_report(report_id: int, brand: BrandDep, session: SessionDep) -> dict:
+    """Treść raportu do przeczytania w aplikacji, bez danych źródłowych, z których powstał."""
+    report = _report(session, brand.id, report_id)
+    if report.status != "done":
+        raise HTTPException(409, "Raport nie jest jeszcze gotowy.")
+    return {key: value for key, value in report.content.items() if key != "data"}
+
+
 @router.get("/{report_id}/pdf")
 def download(report_id: int, brand: BrandDep, session: SessionDep, request: Request) -> FileResponse:
     report = _report(session, brand.id, report_id)

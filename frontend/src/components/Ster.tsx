@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { STEP_PATHS, nameOf, useCatalog } from "../catalog";
 import type { Brand, BrandOverview, StepKey, SterPlan } from "../types";
-import { Button, ErrorNotice } from "./ui";
+import { Button, ErrorNotice, IconButton } from "./ui";
 
 type Command = { group: string; label: string; hint?: string; to: string; plan?: boolean };
 
 const COMMAND_MIN = 8;
+const EXAMPLE = "Zrób rolkę o pierwszym rowerze córki na piątek";
+const REPORT_COMMAND = "Zrób karuzelę z ostatniego raportu";
+const CAPTIONS: Record<StepKey, string> = {
+  brand: "DNA i styl", analysis: "Konta i trendy", topics: "Tematy", production: "Produkcja", publishing: "Publikacja",
+};
 
 function commandsFor(brand?: Brand, overview?: BrandOverview | null): Command[] {
   const list: Command[] = [];
@@ -91,30 +96,182 @@ function PlanView({ brand, plan, onBack, onDone }: {
   );
 }
 
-/** Ster: paleta pod Ctrl K – przejście do modułu, zadania w toku albo decyzji, która czeka,
- * a w marce także polecenie dla Załogi w zwykłych słowach, z planem do zatwierdzenia. */
-export function Ster({ brand, overview }: { brand?: Brand; overview?: BrandOverview | null }) {
-  const [open, setOpen] = useState(false);
+/** „grudnia”: nazwa bieżącego miesiąca w dopełniaczu. */
+const monthOf = (date: Date) => date.toLocaleDateString("pl-PL", { day: "numeric", month: "long" }).split(" ")[1];
+
+function countLabel(count: number, module: StepKey): string {
+  const [last, tens] = [count % 10, count % 100];
+  const few = last >= 2 && last <= 4 && (tens < 12 || tens > 14);
+  if (module === "topics") return `${count} ${count === 1 ? "nowy" : few ? "nowe" : "nowych"}`;
+  return `${count} ${few ? "czekają" : "czeka"}`;
+}
+
+/** Pięć modułów fali; żółty jest ten, w którym coś czeka na Ciebie. */
+function ModuleCards({ brand, overview, onGo }: { brand: Brand; overview?: BrandOverview | null; onGo: () => void }) {
+  return (
+    <ol className="ster-modules">
+      {brand.progress.map((step, index) => {
+        const key = step.key as StepKey;
+        const waiting = overview?.waiting.filter((entry) => entry.module === key) ?? [];
+        const count = waiting.reduce((sum, entry) => sum + entry.count, 0);
+        return (
+          <li key={key}>
+            <Link to={waiting[0]?.link ?? `/marka/${brand.id}/${STEP_PATHS[key]}`} onClick={onGo}
+              className={`ster-module${count ? " ster-module-waiting" : ""}`}>
+              <span className="ster-number">{String(index + 1).padStart(2, "0")}{count > 0 && ` · ${countLabel(count, key)}`}</span>
+              <strong>{step.name}</strong>
+              <span>{CAPTIONS[key]}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function SterDialog({ brand, overview, onClose }: { brand?: Brand; overview?: BrandOverview | null; onClose: () => void }) {
   const [query, setQuery] = useState("");
+  const [browsing, setBrowsing] = useState(false);
   const [active, setActive] = useState(0);
   const [plan, setPlan] = useState<SterPlan | null>(null);
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
-  const opener = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const close = () => dialog.current?.close();
+
+  useEffect(() => dialog.current?.showModal(), []);
+
+  useEffect(() => document.getElementById(`ster-${active}`)?.scrollIntoView({ block: "nearest" }), [active]);
 
   const all = useMemo(() => commandsFor(brand, overview), [brand, overview]);
+  const command = query.trim();
+  const plannable = Boolean(brand) && command.length >= COMMAND_MIN && command.includes(" ");
   const found = useMemo(() => {
-    const words = normalize(query).split(/\s+/).filter(Boolean);
+    const words = normalize(command).split(/\s+/).filter(Boolean);
     const matches = all.filter((c) => words.every((w) => normalize(`${c.label} ${c.hint ?? ""} ${c.group}`).includes(w)));
-    const command = query.trim();
-    if (!brand || command.length < COMMAND_MIN || !command.includes(" ")) return matches;
+    if (!plannable) return matches;
     return [...matches, { group: "Polecenie", label: `Ułóż plan dla Załogi: „${command}”`,
       hint: "Producent zamieni to na projekt do zatwierdzenia", to: "", plan: true }];
-  }, [all, query, brand]);
+  }, [all, command, plannable]);
+  const listed = Boolean(command) || browsing;
+
+  function change(text: string) {
+    setQuery(text);
+    setActive(0);
+    setBrowsing(false);
+    setError("");
+  }
+
+  function goTo(link: string) {
+    close();
+    navigate(link);
+  }
+
+  function askForPlan() {
+    if (!brand) return;
+    if (!plannable) {
+      setError(`Napisz kilka słów, np. „${EXAMPLE}”.`);
+      input.current?.focus();
+      return;
+    }
+    setPlanning(true);
+    setError("");
+    api.sterPlan(brand.id, command).then(setPlan, (e: Error) => setError(e.message)).finally(() => setPlanning(false));
+  }
+
+  function choose(chosen: Command | undefined) {
+    if (chosen?.plan) askForPlan();
+    else if (chosen) goTo(chosen.to);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (brand) askForPlan();
+    else choose(found[active]);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (listed) setActive(Math.min(active + 1, found.length - 1));
+      else setBrowsing(true);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive(Math.max(active - 1, 0));
+    } else if (event.key === "Enter" && listed) {
+      event.preventDefault();
+      choose(found[active]);
+    }
+  }
+
+  const base = brand && `/marka/${brand.id}`;
+  const suggestions: [string, () => void][] = base ? [
+    ["Znajdź tematy na ten tydzień", () => goTo(`${base}/tematy`)],
+    ["Co robi konkurencja?", () => goTo(`${base}/analiza`)],
+    ["Karuzela z ostatniego raportu", () => { change(REPORT_COMMAND); input.current?.focus(); }],
+    [`Wyniki publikacji z ${monthOf(new Date())}`, () => goTo(`${base}/publikacja?widok=wyniki`)],
+  ] : all.map((item) => [item.label, () => goTo(item.to)]);
+
+  return (
+    <dialog ref={dialog} className="ster" aria-label="Ster" onClose={onClose}>
+      <div className="ster-stage">
+        {plan && brand ? <PlanView brand={brand} plan={plan} onBack={() => setPlan(null)} onDone={goTo} /> : (
+          <>
+            <h2>{brand ? "Co dziś wyrzuci fala?" : "Dokąd płyniemy?"}</h2>
+            <p className="ster-lead">{brand ? "Napisz, czego potrzebujesz. Załoga ułoży plan, a Ty go zatwierdzisz."
+              : "Wpisz nazwę ekranu albo wybierz go poniżej."}</p>
+            <form className="ster-bar" onSubmit={submit}>
+              <input ref={input} autoFocus role="combobox" aria-expanded={listed} aria-controls="ster-list" autoComplete="off"
+                aria-activedescendant={listed && found[active] ? `ster-${active}` : undefined}
+                aria-label={brand ? "Polecenie dla Załogi albo nazwa ekranu" : "Nazwa ekranu"}
+                placeholder={brand ? EXAMPLE : "Marka, koszty, integracje…"}
+                value={query} disabled={planning} onChange={(event) => change(event.target.value)} onKeyDown={onKeyDown} />
+              <button type="submit" className="button button-dark" disabled={planning}>
+                {planning ? "Układam plan…" : brand ? "Ułóż plan →" : "Przejdź →"}
+              </button>
+            </form>
+            {error && <ErrorNotice message={error} />}
+            {planning && <p className="ster-lead" role="status">Producent układa plan. To potrwa kilka sekund.</p>}
+            {listed && !planning && (
+              <ul id="ster-list" className="ster-list" role="listbox" aria-label="Wyniki">
+                {found.map((item, index) => (
+                  <li key={`${item.group}-${item.label}-${item.to}`} id={`ster-${index}`} role="option"
+                    aria-selected={index === active} onMouseEnter={() => setActive(index)} onClick={() => choose(item)}>
+                    <span className="ster-group">{item.group}</span>
+                    <strong>{item.label}</strong>
+                    {item.hint && <span className="ster-hint">{item.hint}</span>}
+                  </li>
+                ))}
+                {found.length === 0 && <li className="ster-empty">Nic nie pasuje. Spróbuj innego słowa.</li>}
+              </ul>
+            )}
+            {!listed && (
+              <div className="ster-suggestions">
+                {suggestions.map(([label, action]) => <button key={label} type="button" onClick={action}>{label}</button>)}
+              </div>
+            )}
+            {!listed && brand && <ModuleCards brand={brand} overview={overview} onGo={close} />}
+            <p className="ster-help">
+              {listed ? <><kbd>↑</kbd> <kbd>↓</kbd> wybór · <kbd>Enter</kbd> przejdź</> : <><kbd>↓</kbd> wszystkie ekrany i zadania</>}
+              {" · "}<kbd>Esc</kbd> zamknij
+            </p>
+          </>
+        )}
+      </div>
+      <IconButton icon="close" label="Zamknij Ster" className="ster-close" onClick={close} />
+    </dialog>
+  );
+}
+
+/** Ster pod Ctrl K: polecenie dla Załogi w zwykłych słowach (z planem do zatwierdzenia), a przy tym
+ * przejście do modułu, zadania w toku albo decyzji, która czeka. */
+export function Ster({ brand, overview }: { brand?: Brand; overview?: BrandOverview | null }) {
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen((value) => !value);
@@ -124,88 +281,12 @@ export function Ster({ brand, overview }: { brand?: Brand; overview?: BrandOverv
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    setQuery("");
-    setActive(0);
-    setPlan(null);
-    setError("");
-    if (wasOpen.current && !open) opener.current?.focus({ preventScroll: true });
-    wasOpen.current = open;
-  }, [open]);
-
-  useEffect(() => setActive(0), [query]);
-
-  function go(command: Command | undefined) {
-    if (!command) return;
-    if (command.plan && brand) {
-      setPlanning(true);
-      setError("");
-      api.sterPlan(brand.id, query.trim()).then(setPlan, (e: Error) => setError(e.message)).finally(() => setPlanning(false));
-      return;
-    }
-    setOpen(false);
-    navigate(command.to);
-  }
-
-  function onKeyDown(event: ReactKeyboardEvent) {
-    if (event.key === "Escape") setOpen(false);
-    else if (plan || planning) return;
-    else if (event.key === "ArrowDown") { event.preventDefault(); setActive((i) => Math.min(i + 1, found.length - 1)); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-    else if (event.key === "Enter") { event.preventDefault(); go(found[active]); }
-  }
-
   return (
     <>
-      <button ref={opener} type="button" className="ster-open" onClick={() => setOpen(true)} aria-haspopup="dialog">
-        <span>{brand ? "Ster: przejdź albo wydaj polecenie" : "Ster: przejdź do…"}</span><kbd>Ctrl K</kbd>
+      <button type="button" className="ster-open" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        Ster<span>{brand ? "co dziś robimy?" : "przejdź do…"}</span><kbd>Ctrl K</kbd>
       </button>
-      {open && <div className="drawer-backdrop" onClick={() => setOpen(false)} aria-hidden />}
-      {open && (
-        <div className="ster" role="dialog" aria-modal="true" aria-label="Ster" onKeyDown={onKeyDown}>
-          {plan && brand ? (
-            <PlanView brand={brand} plan={plan} onBack={() => setPlan(null)}
-              onDone={(link) => { setOpen(false); navigate(link); }} />
-          ) : (
-            <>
-              <input
-                autoFocus
-                role="combobox"
-                aria-expanded="true"
-                aria-controls="ster-list"
-                aria-activedescendant={found[active] ? `ster-${active}` : undefined}
-                aria-label="Dokąd płyniemy?"
-                placeholder={brand ? "Dokąd płyniemy? Albo polecenie: „zrób rolkę o… na piątek”" : "Dokąd płyniemy? Moduł, marka, ustawienia…"}
-                value={query}
-                disabled={planning}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <ul id="ster-list" className="ster-list" role="listbox" aria-label="Wyniki">
-                {found.map((command, index) => (
-                  <li
-                    key={`${command.group}-${command.label}-${command.to}`}
-                    id={`ster-${index}`}
-                    role="option"
-                    aria-selected={index === active}
-                    className={`${index === active ? "ster-active" : ""} ${command.plan ? "ster-command" : ""}`}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => go(command)}
-                  >
-                    <span className="ster-group">{command.group}</span>
-                    <strong>{command.label}</strong>
-                    {command.hint && <span className="ster-hint">{command.hint}</span>}
-                  </li>
-                ))}
-                {found.length === 0 && <li className="ster-empty">Nic nie pasuje. Spróbuj innego słowa.</li>}
-              </ul>
-              {planning && <p className="ster-wait" aria-live="polite">Producent układa plan…</p>}
-              {error && <div className="ster-wait"><ErrorNotice message={error} /></div>}
-            </>
-          )}
-          {!plan && <p className="ster-help"><kbd>↑</kbd> <kbd>↓</kbd> wybór · <kbd>Enter</kbd> przejdź · <kbd>Esc</kbd> zamknij</p>}
-        </div>
-      )}
+      {open && <SterDialog brand={brand} overview={overview} onClose={() => setOpen(false)} />}
     </>
   );
 }

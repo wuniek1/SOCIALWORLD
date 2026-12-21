@@ -21,6 +21,10 @@ class ChannelIn(BaseModel):
     platform: str | None = Field(default=None, pattern="^(youtube|instagram|tiktok|facebook|linkedin)$")
 
 
+class ChannelIds(BaseModel):
+    ids: list[int] = Field(min_length=1)
+
+
 def _channel(session: SessionDep, brand_id: str, channel_id: int) -> Channel:
     channel = session.get(Channel, channel_id)
     if channel is None or channel.brand_id != brand_id:
@@ -32,6 +36,11 @@ def _channel(session: SessionDep, brand_id: str, channel_id: int) -> Channel:
 def list_channels(brand: BrandDep, session: SessionDep, platform: str | None = None,
                   role: str | None = None) -> list[Channel]:
     return [c for c in service.channels_of(session, brand.id, platform) if role is None or c.role == role]
+
+
+@router.get("/trends")
+def trends(brand: BrandDep, session: SessionDep) -> dict[int, dict]:
+    return service.trends(session, brand.id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -60,8 +69,10 @@ def _sync(session: SessionDep, request: Request, box: SecretBoxDep, brand_id: st
 
 @router.post("/sync")
 def sync_all(brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep,
-             role: str | None = None) -> dict:
-    channels = [c for c in service.channels_of(session, brand.id) if role is None or c.role == role]
+             role: str | None = None, chosen: ChannelIds | None = None) -> dict:
+    """Odświeża wszystkie konta z danej grupy albo tylko wskazane."""
+    channels = [c for c in service.channels_of(session, brand.id)
+                if (role is None or c.role == role) and (chosen is None or c.id in chosen.ids)]
     notes = _sync(session, request, box, brand.id, channels)
     session.commit()
     return {"channels": [c for c in service.channels_of(session, brand.id) if role is None or c.role == role],
@@ -89,6 +100,13 @@ def videos(channel_id: int, brand: BrandDep, session: SessionDep) -> list[dict]:
 @router.delete("/{channel_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove(channel_id: int, brand: BrandDep, session: SessionDep) -> None:
     service.remove_channel(session, _channel(session, brand.id, channel_id))
+    session.commit()
+
+
+@router.post("/remove", status_code=status.HTTP_204_NO_CONTENT)
+def remove_many(chosen: ChannelIds, brand: BrandDep, session: SessionDep) -> None:
+    for channel in [_channel(session, brand.id, channel_id) for channel_id in set(chosen.ids)]:
+        service.remove_channel(session, channel)
     session.commit()
 
 

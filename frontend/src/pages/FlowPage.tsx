@@ -73,7 +73,7 @@ function Background({ overview }: { overview: BrandOverview }) {
       {overview.running.length === 0 && <p className="muted">Teraz nic nie pracuje w tle.</p>}
       <ul className="flow-list">
         {overview.running.map((entry) => (
-          <li key={`${entry.link}-${entry.detail}`} className="flow-running">
+          <li key={`${entry.link}-${entry.detail}`}>
             <Link to={entry.link}><strong>{entry.title}</strong></Link>
             <span className="muted">{names.get(entry.module)} · {entry.detail}</span>
           </li>

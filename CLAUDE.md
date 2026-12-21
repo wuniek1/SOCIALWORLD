@@ -56,8 +56,12 @@ Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `f
 **Frontend** (`frontend/src`, React 18 + React Router 7 + Vite 8, bez biblioteki UI):
 - `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek; `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
 - Ekrany: `pages/Home.tsx` (powitanie), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
-- Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`, `ui.tsx`.
-- Styl: `styles.css` z tokenami księgi marki; fonty i logo w `src/assets`.
+- Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`,
+  `charts.tsx` (`Sparkline`, `Bar`, `ScoreRing`), `ui.tsx` (przyciski, pola i układ ekranu).
+- Układ ekranu: `PageHeader` (małe ustawienia modułu w `meta`), `Tabs`, `Sections` (ustawienia zamiast przewijania),
+  lista albo tabela, a szczegóły w `Drawer`; drobne ustawienia w `Popover`, wyjaśnienia w `Hint`, usuwanie przez `ConfirmButton`.
+- Styl: `styles.css` z tokenami księgi marki, skala 15 px, kontrolki 36 px; fonty i logo w `src/assets`.
+  Tekstu użytkownika nie ucinamy w polach edycji (`Field` rośnie z treścią).
 
 **Testy** (`backend/tests`, pytest): atrapy dostawców `fake_claude.py`, `fake_openai.py`, `fake_media.py`, `fake_youtube.py`, `fake_apify.py`.
 

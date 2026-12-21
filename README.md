@@ -1,4 +1,4 @@
-# DËNËGA 0.36.1
+# DËNËGA 0.37.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,14 +13,30 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.36.1
+## Co działa w 0.37.0
+
+- Nowy wygląd modułów: mniejszy tekst i kontrolki, zwarte kafelki, więcej wykresów. Szczegóły otwierają się w panelu
+  z prawej strony, a lista zostaje na miejscu. Dłuższe wyjaśnienia są pod znakiem „?”.
+- Pola tekstowe rosną razem z treścią, więc nic nie jest ucięte.
+- Ster (Ctrl K) na pełnym ekranie: polecenie dla Załogi, gotowe podpowiedzi i pięć modułów z zaznaczeniem tego, co
+  czeka na Ciebie. Polecenie może odwołać się do ostatniego raportu. Strzałka w dół pokazuje wszystkie ekrany i zadania.
+- Virtual Hunter: obserwowane konta w tabeli z szukaniem, filtrami, sortowaniem, zmianą z 30 dni i przebiegiem z 90 dni,
+  po 50 na stronie (sprawdzone na 1240 kontach). Zaznaczone konta odświeżysz albo usuniesz razem. Samoczynne
+  odświeżanie to mały przycisk pod tytułem. Raport przeczytasz w aplikacji („Zobacz”) albo pobierzesz jako PDF.
+- Amber Finder: temat dnia, tabela z wynikiem, tempem i dopasowaniem oraz mapa tematów. Decyzję podejmiesz z listy albo z panelu.
+- Brand Compass i Branding: ustawienia w sekcjach zamiast jednej długiej strony; Branding zaczyna się od tablicy marki.
+- Wave Studio, High Tide, Harbor, Załoga i Moje konta: karty z miniaturą i oceną, zwarte wiersze, szczegóły po kliknięciu.
+- Przypływ: wiele kont bez nowych danych to jeden wpis z listą do przejrzenia. Kalendarz pokazuje też publikacje tuż
+  przed północą, a obok siebie stawia tylko zdarzenia, które się nakładają.
+
+## Co działało w 0.36.1
 
 - Audyt bezpieczeństwa (szczegóły i plan pod SaaS w `SECURITY.md`): blokada żądań zmieniających dane z obcych stron
   (CSRF), nagłówki bezpieczeństwa (CSP, zakaz ramek), wyłączona publiczna dokumentacja API, bezpieczne pobieranie
   klipów od dostawcy (tylko publiczne https, limit 500 MB), plik klucza szyfrującego od razu prywatny, zamazywanie
   kluczy i podpisów w logach, zależności bez znanych podatności (React Router 7, Vite 8).
 
-## Co działa w 0.36.0
+## Co działało w 0.36.0
 
 - Ekran powitalny: „Witaj, Adam.” z hasłem marki i zdjęciem fali. Przy pierwszym uruchomieniu Studio pyta o imię
   (zapisane tylko na tym komputerze, bez hasła; zmienisz je przyciskiem „Zmień imię”). Pod powitaniem: decyzje,

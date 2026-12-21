@@ -42,7 +42,7 @@ export function MemoryPage() {
   return (
     <>
       <PageHeader title="Pamięć marki"
-        lead="Zasady i wnioski, które każdy agent dostaje przy pracy. System będzie je proponował sam, a Ty decydujesz, co zostaje." />
+        lead="Zasady i wnioski, które każdy agent dostaje przy pracy." />
       {actionError && <ErrorNotice message={actionError} />}
 
       <form className="card inline-form" onSubmit={add}>
@@ -54,7 +54,7 @@ export function MemoryPage() {
       <section className="card">
         <h2>Czego nauczył się system</h2>
         {entries.length === 0 ? (
-          <p className="field-hint">Pamięć jest pusta. Dodaj zasady powyżej albo w Brand DNA.</p>
+          <p className="empty">Pamięć jest pusta. Dodaj zasady powyżej albo w Brand DNA.</p>
         ) : (
           <ul className="memory-list">
             {entries.map((entry) => (

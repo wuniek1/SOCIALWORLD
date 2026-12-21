@@ -2,15 +2,17 @@ import { useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
+import { Bar } from "../components/charts";
+import { Icon } from "../components/Icon";
 import type { BrandContext } from "../components/Layout";
 import { useOnNotification } from "../components/Notifications";
 import { PlatformMark } from "../components/PlatformMark";
-import { Badge, Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
-import { formatDateTime, formatNumber } from "../format";
+import { Badge, Button, ConfirmButton, ErrorNotice, Hint, IconButton, Loading, PageHeader, Tabs } from "../components/ui";
+import { formatDateTime, formatNumber, formatRatio } from "../format";
 import { useLoad } from "../useLoad";
 import type { Brand, Publication, PublicationMetrics, PublicationResult, PublishingOverview } from "../types";
 
-const TABS: [string, string][] = [["kalendarz", "Kalendarz"], ["wyniki", "Wyniki"]];
+const TABS = [["kalendarz", "Kalendarz"], ["wyniki", "Wyniki"]] as const;
 
 export function PublishingPage() {
   const { brand, reload } = useOutletContext<BrandContext>();
@@ -20,15 +22,8 @@ export function PublishingPage() {
 
   return (
     <>
-      <PageHeader kicker="05 · Publikacja" title={step.name} lead="Zaplanuj gotowe materiały, pobierz pakiet do publikacji, a po publikacji wklej adres posta – wyniki wrócą tutaj i do Virtual Hunter." />
-      <div className="tabs" role="tablist" aria-label="Publikacja">
-        {TABS.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
-            onClick={() => setParams({ widok: key })}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHeader kicker="05 · Publikacja" title={step.name} lead="Zaplanuj gotowe materiały, opublikuj je z pakietu i sprawdź wyniki." />
+      <Tabs label="Publikacja" tabs={TABS} value={view} onChange={(key) => setParams({ widok: key })} />
       {view === "wyniki" ? <Results brandId={brand.id} /> : <Calendar brand={brand} onPublished={reload} />}
     </>
   );
@@ -83,7 +78,7 @@ function Calendar({ brand, onPublished }: { brand: Brand; onPublished: () => Pro
       <section>
         <h2 className="section-title">Gotowe do publikacji</h2>
         {data.ready.length === 0 ? (
-          <p className="muted">Zatwierdzone materiały pojawią się tutaj. Wszystkie gotowe są już zaplanowane.</p>
+          <p className="empty">Wszystko zaplanowane. Kolejne zatwierdzone materiały pojawią się tutaj.</p>
         ) : (
           <div className="publish-ready">
             {data.ready.map((item) => (
@@ -96,11 +91,11 @@ function Calendar({ brand, onPublished }: { brand: Brand; onPublished: () => Pro
 
       <section>
         <h2 className="section-title">Zaplanowane</h2>
-        {planned.length === 0 && <p className="muted">Nic nie czeka na publikację.</p>}
+        {planned.length === 0 && <p className="empty">Nic nie czeka na publikację.</p>}
         {days.map((day) => (
           <div key={day} className="publish-day">
             <h3>{day}</h3>
-            <ul className="publish-list">
+            <ul className="row-list">
               {planned.filter((item) => dayLabel(item.scheduled_at) === day).map((item) => (
                 <PlannedRow key={item.id} brandId={brand.id} item={item} act={act} onPublished={onPublished} />
               ))}
@@ -112,9 +107,9 @@ function Calendar({ brand, onPublished }: { brand: Brand; onPublished: () => Pro
       {published.length > 0 && (
         <section>
           <h2 className="section-title">Opublikowane</h2>
-          <ul className="publish-list">
+          <ul className="row-list">
             {published.slice(0, 10).map((item) => (
-              <li key={item.id} className="card publish-row">
+              <li key={item.id} className="publish-row">
                 <PlatformMark platform={item.platform} />
                 <div>
                   <strong>{item.title}</strong>
@@ -141,7 +136,7 @@ function ScheduleCard({ brand, item, accounts, onSchedule }: {
   const options = accounts[platform] ?? [];
 
   return (
-    <article className="card publish-card">
+    <article className="tile publish-card">
       <div className="publish-card-head">
         <PlatformMark platform={platform} />
         <div>
@@ -180,7 +175,7 @@ function PlannedRow({ brandId, item, act, onPublished }: {
   const [copied, setCopied] = useState(false);
 
   return (
-    <li className={`card publish-row${item.overdue ? " publish-overdue" : ""}`}>
+    <li className={`publish-row${item.overdue ? " publish-overdue" : ""}`}>
       <PlatformMark platform={item.platform} />
       <div className="publish-main">
         <strong>{new Date(item.scheduled_at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })} · {item.title}</strong>
@@ -204,13 +199,14 @@ function PlannedRow({ brandId, item, act, onPublished }: {
         )}
       </div>
       <div className="publish-actions">
-        <a className="button button-quiet" href={api.packageUrl(brandId, item.item_id)}>Pakiet</a>
+        <a className="icon-button" href={api.packageUrl(brandId, item.item_id)} aria-label="Pobierz pakiet do publikacji (ZIP)"
+          title="Pobierz pakiet do publikacji (ZIP)"><Icon name="download" size={17} /></a>
+        <IconButton icon="calendar" label="Zmień termin" aria-expanded={mode === "move"} onClick={() => setMode(mode === "move" ? "" : "move")} />
         <Button variant="quiet" onClick={async () => {
           try { await navigator.clipboard.writeText(item.caption); setCopied(true); } catch { setCopied(false); }
         }}>{copied ? "Skopiowano ✓" : "Kopiuj opis"}</Button>
-        <Button variant="quiet" onClick={() => setMode(mode === "move" ? "" : "move")}>Zmień termin</Button>
         <Button variant="secondary" onClick={() => setMode(mode === "publish" ? "" : "publish")}>Opublikowane</Button>
-        <Button variant="quiet" onClick={() => act(() => api.deletePublication(brandId, item.id))}>Usuń</Button>
+        <ConfirmButton label="Usuń" question="Usunąć z planu?" onConfirm={() => act(() => api.deletePublication(brandId, item.id))} />
       </div>
     </li>
   );
@@ -244,26 +240,26 @@ function Results({ brandId }: { brandId: string }) {
     <>
       {actionError && <ErrorNotice message={actionError} />}
       <div className="stat-tiles">
-        <div className="card stat-tile"><span className="muted">Opublikowane</span><strong>{data.results.length}</strong></div>
-        <div className="card stat-tile"><span className="muted">Wyświetlenia razem</span><strong>{formatNumber(views)}</strong></div>
-        <div className="card stat-tile"><span className="muted">Najlepszy względem mediany</span>
-          <strong>{best?.vs_median ? `${best.vs_median.toString().replace(".", ",")}×` : "—"}</strong>
+        <div className="tile stat-tile"><span className="muted">Opublikowane</span><strong>{data.results.length}</strong></div>
+        <div className="tile stat-tile"><span className="muted">Wyświetlenia razem</span><strong>{formatNumber(views)}</strong></div>
+        <div className="tile stat-tile"><span className="muted">Najlepszy względem mediany</span>
+          <strong>{best?.vs_median ? formatRatio(best.vs_median) : "—"}</strong>
           {best?.vs_median && <span className="muted">{best.title}</span>}</div>
       </div>
       {data.results.length === 0 ? (
-        <p className="muted">Po oznaczeniu publikacji w Kalendarzu zobaczysz tu wyniki: z danych Twoich kont w Virtual Hunter
+        <p className="empty">Po oznaczeniu publikacji w Kalendarzu zobaczysz tu wyniki: z danych Twoich kont w Virtual Hunter
           (odświeżanie kont) albo wpisane ręcznie.</p>
       ) : (
-        <ul className="result-list">
-          {data.results.map((row) => <ResultRow key={row.id} brandId={brandId} row={row}
+        <ul className="row-list">
+          {data.results.map((row) => <ResultRow key={row.id} brandId={brandId} row={row} best={best.vs_median ?? 0}
             onSaved={(results) => setData({ results })} />)}
         </ul>
       )}
       <section className="card insights">
         <div className="section-head">
-          <div>
-            <h3>Wnioski Analityka wyników</h3>
-            <p className="muted">Co działa, a czego unikać – na podstawie wyników. Wybrane wnioski dodasz do pamięci marki, z której korzystają wszyscy agenci.</p>
+          <div className="title-row">
+            <h2>Wnioski Analityka wyników</h2>
+            <Hint><p>Co działa, a czego unikać, na podstawie wyników. Wybrane wnioski dodasz do pamięci marki, z której korzystają wszyscy agenci.</p></Hint>
           </div>
           <Button variant="secondary" disabled={busy || data.results.length < 2} onClick={() => run(async () => {
             const answer = await api.publicationInsights(brandId);
@@ -294,8 +290,8 @@ const METRICS: [keyof PublicationMetrics, string][] = [
   ["views", "Wyświetlenia"], ["likes", "Polubienia"], ["comments", "Komentarze"], ["shares", "Udostępnienia"], ["saves", "Zapisy"],
 ];
 
-function ResultRow({ brandId, row, onSaved }: {
-  brandId: string; row: PublicationResult; onSaved: (results: PublicationResult[]) => void;
+function ResultRow({ brandId, row, best, onSaved }: {
+  brandId: string; row: PublicationResult; best: number; onSaved: (results: PublicationResult[]) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<PublicationMetrics>(row.metrics);
@@ -312,7 +308,7 @@ function ResultRow({ brandId, row, onSaved }: {
   }
 
   return (
-    <li className="card result-row">
+    <li className="result-row">
       <div className="result-head">
         <PlatformMark platform={row.platform} />
         <div>
@@ -320,9 +316,10 @@ function ResultRow({ brandId, row, onSaved }: {
           <span className="muted"> · {row.published_at && formatDateTime(row.published_at)} · <a href={row.post_url} target="_blank" rel="noreferrer">post</a></span>
         </div>
         {row.vs_median !== null && (
-          <Badge tone={row.vs_median >= 1.5 ? "ok" : row.vs_median < 0.7 ? "warn" : "neutral"}>
-            {row.vs_median.toString().replace(".", ",")}× mediany konta
-          </Badge>
+          <span className="result-ratio" title="Wynik względem mediany konta">
+            <Bar value={row.vs_median} max={best} text={formatRatio(row.vs_median)} />
+            <span className="muted small">mediany konta</span>
+          </span>
         )}
       </div>
       <div className="result-metrics">

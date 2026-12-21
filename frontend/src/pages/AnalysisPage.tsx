@@ -4,7 +4,7 @@ import { api } from "../api";
 import { CompetitorSearch } from "../components/CompetitorSearch";
 import { ReportsPanel } from "../components/ReportsPanel";
 import type { BrandContext } from "../components/Layout";
-import { ErrorNotice, Loading, PageHeader } from "../components/ui";
+import { ErrorNotice, Loading, PageHeader, Tabs } from "../components/ui";
 import { RefreshSchedule } from "../components/RefreshSchedule";
 import { WatchedAccounts } from "../components/WatchedAccounts";
 import { useOnNotification } from "../components/Notifications";
@@ -13,48 +13,35 @@ import type { Channel } from "../types";
 
 export function AnalysisPage() {
   const { brand, reload: reloadBrand } = useOutletContext<BrandContext>();
-  const { data, setData, error } = useLoad(
-    () => Promise.all([api.channels(brand.id, "competitor"), api.integrations()]),
-    [brand.id],
-  );
+  const accounts = () => Promise.all([api.channels(brand.id, "competitor"), api.channelTrends(brand.id)]);
+  const { data, setData, error } = useLoad(() => Promise.all([accounts(), api.integrations()]), [brand.id]);
+  const refreshAccounts = () => accounts().then((next) => setData((current) => current && [next, current[1]]));
 
-  useOnNotification("refresh", brand.id, () =>
-    api.channels(brand.id, "competitor").then((next) => setData((current) => current && [next, current[1]])));
+  useOnNotification("refresh", brand.id, refreshAccounts);
 
   const [params, setParams] = useSearchParams();
   const loaded = data !== null;
 
   useEffect(() => {
     if (loaded && !params.get("widok")) {
-      setParams({ widok: data[0].length > 0 ? "obserwowane" : "szukaj" }, { replace: true });
+      setParams({ widok: data[0][0].length > 0 ? "obserwowane" : "szukaj" }, { replace: true });
     }
   }, [loaded]); // tylko raz: domyślna zakładka przy wejściu na stronę
 
   if (error) return <ErrorNotice message={error} />;
   if (!data) return <Loading />;
-  const [channels, integrations] = data;
+  const [[channels, trends], integrations] = data;
   const connected = (provider: string) => integrations.find((item) => item.provider === provider)?.status === "connected";
-  const setChannels = (next: Channel[]) => setData([next, integrations]);
+  const setChannels = (next: Channel[]) => setData([[next, trends], integrations]);
   const added = async (channel: Channel) => { setChannels([...channels, channel]); await reloadBrand(); };
   const view = params.get("widok") ?? "szukaj";
-  const tabs: [string, string][] = [
-    ["szukaj", "Szukaj konkurencji"],
-    ["obserwowane", `Obserwowane (${channels.length})`],
-    ["raporty", "Raporty"],
-  ];
 
   return (
     <>
-      <PageHeader kicker="02 · Analiza" title="Virtual Hunter"
-        lead="Znajdź konkurencję w całym internecie, miej ją na oku i zamów raport z trendami i pomysłami." />
-      <div className="tabs" role="tablist" aria-label="Analiza">
-        {tabs.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
-            onClick={() => setParams({ widok: key })}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHeader kicker="02 · Analiza" title="Virtual Hunter" lead="Znajdź konkurencję, miej ją na oku i zamów raport."
+        meta={<RefreshSchedule brandId={brand.id} />} />
+      <Tabs label="Analiza" value={view} onChange={(key) => setParams({ widok: key })}
+        tabs={[["obserwowane", "Obserwowane", channels.length], ["szukaj", "Szukaj konkurencji"], ["raporty", "Raporty"]]} />
 
       {view === "szukaj" && (!connected("anthropic") && !connected("youtube") ? (
         <p className="notice notice-warn">
@@ -64,14 +51,12 @@ export function AnalysisPage() {
       ) : (
         <CompetitorSearch brandId={brand.id} onObserved={added} />
       ))}
-      {view === "obserwowane" && <RefreshSchedule brandId={brand.id} />}
       {view === "obserwowane" && (
-        <WatchedAccounts brandId={brand.id} channels={channels}
+        <WatchedAccounts brandId={brand.id} channels={channels} trends={trends}
           sources={{ youtube: connected("youtube"), apify: connected("apify") }}
           onAdded={added}
-          onChange={(channel) => setChannels(channels.map((c) => (c.id === channel.id ? channel : c)))}
-          onReplace={(synced) => setChannels(synced)}
-          onRemoved={async (id) => { setChannels(channels.filter((c) => c.id !== id)); await reloadBrand(); }} />
+          onRefreshed={refreshAccounts}
+          onRemoved={async (ids) => { setChannels(channels.filter((c) => !ids.includes(c.id))); await reloadBrand(); }} />
       )}
       {view === "raporty" && <ReportsPanel brandId={brand.id} canWrite={connected("anthropic")} />}
     </>

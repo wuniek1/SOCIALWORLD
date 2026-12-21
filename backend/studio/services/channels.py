@@ -1,9 +1,9 @@
 """Kanały marki: dodawanie, odświeżanie danych i wskaźniki filmów."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from statistics import median
 
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, delete, func, select
 
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
 from studio.services import apify, costs, usage
@@ -157,6 +157,36 @@ def remove_channel(session: Session, channel: Channel) -> None:
     session.exec(delete(ChannelSnapshot).where(ChannelSnapshot.channel_id == channel.id))
     session.add(ChangeLog(brand_id=channel.brand_id, area="channels", summary=f"Usunięto kanał: {channel.title}"))
     session.delete(channel)
+
+
+def trends(session: Session, brand_id: str, today: datetime | None = None) -> dict[int, dict]:
+    """Do listy kont: przebieg liczby obserwujących (90 dni), zmiana w procentach (30 dni) i liczba materiałów (30 dni)."""
+    today = today or datetime.now(UTC)
+    month_ago = today - timedelta(days=30)
+    of_brand = select(Channel.id).where(Channel.brand_id == brand_id)
+    result = {channel_id: {"history": [], "growth": None, "recent": 0} for channel_id in session.exec(of_brand)}
+
+    month_start: dict[int, int] = {}
+    for channel_id, taken_at, subscribers in session.exec(
+        select(ChannelSnapshot.channel_id, ChannelSnapshot.taken_at, ChannelSnapshot.subscribers)
+        .where(ChannelSnapshot.channel_id.in_(of_brand), ChannelSnapshot.taken_at >= today - timedelta(days=90),
+               ChannelSnapshot.subscribers.is_not(None))
+        .order_by(ChannelSnapshot.taken_at)
+    ):
+        result[channel_id]["history"].append(subscribers)
+        if (taken_at if taken_at.tzinfo else taken_at.replace(tzinfo=UTC)) >= month_ago:
+            month_start.setdefault(channel_id, subscribers)
+    for channel_id, start in month_start.items():
+        history = result[channel_id]["history"]
+        if start and len(history) > 1:
+            result[channel_id]["growth"] = round((history[-1] / start - 1) * 100, 1)
+
+    for channel_id, count in session.exec(
+        select(Video.channel_id, func.count()).where(Video.channel_id.in_(of_brand), Video.published_at >= month_ago)
+        .group_by(Video.channel_id)
+    ):
+        result[channel_id]["recent"] = count
+    return result
 
 
 def _reach(video: Video) -> int:

@@ -109,6 +109,9 @@ export type Channel = {
   error: string;
 };
 
+/** Przebieg liczby obserwujących (90 dni), zmiana w procentach (30 dni) i liczba materiałów (30 dni). */
+export type ChannelTrend = { history: number[]; growth: number | null; recent: number };
+
 export type VideoRow = {
   id: string;
   title: string;
@@ -165,6 +168,23 @@ export type ReportSummary = {
   status: "running" | "done" | "failed";
   error: string;
   summary: string;
+};
+
+export type ReportContent = {
+  summary: string;
+  trend_of_day: string;
+  topics: { title: string; facts: string; source: string; url: string; date: string; reach: string; idea: string }[];
+  findings: { title: string; detail: string }[];
+  trends: {
+    name: string; description: string; momentum: "rośnie" | "szczyt" | "słabnie"; evidence: string[]; links: string[];
+    fit: number; how_to_use: string;
+  }[];
+  competitors: { name: string; platform: string; strength: string; lesson: string }[];
+  gaps: string[];
+  formats: { format: string; why: string }[];
+  ideas: { title: string; hook: string; format: string; platform: string }[];
+  next_steps: string[];
+  reminders: string[];
 };
 
 /** Podłączone źródła danych: od nich zależy, które konta da się odświeżyć. */
@@ -328,7 +348,7 @@ export type NotificationFeed = { items: AppNotification[]; unread: number };
 export type StepKey = "brand" | "analysis" | "topics" | "production" | "publishing";
 export type WaveState = "done" | "todo" | "running" | "waiting" | "error";
 export type WaveStep = { key: StepKey; name: string; state: WaveState; detail: string; running: number; link: string };
-export type FlowEntry = { module: StepKey; title: string; detail: string; link: string; at: string | null };
+export type FlowEntry = { module: StepKey; title: string; detail: string; link: string; at: string | null; count: number };
 export type CalendarEvent = {
   kind: "publish" | "production" | "auto" | "decision";
   title: string;

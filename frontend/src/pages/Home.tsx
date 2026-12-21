@@ -77,7 +77,7 @@ export function Home() {
             <h1>Witaj, {data.name}.</h1>
           )}
           <p className="hero-motto">Twórz kolejną falę.</p>
-          <p className="hero-lead">{summary(data)}</p>
+          <p>{summary(data)}</p>
           <div className="row">
             <Link to="/nowa-marka" className="button button-dark">{data.brands.length ? "Dodaj markę" : "Utwórz pierwszą markę"}</Link>
             <Link to="/przenies" className="button button-secondary">Przenieś markę</Link>
@@ -121,7 +121,7 @@ export function Home() {
               <li key={brand.id}>
                 <Link to={`/marka/${brand.id}/przyplyw`} className="brand-card">
                   <span className="brand-card-head">
-                    <span className="brand-dot brand-dot-large" style={{ background: brand.color }} />
+                    <span className="brand-dot" style={{ background: brand.color }} />
                     <strong>{brand.name}</strong>
                   </span>
                   <span className="brand-card-niche">{brand.niche}</span>

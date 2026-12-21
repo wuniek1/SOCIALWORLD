@@ -82,3 +82,14 @@ def test_stream_state_changes_only_when_something_happens(client, brand):
     assert state_of(engine, brand["id"]) != first
     assert state_of(engine, "nie-ma") == ""
     assert client.get("/api/brands/nie-ma/stream").status_code == 404
+
+
+def test_many_broken_watched_accounts_make_one_entry(client, brand):
+    with Session(client.app.state.engine) as session:
+        for number in range(3):
+            session.add(Channel(brand_id=brand["id"], role="competitor", external_id=str(number), error="Profil prywatny."))
+        session.add(Channel(brand_id=brand["id"], role="own", external_id="moje", handle="@moje", error="Zmieniona nazwa."))
+        session.commit()
+    watched, own = client.get(f"/api/brands/{brand['id']}/overview").json()["errors"]
+    assert watched["title"].endswith(": 3") and watched["count"] == 3 and watched["link"].endswith("&bledy=1")
+    assert "@moje" in own["title"] and own["link"].endswith("/konta")

@@ -78,8 +78,7 @@ function IntegrationCard({ provider, status, onUpdate }: CardProps) {
         <h3>{provider.name}</h3>
         {provider.available ? <Badge tone={state.tone}>{state.label}</Badge> : <Badge>Wkrótce</Badge>}
       </header>
-      <p><strong>Daje:</strong> {provider.gives}</p>
-      <p><strong>Potrzebuje:</strong> {provider.needs}</p>
+      <p>{provider.gives}</p>
       {provider.required && status.status !== "connected" && (
         <p className="notice notice-warn">Wymagane do pisania i researchu.</p>
       )}
@@ -87,10 +86,12 @@ function IntegrationCard({ provider, status, onUpdate }: CardProps) {
       {status.status === "connected" && <p className="muted">Klucz {status.hint}</p>}
       {error && <ErrorNotice message={error} />}
 
+      {!provider.available && <p className="muted small">{provider.needs}</p>}
       {provider.available && (showForm ? (
         <form className="key-form" onSubmit={save}>
           <label className="field">
             <span className="field-label">Klucz</span>
+            <span className="field-hint">{provider.needs}</span>
             <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off"
               placeholder="Wklej klucz" />
           </label>

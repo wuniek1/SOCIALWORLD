@@ -17,6 +17,18 @@ def test_command_becomes_plan_without_ordering_anything(connect, brand):
     assert costs.PURPOSES["ster_plan"] in [p["name"] for p in client.get("/api/costs").json()["purposes"]]
 
 
+def test_command_can_use_the_last_report(connect, brand):
+    client = connect("anthropic", "youtube")
+    base = f"/api/brands/{brand['id']}"
+    ask = {"text": "Zrób karuzelę z ostatniego raportu"}
+    client.post(f"{base}/ster", json=ask)
+    assert "o raporcie): brak" in fake_claude.requests[-1]["messages"][0]["content"]
+    client.post(f"{base}/channels", json={"address": "@gigant", "role": "competitor", "platform": "youtube"})
+    client.post(f"{base}/reports")
+    client.post(f"{base}/ster", json=ask)
+    assert "Wnioski: " in fake_claude.requests[-1]["messages"][0]["content"]
+
+
 def test_past_date_is_dropped_and_short_command_rejected(connect, brand, monkeypatch):
     client = connect("anthropic")
     base = f"/api/brands/{brand['id']}"

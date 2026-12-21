@@ -1,6 +1,9 @@
+from datetime import timedelta
 
 import pytest
+from sqlmodel import Session
 
+from studio.models import ChannelSnapshot, Video, now
 from studio.services import connections
 from studio.services.youtube import YouTubeError, parse_channel, parse_duration
 from tests import fake_youtube
@@ -134,3 +137,32 @@ def test_platform_is_detected_from_link(client, brand):
     profile = client.post(url, json={"address": "https://www.tiktok.com/@nowy.konkurent", "role": "competitor"}).json()
     assert profile["platform"] == "tiktok"
     assert client.post(url, json={"address": "@samanazwa", "role": "competitor"}).status_code == 422
+
+
+def test_trends_show_history_growth_and_recent_materials(client, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    channel = client.post(url, json={"address": "https://www.instagram.com/kawa.mistrz/", "role": "competitor"}).json()
+    fresh = client.post(url, json={"address": "https://www.instagram.com/nowa.kawa/", "role": "competitor"}).json()
+    with Session(client.app.state.engine) as session:
+        for days, subscribers in ((120, 10), (60, 800), (20, 1000), (1, 1100)):
+            session.add(ChannelSnapshot(channel_id=channel["id"], taken_at=now() - timedelta(days=days), subscribers=subscribers))
+        for days in (3, 10, 50):
+            session.add(Video(channel_id=channel["id"], external_id=str(days), title="Kawa", published_at=now() - timedelta(days=days)))
+        session.commit()
+    trends = client.get(f"{url}/trends").json()
+    assert trends[str(channel["id"])] == {"history": [800, 1000, 1100], "growth": 10.0, "recent": 2}
+    assert trends[str(fresh["id"])] == {"history": [], "growth": None, "recent": 0}
+
+
+def test_sync_and_remove_only_chosen_channels(youtube, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    first = youtube.post(url, json={"address": "@gigant", "role": "competitor", "platform": "youtube"}).json()
+    second = youtube.post(url, json={"address": "https://www.instagram.com/kawa.mistrz/", "role": "competitor"}).json()
+    # Tylko YouTube: bez uwagi o brakującym Apify, którą dałoby odświeżenie Instagrama.
+    result = youtube.post(f"{url}/sync?role=competitor", json={"ids": [first["id"]]}).json()
+    assert result["notes"] == [] and len(result["channels"]) == 2
+
+    assert youtube.post(f"{url}/remove", json={"ids": [first["id"], 9999]}).status_code == 404
+    assert len(youtube.get(url).json()) == 2
+    assert youtube.post(f"{url}/remove", json={"ids": [first["id"]]}).status_code == 204
+    assert [c["id"] for c in youtube.get(url).json()] == [second["id"]]

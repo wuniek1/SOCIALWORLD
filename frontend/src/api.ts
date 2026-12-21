@@ -1,5 +1,5 @@
 import type {
-  AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, TransferPreview, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -111,12 +111,12 @@ export const api = {
     request<Channel[]>(`/api/brands/${id}/channels${role ? `?role=${role}` : ""}`),
   addChannel: (id: string, address: string, role: string, platform?: string) =>
     request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role, platform: platform || null })),
-  syncChannels: (id: string, role: "own" | "competitor") =>
-    request<{ channels: Channel[]; notes: string[] }>(`/api/brands/${id}/channels/sync?role=${role}`, json("POST")),
+  channelTrends: (id: string) => request<Record<number, ChannelTrend>>(`/api/brands/${id}/channels/trends`),
+  syncChannels: (id: string, role: "own" | "competitor", ids: number[]) =>
+    request<{ notes: string[] }>(`/api/brands/${id}/channels/sync?role=${role}`, json("POST", { ids })),
+  removeChannels: (id: string, ids: number[]) => request<void>(`/api/brands/${id}/channels/remove`, json("POST", { ids })),
   syncChannel: (id: string, channel: number) =>
     request<Channel>(`/api/brands/${id}/channels/${channel}/sync`, json("POST")),
-  removeChannel: (id: string, channel: number) =>
-    request<void>(`/api/brands/${id}/channels/${channel}`, json("DELETE")),
   videos: (id: string, channel: number) => request<VideoRow[]>(`/api/brands/${id}/channels/${channel}/videos`),
 
   discovery: (id: string) => request<DiscoveryProfile>(`/api/brands/${id}/discovery`),
@@ -129,6 +129,7 @@ export const api = {
     request<void>(`/api/brands/${id}/discovery/dismiss/${platform}/${encodeURIComponent(channel)}`, json("POST")),
 
   reports: (id: string) => request<ReportSummary[]>(`/api/brands/${id}/reports`),
+  report: (id: string, report: number) => request<ReportContent>(`/api/brands/${id}/reports/${report}`),
   createReport: (id: string) => request<ReportSummary>(`/api/brands/${id}/reports`, json("POST")),
   deleteReport: (id: string, report: number) => request<void>(`/api/brands/${id}/reports/${report}`, json("DELETE")),
   reportPdfUrl: (id: string, report: number) => `/api/brands/${id}/reports/${report}/pdf`,
