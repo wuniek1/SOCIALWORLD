@@ -28,8 +28,10 @@ createRoot(document.getElementById("root")!).render(
       <CatalogProvider>
         <NotificationsProvider>
           <Routes>
-            <Route element={<PlainLayout />}>
+            <Route element={<PlainLayout wide />}>
               <Route index element={<Home />} />
+            </Route>
+            <Route element={<PlainLayout />}>
               <Route path="nowa-marka" element={<BrandWizard />} />
               <Route path="ustawienia" element={<IntegrationsPage />} />
               <Route path="koszty" element={<CostsPage />} />

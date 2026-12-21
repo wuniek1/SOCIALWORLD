@@ -1,4 +1,4 @@
-# DËNËGA 0.35.0
+# DËNËGA 0.36.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,14 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.35.0
+## Co działa w 0.36.0
+
+- Ekran powitalny: „Witaj, Adam.” z hasłem marki i zdjęciem fali. Przy pierwszym uruchomieniu Studio pyta o imię
+  (zapisane tylko na tym komputerze, bez hasła; zmienisz je przyciskiem „Zmień imię”). Pod powitaniem: decyzje,
+  które czekają we wszystkich markach, najbliższe zaplanowane publikacje i karty marek z falą (gotowe, w toku,
+  czeka na Ciebie, błąd). Logowanie z hasłem przyjdzie razem z wersją SaaS.
+
+## Co działało w 0.35.0
 
 - Ster pod Ctrl K przyjmuje polecenia dla Załogi, np. „zrób rolkę o pierwszym rowerze córki na piątek”. Producent
   (tańszy model Claude, koszt zapisany jako „Ster: plan dla Załogi”) układa plan: tytuł, brief, format i serwis

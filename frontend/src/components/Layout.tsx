@@ -112,7 +112,7 @@ export function BrandLayout() {
   );
 }
 
-export function PlainLayout() {
+export function PlainLayout({ wide = false }: { wide?: boolean }) {
   return (
     <div className="plain">
       <header className="topbar">
@@ -125,7 +125,7 @@ export function PlainLayout() {
           <NotificationBell />
         </nav>
       </header>
-      <main className="page page-narrow">
+      <main className={wide ? "page-wide" : "page page-narrow"}>
         <Outlet />
       </main>
     </div>

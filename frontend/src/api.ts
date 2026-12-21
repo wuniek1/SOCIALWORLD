@@ -1,5 +1,5 @@
 import type {
-  AccountInput, BrandOverview, Draft, SterPlan, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
   TeamMember, TransferPreview, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -171,6 +171,8 @@ export const api = {
   updateSkill: (id: string, key: string, skill: CustomSkillInput) =>
     request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("PUT", skill)),
   deleteSkill: (id: string, key: string) => request<BrandSkill[]>(`/api/brands/${id}/skills/${key}`, json("DELETE")),
+  welcome: () => request<Welcome>("/api/welcome"),
+  saveProfile: (name: string) => request<{ name: string }>("/api/profile", json("PUT", { name })),
   overview: (id: string, week: string) => request<BrandOverview>(`/api/brands/${id}/overview?week=${week}`),
   streamUrl: (id: string) => `/api/brands/${id}/stream`,
   sterPlan: (id: string, text: string) => request<SterPlan>(`/api/brands/${id}/ster`, json("POST", { text })),

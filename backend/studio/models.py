@@ -496,3 +496,11 @@ class Partner(SQLModel, table=True):
     notes: str = ""
     last_contact: date | None = None
     created_at: datetime = Field(default_factory=now)
+
+
+class Profile(SQLModel, table=True):
+    """Osoba, która pracuje w Studio na tym komputerze (jeden wiersz). Na razie tylko imię do powitania –
+    bez hasła, bo Studio odpowiada wyłącznie na tym komputerze."""
+
+    id: int = Field(default=1, primary_key=True)
+    name: str = ""

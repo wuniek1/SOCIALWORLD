@@ -550,3 +550,14 @@ export type PartnersOverview = {
   kinds: Record<string, string>;
   candidates: { id: number; title: string; platform: string; followers: number | null; url: string; reason: string }[];
 };
+
+export type WelcomeBrand = {
+  id: string; name: string; niche: string; color: string; wave: { name: string; state: WaveState }[];
+  waiting: number; running: number;
+};
+export type Welcome = {
+  name: string;
+  brands: WelcomeBrand[];
+  waiting: (FlowEntry & { brand_id: string; brand: string })[];
+  upcoming: { brand_id: string; brand: string; title: string; platform: string; start: string; link: string }[];
+};

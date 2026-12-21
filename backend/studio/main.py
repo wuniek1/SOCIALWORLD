@@ -27,6 +27,7 @@ from studio.api import (
     skills,
     team,
     topics,
+    welcome,
 )
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
@@ -51,7 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due, publishing_service.check_due])
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing)
+    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
     for module in routers:
         app.include_router(module.router)
 

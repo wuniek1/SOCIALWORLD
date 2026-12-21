@@ -181,10 +181,24 @@ input::placeholder, textarea::placeholder { color: #6b6b62; }
 .notice-error { background: var(--error-bg); color: var(--error); }
 .loading { color: var(--muted); padding: 2rem; }
 
-/* Start i lista marek */
-.welcome { text-align: center; padding: 4rem 1rem; }
-.welcome h1 { font-size: 2.4rem; }
-.welcome .lead { margin: 0 auto 2rem; }
+/* Ekran powitalny i lista marek */
+.page-wide { width: 100%; }
+.hero { position: relative; overflow: hidden; min-height: 440px; display: flex; align-items: center; background: var(--bg); border-bottom: 1px solid var(--line); }
+.hero-wave { position: absolute; right: 0; top: 0; height: 100%; width: 48%; object-fit: cover; object-position: 30% 60%; }
+.hero-text { position: relative; width: min(1180px, 100%); margin: 0 auto; padding: 3.5rem clamp(1rem, 4vw, 3rem); display: grid; gap: 0.75rem; justify-items: start; }
+.hero-text > * { max-width: 470px; margin: 0; }
+.hero h1 { font-size: clamp(2.6rem, 6vw, 4.25rem); letter-spacing: -0.03em; }
+.hero-motto { font-family: var(--title); font-weight: 700; font-size: 1.5rem; }
+.hero-lead { font-size: 1.15rem; }
+.name-form { display: grid; gap: 0.5rem; width: 100%; }
+.name-form label { font-family: var(--title); font-weight: 700; font-size: 2.25rem; line-height: 1.1; }
+.name-form .row { flex-wrap: nowrap; }
+.name-form input { font-size: 1.2rem; }
+.name-form .muted { margin: 0; font-size: 0.9rem; }
+.welcome-body { width: min(1180px, 100%); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 4rem; }
+.welcome-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+.welcome-columns .card { margin: 0; }
+@media (max-width: 1100px) { .hero-wave { position: static; width: 100%; height: 200px; } .hero { flex-direction: column-reverse; min-height: 0; } }
 .brand-cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .brand-card {
   display: flex; flex-direction: column; gap: 0.6rem; height: 100%; padding: 1.25rem 1.35rem; background: var(--surface);
@@ -197,6 +211,9 @@ input::placeholder, textarea::placeholder { color: #6b6b62; }
 .brand-card-wave { list-style: none; display: flex; gap: 6px; padding: 0; margin: auto 0 0; }
 .brand-card-wave li { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
 .brand-card-wave li.wave-mini-done { background: var(--ink); }
+.brand-card-wave li.wave-mini-running { background: var(--amber); }
+.brand-card-wave li.wave-mini-waiting { background: var(--sun); box-shadow: 0 0 0 2px var(--ink); }
+.brand-card-wave li.wave-mini-error { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
 .brand-card-go { font-weight: 700; }
 
 /* Kreator */
