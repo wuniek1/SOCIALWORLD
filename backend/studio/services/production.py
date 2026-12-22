@@ -6,8 +6,8 @@ Szkic powstaje w tle. Gdy marka ma akceptację automatyczną, materiał bez uwag
 from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
-from studio.catalog.agents import COLLABORATION
-from studio.catalog.process import FORMATS, PLATFORMS
+from studio.catalog.agents import AGENTS_BY_KEY, COLLABORATION
+from studio.catalog.process import FORMATS, PLATFORM_NAMES
 from studio.models import AudienceSegment, Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
 from studio.services import audiences, costs, diagnostics, graphics, llm, media, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
@@ -20,7 +20,6 @@ from studio.services.prompts import member_of, system_prompt
 
 VIDEO = {"short_video", "long_video"}
 FORMAT_NAMES = {option.key: option.name for option in FORMATS}
-PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 STATS_WINDOW = 20
 
 
@@ -135,10 +134,13 @@ def author_for(session: Session, brand_id: str, format_key: str) -> str:
 
 
 def create(context: JobContext, brand_id: str, title: str, brief: str, format_key: str, platform: str,
-           topic_id: int | None = None, segment_id: int | None = None) -> ProductionItem:
+           topic_id: int | None = None, segment_id: int | None = None, author: str = "") -> ProductionItem:
+    """Bez wskazanego autora wybiera go Studio; wskazać można własnego agenta marki, który pisze szkice."""
     with Session(context.engine) as session:
-        author = author_for(session, brand_id, format_key)
-        problem = llm.missing(session, context.box, brand_id, [author, *CHECKS])
+        if author and author not in {member.agent_key for member in _own_agents(session, brand_id, "author")}:
+            raise JobError("Ten agent nie pisze teraz szkiców. Wybierz innego autora.")
+        author = author or author_for(session, brand_id, format_key)
+        problem = llm.missing(session, context.box, brand_id, [author, *checkers(session, brand_id)])
         if problem:
             raise JobError(problem)
         costs.ensure_budget(session, brand_id)
@@ -157,11 +159,13 @@ def create(context: JobContext, brand_id: str, title: str, brief: str, format_ke
 def revise(context: JobContext, item: ProductionItem, feedback: str) -> None:
     """Poprawka według uwagi użytkownika; poprzedni szkic i uwaga trafiają do agenta."""
     with Session(context.engine) as session:
-        problem = llm.missing(session, context.box, item.brand_id, [item.author, *CHECKS])
+        stored = session.get(ProductionItem, item.id)
+        if member_of(session, item.brand_id, stored.author) is None:  # własnego agenta usunięto po napisaniu szkicu
+            stored.author = author_for(session, item.brand_id, stored.format)
+        problem = llm.missing(session, context.box, item.brand_id, [stored.author, *checkers(session, item.brand_id)])
         if problem:
             raise JobError(problem)
         costs.ensure_budget(session, item.brand_id)
-        stored = session.get(ProductionItem, item.id)
         stored.feedback = [*stored.feedback, feedback]
         stored.status, stored.error, stored.updated_at = "generating", "", now()
         session.add(stored)
@@ -246,12 +250,23 @@ CHECKS = {
                        "treści AI i współpracy reklamowej, twierdzenia i liczby bez źródła, długość i budowę "
                        "zgodne z formatem i serwisem.",
 }
-CHECK_NAMES = {"brand_guardian": "Strażnik marki", "quality_control": "Kontrola jakości"}
+OWN_CHECK = "Oceń wyłącznie to, za co odpowiadasz w swojej roli i instrukcji. Resztę sprawdzają inni agenci."
 
 
-def review_prompt(item: ProductionItem, draft: Draft, agent_key: str) -> str:
+def _own_agents(session: Session, brand_id: str, task: str) -> list[TeamMember]:
+    query = select(TeamMember).where(TeamMember.brand_id == brand_id, TeamMember.task == task, TeamMember.enabled)
+    return list(session.exec(query.order_by(col(TeamMember.id))).all())
+
+
+def checkers(session: Session, brand_id: str) -> dict[str, str]:
+    """Kto sprawdza każdy szkic: dwaj agenci rdzenia i własni agenci marki od kontroli. Klucz agenta i jego nazwa."""
+    return {key: AGENTS_BY_KEY[key].name for key in CHECKS} | {
+        member.agent_key: member.name for member in _own_agents(session, brand_id, "check")}
+
+
+def review_prompt(item: ProductionItem, draft: Draft, scope: str) -> str:
     return f"""Sprawdź materiał przed publikacją: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
-{CHECKS[agent_key]}
+{scope}
 passed=true tylko wtedy, gdy w Twoim zakresie materiał można opublikować bez zmian.
 issues: konkretne poprawki w Twoim zakresie (puste, gdy nie ma uwag). score: 0–100.
 
@@ -371,7 +386,7 @@ def _revision_lines(draft: Draft, notes: list[str]) -> list[str]:
 
 def _checked(session: Session, context: JobContext, http, brand: Brand, item: ProductionItem, draft: Draft) -> dict:
     return combine([_review(session, brand, item, draft, *llm.brain_for(session, context.box, http, brand.id, agent),
-                            agent) for agent in CHECKS])
+                            agent, name) for agent, name in checkers(session, brand.id).items()])
 
 
 def _rank(review: dict) -> tuple[bool, int]:
@@ -409,15 +424,16 @@ def _write(session: Session, brand: Brand, item: ProductionItem, writer: Brain, 
 
 
 def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, reviewer: Brain, model: str,
-            agent_key: str) -> dict:
+            agent_key: str, name: str) -> dict:
     """Ocena jednego agenta kontroli. GPT może przy tym sprawdzić fakty w sieci (Claude ocenia bez wyszukiwania)."""
     system = system_prompt(session, brand, agent_key)
+    scope = CHECKS.get(agent_key, OWN_CHECK)
     try:
-        review, completion = reviewer.structured(system, review_prompt(item, draft, agent_key), "zapisz_ocene",
+        review, completion = reviewer.structured(system, review_prompt(item, draft, scope), "zapisz_ocene",
                                                  "Zapisuje ocenę materiału.", REVIEW_SCHEMA, Review.model_validate,
                                                  web_search=agent_key == "quality_control")
     except StructuredError as error:
         usage.record(session, brand.id, agent_key, "production_review", error.completion)
         raise ProductionError(str(error), error.completion.text) from error
     usage.record(session, brand.id, agent_key, "production_review", completion)
-    return {"agent": agent_key, "name": CHECK_NAMES[agent_key], "model": model, **review.model_dump()}
+    return {"agent": agent_key, "name": name, "model": model, **review.model_dump()}

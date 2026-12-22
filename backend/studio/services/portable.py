@@ -15,11 +15,11 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlmodel import Session, select
 
 from studio import __version__
-from studio.catalog.agents import AGENTS, AGENTS_BY_KEY, COLLABORATION, MODEL_CHOICES
+from studio.catalog.agents import AGENTS, AGENTS_BY_KEY, COLLABORATION, MODEL_CHOICES, OWN_PREFIX, OWN_TASKS
 from studio.catalog.design import Tuning
 from studio.catalog.fonts import FONTS
 from studio.catalog.layouts import LAYOUTS
-from studio.catalog.process import FORMATS, LANGUAGES, PLATFORMS, TONES
+from studio.catalog.process import FORMATS, LANGUAGES, OTHER_PLATFORM, PLATFORMS, TONES
 from studio.catalog.skills import SKILLS, SKILLS_BY_KEY
 from studio.catalog.voice import VoiceSettings
 from studio.models import (
@@ -51,7 +51,7 @@ VERSION = 1
 MANIFEST = "brand.json"
 MAX_MANIFEST_BYTES = 5 * 1024 * 1024
 FILE_PATH = re.compile(r"^(branding|media)/[A-Za-z0-9._-]+$")
-OWN_KEY = re.compile(rf"^{skills.CUSTOM_PREFIX}[a-z0-9-]{{1,50}}$")
+OWN_KEY = re.compile(rf"^{OWN_PREFIX}[a-z0-9-]{{1,50}}$")
 
 
 class PortableError(ValueError):
@@ -81,6 +81,9 @@ class BrandData(BaseModel):
 
 class AgentData(BaseModel):
     key: str
+    name: str = Field(default="", max_length=60)  # nazwa, zadanie i miejsce w pracy: tylko własny agent marki
+    duty: str = Field(default="", max_length=200)
+    task: str = ""
     enabled: bool = True
     model: str = "auto"
     collaboration: str = "single"
@@ -106,6 +109,7 @@ class ChannelData(BaseModel):
     platform: str
     role: str = "competitor"
     address: str = Field(min_length=1, max_length=300)
+    name: str = Field(default="", max_length=60)  # tylko konta spoza listy serwisów
 
 
 class TopicsData(BaseModel):
@@ -164,6 +168,10 @@ class Manifest(BaseModel):
     segments: list[SegmentIn] = Field(default_factory=list, max_length=audiences.MAX_SEGMENTS)
 
 
+def _agent_name(agent: AgentData) -> str:
+    return agent.name or AGENTS_BY_KEY[agent.key].name
+
+
 def _option(value: str, options) -> str | None:
     """Klucz z katalogu, rozpoznany po kluczu albo po polskiej nazwie."""
     text = str(value).strip().lower()
@@ -213,17 +221,20 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
 
     team = []
     for agent in manifest.team:
-        if agent.key not in AGENTS_BY_KEY:
+        own = agent.key not in AGENTS_BY_KEY
+        if own and not (OWN_KEY.match(agent.key) and agent.task in OWN_TASKS and agent.name.strip() and agent.instructions):
             notes.append(f"Pominięto rolę spoza katalogu Studio: {agent.key}.")
             continue
         if any(member.key == agent.key for member in team):
             continue
+        if not own:
+            agent.name = agent.duty = agent.task = ""
         agent.model = agent.model if agent.model in MODEL_CHOICES else "auto"
         agent.collaboration = agent.collaboration if agent.collaboration in COLLABORATION else "single"
         if agent.skills is not None:
             unknown = [key for key in agent.skills if key not in known_skills]
             if unknown:
-                notes.append(f"{AGENTS_BY_KEY[agent.key].name}: pominięto nieznane skille {', '.join(unknown)}.")
+                notes.append(f"{_agent_name(agent)}: pominięto nieznane skille {', '.join(unknown)}.")
             agent.skills = [key for key in dict.fromkeys(agent.skills) if key in known_skills]
         agent.instructions = (agent.instructions or "").strip() or None
         team.append(agent)
@@ -240,6 +251,9 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
     channels = []
     for channel in manifest.channels:
         channel.role = "own" if channel.role == "own" else "competitor"
+        if channel.platform == OTHER_PLATFORM and channel.role == "own":
+            channels.append(channel)
+            continue
         if _option(channel.platform, PLATFORMS) is None:
             notes.append(f"Pominięto profil z nieobsługiwanego serwisu: {channel.platform} {channel.address}.")
             continue
@@ -248,7 +262,7 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
     manifest.channels = channels
 
     if not brand.platforms:
-        own = [channel.platform for channel in channels if channel.role == "own"]
+        own = [channel.platform for channel in channels if channel.role == "own" and channel.platform != OTHER_PLATFORM]
         brand.platforms = list(dict.fromkeys(own)) or ["instagram"]
         notes.append("Brak serwisów publikacji: ustawiono " + ", ".join(brand.platforms) + ". Sprawdź w edycji marki.")
     if not brand.formats:
@@ -286,7 +300,7 @@ def summary(manifest: Manifest) -> dict:
     """Podgląd przed utworzeniem marki."""
     return {
         "brand": manifest.brand.model_dump(),
-        "team": [{"key": a.key, "name": AGENTS_BY_KEY[a.key].name, "custom_instructions": bool(a.instructions)}
+        "team": [{"key": a.key, "name": _agent_name(a), "custom_instructions": bool(a.instructions)}
                  for a in manifest.team],
         "skills": [s.name for s in manifest.skills if s.custom],
         "memory": [m.text for m in manifest.memory],
@@ -333,10 +347,11 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         style_images=[f"branding/{path.name}" for path in branding.style_images(data_dir, brand.id)],
         skills=[SkillData(key=s.key, name=s.name, summary=s.summary, instructions=s.instructions, custom=s.custom)
                 for s in brand_skills],
-        team=[AgentData(key=m.agent_key, enabled=m.enabled, model=m.model, collaboration=m.collaboration,
+        team=[AgentData(key=m.agent_key, name=m.name, duty=m.duty, task=m.task, enabled=m.enabled, model=m.model, collaboration=m.collaboration,
                         skills=list(m.skills), instructions=m.instructions) for m in members],
         memory=[MemoryData(text=m.text, kind=m.kind, status=m.status) for m in memory],
-        channels=[ChannelData(platform=c.platform, role=c.role, address=_address(c)) for c in channels],
+        channels=[ChannelData(platform=c.platform, role=c.role, address=_address(c),
+                              name=c.title if c.platform == OTHER_PLATFORM else "") for c in channels],
         topics=TopicsData(weekly=topics.weekly, weekday=topics.weekday, time=topics.time, focus=topics.focus) if topics else None,
         discovery=DiscoveryData.model_validate(discovery.model_dump()) if discovery else None,
         budget_usd=budget.monthly_usd if budget else None,
@@ -412,11 +427,12 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
                                summary=skill.summary, instructions=skill.instructions))
     if manifest.team:
         for agent in manifest.team:
-            defaults = AGENTS_BY_KEY[agent.key]
+            defaults = AGENTS_BY_KEY[agent.key].skills if agent.key in AGENTS_BY_KEY else ()
             session.add(TeamMember(
-                brand_id=brand.id, agent_key=agent.key, enabled=agent.enabled, model=agent.model,
+                brand_id=brand.id, agent_key=agent.key, name=agent.name, duty=agent.duty, task=agent.task,
+                enabled=agent.enabled, model=agent.model,
                 collaboration=agent.collaboration,
-                skills=agent.skills if agent.skills is not None else list(defaults.skills),
+                skills=agent.skills if agent.skills is not None else list(defaults),
                 instructions=agent.instructions, origin="import"))
     else:
         create_starter_team(session, brand)
@@ -426,7 +442,7 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
                                 status=entry.status))
     for channel in manifest.channels:
         try:
-            add_profile(session, brand, channel.platform, channel.address, channel.role)
+            add_profile(session, brand, channel.platform, channel.address, channel.role, channel.name)
         except ProfileError as error:
             notes.append(f"Profil {channel.address}: {error}")
     if manifest.topics:

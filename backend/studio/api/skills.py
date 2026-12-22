@@ -9,6 +9,7 @@ from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.agents import AGENTS_BY_KEY
 from studio.services import skills
 from studio.services.skills import SkillError
+from studio.services.team import own_of
 
 router = APIRouter(prefix="/api/brands/{brand_id}/skills", tags=["skills"])
 
@@ -28,8 +29,9 @@ def _list(session: SessionDep, brand_id: str) -> list[dict]:
     return [{**asdict(view), "changed": view.changed} for view in skills.skills_of(session, brand_id)]
 
 
-def _check_agents(agents: list[str]) -> None:
-    unknown = [key for key in agents if key not in AGENTS_BY_KEY]
+def _check_agents(session: SessionDep, brand_id: str, agents: list[str]) -> None:
+    known = {*AGENTS_BY_KEY, *(member.agent_key for member in own_of(session, brand_id))}
+    unknown = [key for key in agents if key not in known]
     if unknown:
         raise HTTPException(422, f"Nieznane role: {', '.join(unknown)}")
 
@@ -52,7 +54,7 @@ def set_instructions(key: str, data: InstructionsIn, brand: BrandDep, session: S
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def add_skill(data: CustomSkillIn, brand: BrandDep, session: SessionDep) -> list[dict]:
-    _check_agents(data.agents)
+    _check_agents(session, brand.id, data.agents)
     skills.add_custom(session, brand.id, data.name.strip(), data.summary.strip(), data.instructions.strip(), data.agents)
     session.commit()
     return _list(session, brand.id)
@@ -60,7 +62,7 @@ def add_skill(data: CustomSkillIn, brand: BrandDep, session: SessionDep) -> list
 
 @router.put("/{key}")
 def update_skill(key: str, data: CustomSkillIn, brand: BrandDep, session: SessionDep) -> list[dict]:
-    _check_agents(data.agents)
+    _check_agents(session, brand.id, data.agents)
     try:
         skills.update_custom(session, brand.id, key, data.name.strip(), data.summary.strip(), data.instructions.strip(),
                              data.agents)

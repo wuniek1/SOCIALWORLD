@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
+import { memberName } from "../agents";
 import { useCatalog } from "../catalog";
 import type { BrandSkill, CustomSkillInput, TeamMember } from "../types";
-import { Badge, Button, ErrorNotice, Field } from "./ui";
+import { Badge, Button, ConfirmButton, ErrorNotice, Field } from "./ui";
 
 type Props = {
   brandId: string;
@@ -16,8 +17,8 @@ const EMPTY: CustomSkillInput = { name: "", summary: "", instructions: "", agent
 export function SkillsPanel({ brandId, team, skills, onChange }: Props) {
   const { agents } = useCatalog();
   const [adding, setAdding] = useState(false);
-  const nameOf = (key: string) => agents.find((agent) => agent.key === key)?.name ?? key;
-  const usedBy = (key: string) => team.filter((m) => m.skills.includes(key)).map((m) => nameOf(m.agent_key));
+  const nameOf = (member: TeamMember) => memberName(member, agents);
+  const usedBy = (key: string) => team.filter((m) => m.skills.includes(key)).map(nameOf);
   const own = skills.filter((skill) => skill.custom);
   const studio = skills.filter((skill) => !skill.custom);
 
@@ -93,7 +94,7 @@ function StudioSkillForm({ skill, onSave }: { skill: BrandSkill; onSave: (text: 
 
 type FormProps = {
   team: TeamMember[];
-  nameOf: (key: string) => string;
+  nameOf: (member: TeamMember) => string;
   initial: CustomSkillInput;
   submitLabel: string;
   onSubmit: (skill: CustomSkillInput) => Promise<void>;
@@ -105,7 +106,6 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
   const [value, setValue] = useState(initial);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const set = (change: Partial<CustomSkillInput>) => { setValue({ ...value, ...change }); setSaved(false); };
 
   async function run(action: () => Promise<void>) {
@@ -126,7 +126,7 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
   }
 
   return (
-    <form className="skill-form" onSubmit={submit}>
+    <form onSubmit={submit}>
       <Field label="Nazwa" value={value.name} onChange={(name) => set({ name })} maxLength={60} placeholder="np. Redaktor Superdady" />
       <Field label="Krótko: do czego służy" value={value.summary} onChange={(summary) => set({ summary })} maxLength={200} />
       <Field label="Instrukcja" multiline value={value.instructions} onChange={(instructions) => set({ instructions })}
@@ -138,20 +138,14 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
             <input type="checkbox" checked={value.agents.includes(member.agent_key)}
               onChange={() => set({ agents: value.agents.includes(member.agent_key)
                 ? value.agents.filter((key) => key !== member.agent_key) : [...value.agents, member.agent_key] })} />
-            <span>{nameOf(member.agent_key)}</span>
+            <span>{nameOf(member)}</span>
           </label>
         ))}
       </fieldset>
       <div className="row">
         <Button type="submit">{submitLabel}</Button>
         {onCancel && <Button variant="quiet" onClick={onCancel}>Anuluj</Button>}
-        {onDelete && (confirming ? (
-          <>
-            <span>Usunąć skill?</span>
-            <Button variant="secondary" onClick={() => run(onDelete)}>Tak, usuń</Button>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-          </>
-        ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń</Button>)}
+        {onDelete && <ConfirmButton label="Usuń" question="Usunąć skill?" onConfirm={() => run(onDelete)} />}
         {saved && !onCancel && <span className="status-ok" role="status">Zapisano</span>}
       </div>
       {error && <ErrorNotice message={error} />}

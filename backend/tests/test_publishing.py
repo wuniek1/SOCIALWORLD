@@ -92,3 +92,22 @@ def test_insights_need_two_results_and_deleting_item_removes_publications(ready,
     assert client.get(f"{base}/publishing").json()["items"] == []
     with Session(client.app.state.engine) as session:
         assert session.get(ProductionItem, item["id"]) is None
+
+
+def test_schedule_for_account_outside_the_list(ready):
+    client, base, item = ready
+    blog = client.post(f"{base}/channels", json={"address": "https://blog.example.pl", "role": "own",
+                                                 "platform": "other", "name": "Blog"}).json()
+    url = f"{base}/publishing"
+    when = (datetime.now().astimezone() + timedelta(minutes=5)).isoformat()
+    payload = {"item_id": item["id"], "platform": "other", "scheduled_at": when}
+    assert "Wybierz konto" in client.post(url, json=payload).json()["detail"]
+    overview = client.post(url, json={**payload, "channel_id": blog["id"]}).json()
+    assert overview["accounts"]["other"] == [{"id": blog["id"], "title": "Blog"}]
+    planned = overview["items"][0]
+    assert planned["place"] == "Blog"
+    assert client.get("/api/welcome").json()["upcoming"][0]["place"] == "Blog"
+    client.post(f"{url}/{planned['id']}/published", json={"post_url": "https://blog.example.pl/espresso"})
+    client.put(f"{url}/{planned['id']}/metrics", json={"views": 120})
+    result = client.get(f"{url}/results").json()["results"][0]
+    assert result["place"] == "Blog" and result["metrics"] == {"views": 120}

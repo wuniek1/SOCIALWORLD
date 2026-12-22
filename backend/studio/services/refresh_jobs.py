@@ -47,7 +47,7 @@ def run(context: JobContext, brand_id: str) -> None:
         accounts = channels.channels_of(session, brand_id)
         settings = settings_for(session, brand_id)
         try:
-            notes = channels.sync_with_sources(session, context.box, http, brand_id, accounts)
+            notes = channels.sync_with_sources(session, context.box, http, context.data_dir, brand_id, accounts)
         except costs.BudgetExceeded as error:
             settings.last_result = str(error)
             notifications.notify(session, brand_id, "refresh", "Dane kont nieodświeżone", str(error), link, "error")

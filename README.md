@@ -1,4 +1,4 @@
-# DËNËGA 0.36.1
+# DËNËGA 0.38.4
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,14 +13,94 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.36.1
+## Co działa w 0.38.4
+
+- **Ctrl+C zamyka Studio od razu**, także przy otwartej karcie przeglądarki. Gdy Załoga pracuje, Studio najpierw kończy
+  zlecone zadania (często już opłacone) i samo się zamyka. Drugie Ctrl+C przerywa je natychmiast.
+- Zadanie przerwane zamknięciem Studia można zlecić ponownie zaraz po starcie, a nie dopiero po 20 minutach.
+  Dotyczy to też animacji grafik, które wcześniej zostawały „w toku” na zawsze.
+
+## Co działało w 0.38.3
+
+- **Szybszy start:** `START.cmd` instaluje biblioteki tylko wtedy, gdy zmieni się ich lista (`backend/pyproject.toml`),
+  a nie przy każdym uruchomieniu. Kolejne starty działają też bez internetu. Pomiar na Windows w GitHub Actions: 5,3 s → 1,2 s.
+
+## Co działało w 0.38.2
+
+- **Koszty, Integracje i Przenieś markę** otwarte z marki zostają w jej menu, więc wracasz do pracy jednym kliknięciem.
+  Poza marką (także po wejściu prosto z adresu) na pasku jest przycisk powrotu do ostatnio otwartej marki.
+
+## Co działało w 0.38.1
+
+- **Pamięć marki** pokazuje zasady w grupach: „Tak mówimy”, „Tego unikamy”, „Co działa” i „Dodane zasady”.
+  Źródło, wyłącznik i usuwanie są po kliknięciu zasady, a nową dodajesz przyciskiem w nagłówku.
+
+## Co działało w 0.38.0
+
+- Moje konta: dowolna liczba kont w każdym serwisie i „Inne konto” (nazwa i link, np. blog, Threads, newsletter).
+  Inne konto wybierzesz w High Tide, a wyniki jego publikacji wpiszesz ręcznie.
+- High Tide i ekran powitalny pokazują, na które konto idzie materiał.
+- Załoga: „Dodaj agenta” tworzy własnego agenta marki. Agent sprawdza każdy nowy szkic albo pisze szkice, które mu zlecisz.
+  Ma instrukcję, model i skille, można go wyłączyć i usunąć, a do 10 własnych agentów przenosi się z marką w pliku ZIP.
+
+## Co działało w 0.37.6
+
+- Zdjęcia profilowe przy kontach: Virtual Hunter, wyniki wyszukiwania, Moje Konta, partnerzy w Harbor i panele szczegółów.
+  Bez zdjęcia widać inicjał, a znaczek serwisu jest w rogu.
+- Studio trzyma małe kopie zdjęć w folderze marki, bo adresy z Instagrama i TikToka wygasają po kilku dniach.
+  Kopie powstają przy odświeżaniu kont albo przy pierwszym wyświetleniu i nic nie kosztują.
+- Strony na Facebooku też dostają zdjęcie, z tego samego płatnego odświeżenia co posty.
+
+## Co działało w 0.37.5
+
+- Przycisk Steru ma ikonę koła sterowego zamiast napisu. Nazwa i skrót są w podpowiedzi.
+- Harbor: nazwa segmentu ma całą szerokość kafelka. Długie treści nie rozciągają listy w Sterze ani powiadomień.
+
+## Co działało w 0.37.4
+
+- Ster: przechodzenie po liście ekranów i zadań strzałkami albo myszą nie gasi już ekranu.
+
+## Co działało w 0.37.3
+
+- Podmenu modułów widać od razu: zakładki i boczna lista sekcji leżą na pasie z delikatną poświatą, a wybrana część
+  to biała karta z żółtą krawędzią.
+
+## Co działało w 0.37.2
+
+- Amber Finder: serwis, kategoria i format stoją w jednej linijce pod tematem, więc wiersze są równe. Cały opis formatu
+  jest w panelu tematu.
+- Długie teksty od Załogi nie rozciągają list ani kafelków (Przypływ, ekran główny, konta, segmenty, tematy do napisania).
+
+## Co działało w 0.37.1
+
+- `START.cmd` otwiera przeglądarkę dopiero wtedy, gdy Studio odpowiada. Gdy Studio się zatrzyma, okno zostaje otwarte
+  i pokazuje powód. Drugie uruchomienie obok działającego Studia mówi wprost, że trzeba zamknąć tamto okno.
+- Komunikat o braku połączenia znika, gdy dane znów się wczytają. Ekran zawsze pochodzi z bieżącej wersji programu.
+
+## Co działało w 0.37.0
+
+- Nowy wygląd modułów: mniejszy tekst i kontrolki, zwarte kafelki, więcej wykresów. Szczegóły otwierają się w panelu
+  z prawej strony, a lista zostaje na miejscu. Dłuższe wyjaśnienia są pod znakiem „?”.
+- Pola tekstowe rosną razem z treścią, więc nic nie jest ucięte.
+- Ster (Ctrl K) na pełnym ekranie: polecenie dla Załogi, gotowe podpowiedzi i pięć modułów z zaznaczeniem tego, co
+  czeka na Ciebie. Polecenie może odwołać się do ostatniego raportu. Strzałka w dół pokazuje wszystkie ekrany i zadania.
+- Virtual Hunter: obserwowane konta w tabeli z szukaniem, filtrami, sortowaniem, zmianą z 30 dni i przebiegiem z 90 dni,
+  po 50 na stronie (sprawdzone na 1240 kontach). Zaznaczone konta odświeżysz albo usuniesz razem. Samoczynne
+  odświeżanie to mały przycisk pod tytułem. Raport przeczytasz w aplikacji („Zobacz”) albo pobierzesz jako PDF.
+- Amber Finder: temat dnia, tabela z wynikiem, tempem i dopasowaniem oraz mapa tematów. Decyzję podejmiesz z listy albo z panelu.
+- Brand Compass i Branding: ustawienia w sekcjach zamiast jednej długiej strony; Branding zaczyna się od tablicy marki.
+- Wave Studio, High Tide, Harbor, Załoga i Moje konta: karty z miniaturą i oceną, zwarte wiersze, szczegóły po kliknięciu.
+- Przypływ: wiele kont bez nowych danych to jeden wpis z listą do przejrzenia. Kalendarz pokazuje też publikacje tuż
+  przed północą, a obok siebie stawia tylko zdarzenia, które się nakładają.
+
+## Co działało w 0.36.1
 
 - Audyt bezpieczeństwa (szczegóły i plan pod SaaS w `SECURITY.md`): blokada żądań zmieniających dane z obcych stron
   (CSRF), nagłówki bezpieczeństwa (CSP, zakaz ramek), wyłączona publiczna dokumentacja API, bezpieczne pobieranie
   klipów od dostawcy (tylko publiczne https, limit 500 MB), plik klucza szyfrującego od razu prywatny, zamazywanie
   kluczy i podpisów w logach, zależności bez znanych podatności (React Router 7, Vite 8).
 
-## Co działa w 0.36.0
+## Co działało w 0.36.0
 
 - Ekran powitalny: „Witaj, Adam.” z hasłem marki i zdjęciem fali. Przy pierwszym uruchomieniu Studio pyta o imię
   (zapisane tylko na tym komputerze, bez hasła; zmienisz je przyciskiem „Zmień imię”). Pod powitaniem: decyzje,

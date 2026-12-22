@@ -5,13 +5,11 @@ export type Group = { key: string; name: string };
 export type Agent = {
   key: string;
   name: string;
-  name_en: string;
   group: string;
   duty: string;
   example: string;
   core: boolean;
   formats: string[];
-  collaboration: string;
   skills: string[];
   when_needed: string;
   instructions: string;
@@ -67,9 +65,17 @@ export type StepProgress = Step & { state: "done" | "todo" };
 
 export type Brand = BrandInput & { id: string; progress: StepProgress[] };
 
+/** Własny agent sprawdza każdy szkic albo pisze szkice, które mu zlecisz. */
+export type OwnTask = "check" | "author";
+export type OwnAgentInput = { name: string; duty: string; task: OwnTask; instructions: string };
+
 export type TeamMember = {
   id: number;
   agent_key: string;
+  /** Nazwa, zadanie i miejsce w pracy: tylko u własnych agentów marki. */
+  name: string;
+  duty: string;
+  task: OwnTask | "";
   enabled: boolean;
   model: string;
   collaboration: string;
@@ -109,6 +115,9 @@ export type Channel = {
   error: string;
 };
 
+/** Przebieg liczby obserwujących (90 dni), zmiana w procentach (30 dni) i liczba materiałów (30 dni). */
+export type ChannelTrend = { history: number[]; growth: number | null; recent: number };
+
 export type VideoRow = {
   id: string;
   title: string;
@@ -140,6 +149,7 @@ export type DiscoveryProfile = {
 };
 
 export type Candidate = {
+  id: number;
   platform: string;
   external_id: string;
   title: string;
@@ -165,6 +175,23 @@ export type ReportSummary = {
   status: "running" | "done" | "failed";
   error: string;
   summary: string;
+};
+
+export type ReportContent = {
+  summary: string;
+  trend_of_day: string;
+  topics: { title: string; facts: string; source: string; url: string; date: string; reach: string; idea: string }[];
+  findings: { title: string; detail: string }[];
+  trends: {
+    name: string; description: string; momentum: "rośnie" | "szczyt" | "słabnie"; evidence: string[]; links: string[];
+    fit: number; how_to_use: string;
+  }[];
+  competitors: { name: string; platform: string; strength: string; lesson: string }[];
+  gaps: string[];
+  formats: { format: string; why: string }[];
+  ideas: { title: string; hook: string; format: string; platform: string }[];
+  next_steps: string[];
+  reminders: string[];
 };
 
 /** Podłączone źródła danych: od nich zależy, które konta da się odświeżyć. */
@@ -328,7 +355,7 @@ export type NotificationFeed = { items: AppNotification[]; unread: number };
 export type StepKey = "brand" | "analysis" | "topics" | "production" | "publishing";
 export type WaveState = "done" | "todo" | "running" | "waiting" | "error";
 export type WaveStep = { key: StepKey; name: string; state: WaveState; detail: string; running: number; link: string };
-export type FlowEntry = { module: StepKey; title: string; detail: string; link: string; at: string | null };
+export type FlowEntry = { module: StepKey; title: string; detail: string; link: string; at: string | null; count: number };
 export type CalendarEvent = {
   kind: "publish" | "production" | "auto" | "decision";
   title: string;
@@ -408,6 +435,7 @@ export type ProductionItem = {
   status: "generating" | "to_approve" | "approved" | "failed";
   error: string;
   author: string;
+  author_name: string;
   author_model: string;
   content: Draft;
   review: DraftReview;
@@ -467,6 +495,7 @@ export type ProductionOverview = {
 };
 export type ProjectInput = {
   title: string; brief: string; format: string; platform: string; topic_id?: number; segment_id?: number | null;
+  author?: string;
 };
 export type AdTargeting = Record<string, string | string[]>;
 export type Segment = {
@@ -497,6 +526,8 @@ export type Publication = {
   format: string;
   platform: string;
   channel_id: number | null;
+  /** Serwis i konto, np. „Instagram, @marka”. */
+  place: string;
   scheduled_at: string;
   status: "planned" | "published" | "skipped";
   overdue: boolean;
@@ -517,6 +548,7 @@ export type PublicationResult = {
   title: string;
   format: string;
   platform: string;
+  place: string;
   post_url: string;
   published_at: string | null;
   source: "account" | "manual";
@@ -532,6 +564,7 @@ export type Partner = {
   kind: string;
   platform: string;
   url: string;
+  thumbnail_url: string;
   followers: number | null;
   niche: string;
   email: string;
@@ -543,12 +576,12 @@ export type Partner = {
   notes: string;
   last_contact: string | null;
 };
-export type PartnerInput = Omit<Partner, "id" | "fit_score" | "fit_reason" | "ideas">;
+export type PartnerInput = Omit<Partner, "id" | "thumbnail_url" | "fit_score" | "fit_reason" | "ideas">;
 export type PartnersOverview = {
   partners: Partner[];
   stages: Record<string, string>;
   kinds: Record<string, string>;
-  candidates: { id: number; title: string; platform: string; followers: number | null; url: string; reason: string }[];
+  candidates: Pick<Candidate, "id" | "title" | "platform" | "followers" | "url" | "thumbnail_url" | "reason">[];
 };
 
 export type WelcomeBrand = {
@@ -559,5 +592,5 @@ export type Welcome = {
   name: string;
   brands: WelcomeBrand[];
   waiting: (FlowEntry & { brand_id: string; brand: string })[];
-  upcoming: { brand_id: string; brand: string; title: string; platform: string; start: string; link: string }[];
+  upcoming: { brand_id: string; brand: string; title: string; place: string; start: string; link: string }[];
 };

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api } from "../api";
-import { Button, ErrorNotice, Field, Loading } from "./ui";
+import { Button, ConfirmButton, ErrorNotice, Field, Loading } from "./ui";
 import { formatBytes, formatDate } from "../format";
 import { useLoad } from "../useLoad";
 import type { MediaAsset, MediaKind, MediaLibrary } from "../types";
@@ -154,7 +154,6 @@ function AssetDialog({ brandId, asset, onClose, onChanged, onDeleted }: DialogPr
   const dialog = useRef<HTMLDialogElement>(null);
   const [description, setDescription] = useState(asset.description);
   const [tags, setTags] = useState(asset.tags.join(", "));
-  const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState({ text: "", error: false });
 
   useEffect(() => {
@@ -204,13 +203,7 @@ function AssetDialog({ brandId, asset, onClose, onChanged, onDeleted }: DialogPr
         <div className="row">
           <Button type="submit">Zapisz opis i tagi</Button>
           <a className="button button-secondary" href={api.mediaUrl(brandId, asset.id, true)}>Pobierz</a>
-          {confirming ? (
-            <>
-              <span>Usunąć plik na stałe?</span>
-              <Button variant="secondary" onClick={() => run(remove, "")}>Tak, usuń</Button>
-              <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-            </>
-          ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń</Button>}
+          <ConfirmButton label="Usuń" question="Usunąć plik na stałe?" onConfirm={() => run(remove, "")} />
         </div>
         {message.text && <p className={message.error ? "status-error" : "status-ok"} role="status">{message.text}</p>}
       </form>

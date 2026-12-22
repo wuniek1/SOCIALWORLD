@@ -1,6 +1,6 @@
 [project]
 name = "ai-brand-studio"
-version = "0.36.1"
+dynamic = ["version"]
 description = "DËNËGA – studio kreatywne AI: od marki do gotowego kontentu"
 requires-python = ">=3.11"
 dependencies = [
@@ -24,6 +24,10 @@ dev = ["pytest>=8", "pypdf>=6.21.4", "ruff>=0.8", "vulture>=2.14"]
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+# Wersja z kodu: ten plik zmienia się tylko z listą bibliotek, więc START.cmd nie instaluje ich po każdej aktualizacji.
+version = { attr = "studio.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["studio*"]

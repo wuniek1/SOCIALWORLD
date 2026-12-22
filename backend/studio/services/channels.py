@@ -1,12 +1,14 @@
 """Kanały marki: dodawanie, odświeżanie danych i wskaźniki filmów."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from statistics import median
 
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, delete, func, select
 
+from studio.catalog.process import PLATFORM_NAMES
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
-from studio.services import apify, costs, usage
+from studio.services import apify, avatars, costs, usage
 from studio.services.apify import ApifyClient, ApifyError, PostInfo, ProfileData
 from studio.services.credentials import connected_secret
 from studio.services.social import ProfileError, parse_profile
@@ -23,17 +25,18 @@ def channels_of(session: Session, brand_id: str, platform: str | None = None) ->
     return list(session.exec(query.order_by(Channel.role.desc(), Channel.created_at)).all())
 
 
-def add_profile(session: Session, brand: Brand, platform: str, text: str, role: str) -> Channel:
-    """Profil zapisany bez pobierania danych: inne serwisy albo YouTube bez podłączonego klucza."""
+def add_profile(session: Session, brand: Brand, platform: str, text: str, role: str, name: str = "") -> Channel:
+    """Profil zapisany bez pobierania danych: inne serwisy albo YouTube bez podłączonego klucza. Własna nazwa
+    opisuje konto spoza listy serwisów."""
     profile = parse_profile(platform, text)
     duplicate = session.exec(select(Channel).where(
         Channel.brand_id == brand.id, Channel.platform == platform, Channel.external_id == profile.external_id)).first()
     if duplicate:
         raise ProfileError(f"Profil {profile.handle} jest już na liście.")
     channel = Channel(brand_id=brand.id, platform=platform, role=role, external_id=profile.external_id,
-                      handle=profile.handle, title=profile.handle)
+                      handle=profile.handle, title=name or profile.handle)
     session.add(channel)
-    session.add(ChangeLog(brand_id=brand.id, area="channels", summary=f"Dodano profil {platform}: {profile.handle}"))
+    session.add(ChangeLog(brand_id=brand.id, area="channels", summary=f"Dodano profil {PLATFORM_NAMES[platform]}: {channel.title}"))
     session.flush()
     return channel
 
@@ -159,6 +162,36 @@ def remove_channel(session: Session, channel: Channel) -> None:
     session.delete(channel)
 
 
+def trends(session: Session, brand_id: str, today: datetime | None = None) -> dict[int, dict]:
+    """Do listy kont: przebieg liczby obserwujących (90 dni), zmiana w procentach (30 dni) i liczba materiałów (30 dni)."""
+    today = today or datetime.now(UTC)
+    month_ago = today - timedelta(days=30)
+    of_brand = select(Channel.id).where(Channel.brand_id == brand_id)
+    result = {channel_id: {"history": [], "growth": None, "recent": 0} for channel_id in session.exec(of_brand)}
+
+    month_start: dict[int, int] = {}
+    for channel_id, taken_at, subscribers in session.exec(
+        select(ChannelSnapshot.channel_id, ChannelSnapshot.taken_at, ChannelSnapshot.subscribers)
+        .where(ChannelSnapshot.channel_id.in_(of_brand), ChannelSnapshot.taken_at >= today - timedelta(days=90),
+               ChannelSnapshot.subscribers.is_not(None))
+        .order_by(ChannelSnapshot.taken_at)
+    ):
+        result[channel_id]["history"].append(subscribers)
+        if (taken_at if taken_at.tzinfo else taken_at.replace(tzinfo=UTC)) >= month_ago:
+            month_start.setdefault(channel_id, subscribers)
+    for channel_id, start in month_start.items():
+        history = result[channel_id]["history"]
+        if start and len(history) > 1:
+            result[channel_id]["growth"] = round((history[-1] / start - 1) * 100, 1)
+
+    for channel_id, count in session.exec(
+        select(Video.channel_id, func.count()).where(Video.channel_id.in_(of_brand), Video.published_at >= month_ago)
+        .group_by(Video.channel_id)
+    ):
+        result[channel_id]["recent"] = count
+    return result
+
+
 def _reach(video: Video) -> int:
     """Miara zasięgu: wyświetlenia, a gdy serwis ich nie podaje, polubienia z komentarzami."""
     return video.views if video.views_known else (video.likes or 0) + (video.comments or 0)
@@ -202,7 +235,7 @@ def video_rows(session: Session, channel: Channel, today: datetime | None = None
     return rows
 
 
-def sync_with_sources(session: Session, box, http, brand_id: str, channels: list[Channel]) -> list[str]:
+def sync_with_sources(session: Session, box, http, data_dir: Path, brand_id: str, channels: list[Channel]) -> list[str]:
     """Odświeża kanały źródłami, które są podłączone. Zwraca uwagi o tych, których nie dało się odświeżyć."""
     youtube_key = connected_secret(session, box, "youtube")
     apify_key = connected_secret(session, box, "apify")
@@ -221,4 +254,5 @@ def sync_with_sources(session: Session, box, http, brand_id: str, channels: list
     elif profiles:
         notes.add("Podłącz Apify w Integracjach, żeby pobierać dane z Instagrama, TikToka i Facebooka.")
     usage.record_clients(session, brand_id, "sync", youtube=youtube, apify=scraper)
+    avatars.refresh(session, http, data_dir, brand_id, channels)
     return sorted(notes)

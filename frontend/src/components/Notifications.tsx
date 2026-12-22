@@ -127,7 +127,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         {toasts.map((note) => (
           <div key={note.id} className={`toast toast-${note.tone}`}>
             <strong>{note.title}</strong>
-            {note.body && <span>{note.body}</span>}
+            {note.body && <span className="clamp-4" title={note.body}>{note.body}</span>}
             <div className="row">
               {note.link && <Link to={note.link} className="button button-secondary" onClick={() => dismiss(note.id)}>Zobacz</Link>}
               <Button variant="quiet" onClick={() => dismiss(note.id)}>Zamknij</Button>
@@ -198,7 +198,7 @@ export function NotificationBell() {
                 {items.filter((note) => MODULES[note.kind] === group).map((note) => (
                   <li key={note.id} className={`note-${note.tone} ${fresh.has(note.id) ? "note-unread" : ""}`}>
                     <strong>{note.tone === "error" ? "! " : ""}{note.title}</strong>
-                    {note.body && <span>{note.body}</span>}
+                    {note.body && <span className="clamp-4" title={note.body}>{note.body}</span>}
                     <span className="muted">{note.brand} · {formatDateTime(note.created_at)}</span>
                     <div className="note-actions">
                       {note.link && <Link to={note.link} onClick={() => setOpen(false)}>Zobacz</Link>}

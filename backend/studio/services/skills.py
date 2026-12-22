@@ -5,10 +5,9 @@ from dataclasses import dataclass
 
 from sqlmodel import Session, select
 
+from studio.catalog.agents import OWN_PREFIX
 from studio.catalog.skills import SKILLS, SKILLS_BY_KEY
 from studio.models import BrandSkill, ChangeLog, TeamMember, now
-
-CUSTOM_PREFIX = "wlasny-"
 
 
 class SkillError(ValueError):
@@ -52,11 +51,12 @@ def by_key(session: Session, brand_id: str) -> dict[str, BrandSkillView]:
 
 
 def custom_key(name: str, taken: set[str]) -> str:
+    """Klucz własnego skilla albo własnego agenta marki."""
     table = str.maketrans("ąćęłńóśźż", "acelnoszz")
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower().translate(table)).strip("-")[:30] or "skill"
-    key, number = f"{CUSTOM_PREFIX}{slug}", 2
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower().translate(table)).strip("-")[:30] or "nowy"
+    key, number = f"{OWN_PREFIX}{slug}", 2
     while key in taken:
-        key, number = f"{CUSTOM_PREFIX}{slug}-{number}", number + 1
+        key, number = f"{OWN_PREFIX}{slug}-{number}", number + 1
     return key
 
 

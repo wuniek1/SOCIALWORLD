@@ -28,12 +28,13 @@ cd ../frontend && npx tsc --noEmit --noUnusedLocals --noUnusedParameters -p . &&
 pip-audit; npm audit   # przy zmianie zależności
 ```
 
-Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `frontend/package.json`,
+Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.toml`), `frontend/package.json`,
 `frontend/package-lock.json`; opis zmian na górze `README.md`. Commit `X.Y.Z: opis po polsku`, push do `main`.
 
 ## Uruchomienie
 
-- Windows: `START.cmd` (venv, `pip install -e backend`, uvicorn na 127.0.0.1:8765, otwiera przeglądarkę).
+- Windows: `START.cmd` (venv, `pip install -e backend` tylko po zmianie `backend/pyproject.toml`, `python -m studio`
+  na 127.0.0.1:8765, potem przeglądarka).
 - Ręcznie: `cd backend && python -m uvicorn studio.main:create_app --factory --host 127.0.0.1 --port 8765`.
 - Interfejs w trybie deweloperskim: `cd frontend && npm run dev` (proxy `/api` na 8765).
 - Dane: folder `data` (SQLite w trybie WAL, pliki marek, logi w `data/logs`). Przy aktualizacji zostaje.
@@ -46,18 +47,24 @@ Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `f
 - `models.py` – tabele; `migrations.py` – kroki jednorazowe i automatyczne dodawanie brakujących kolumn.
 - `api/` – endpointy (jeden plik na obszar). `services/` – logika.
 - `catalog/` – dane stałe: proces (5 kroków i nazwy modułów), agenci, skille, ceny, układy, style, głosy.
-- Zadania w tle: `services/jobs.py` (`JobContext`, `launch`; w testach inline).
+- Zadania w tle: `services/jobs.py` (`JobContext`, `launch`; w testach inline). Zamykanie: `__main__.py` (Ctrl+C czeka tylko
+  na zadania w toku; długie połączenia muszą kończyć się po `app.state.stopping`).
 - Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
+- Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Koszty: `services/usage.py` + `services/costs.py` (cele w `PURPOSES`, budżet marki).
 - Przypływ i Ster: `services/overview.py` (fala, praca w tle, decyzje, błędy, kalendarz), `api/overview.py` (SSE
   `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).
 
 **Frontend** (`frontend/src`, React 18 + React Router 7 + Vite 8, bez biblioteki UI):
-- `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek; `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
+- `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek (Koszty, Integracje i Przenieś markę działają w marce i poza nią, więc w marce linkuj względnie: `../ustawienia`); `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
 - Ekrany: `pages/Home.tsx` (powitanie), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
-- Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`, `ui.tsx`.
-- Styl: `styles.css` z tokenami księgi marki; fonty i logo w `src/assets`.
+- Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`,
+  `charts.tsx` (`Sparkline`, `Bar`, `ScoreRing`), `ui.tsx` (przyciski, pola i układ ekranu).
+- Układ ekranu: `PageHeader` (małe ustawienia modułu w `meta`), `Tabs`, `Sections` (ustawienia zamiast przewijania),
+  lista albo tabela, a szczegóły w `Drawer`; drobne ustawienia w `Popover`, wyjaśnienia w `Hint`, usuwanie przez `ConfirmButton`.
+- Styl: `styles.css` z tokenami księgi marki, skala 15 px, kontrolki 36 px; fonty i logo w `src/assets`.
+  Tekstu użytkownika nie ucinamy w polach edycji (`Field` rośnie z treścią).
 
 **Testy** (`backend/tests`, pytest): atrapy dostawców `fake_claude.py`, `fake_openai.py`, `fake_media.py`, `fake_youtube.py`, `fake_apify.py`.
 

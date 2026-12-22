@@ -7,9 +7,12 @@ import { useLoad } from "../useLoad";
 import type {
   Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ProductionImage, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
 } from "../types";
+import { ScoreRing } from "./charts";
 import { CrewPlan } from "./CrewPlan";
+import { Icon } from "./Icon";
 import { useOnNotification } from "./Notifications";
-import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
+import { PlatformMark } from "./PlatformMark";
+import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Field, Hint, Loading, Popover } from "./ui";
 
 const STATUS: Record<ProductionItem["status"], { label: string; tone: "neutral" | "ok" | "warn" | "error" }> = {
   generating: { label: "Agenci piszą…", tone: "neutral" },
@@ -17,7 +20,10 @@ const STATUS: Record<ProductionItem["status"], { label: string; tone: "neutral" 
   approved: { label: "Zatwierdzony", tone: "ok" },
   failed: { label: "Nie powstał", tone: "error" },
 };
-const AUTHORS: Record<string, string> = { scriptwriter: "Scenarzysta", copywriter: "Copywriter" };
+type Filter = "all" | ProductionItem["status"];
+const FILTERS: [Filter, string][] = [
+  ["all", "Wszystkie"], ["to_approve", "Do akceptacji"], ["generating", "W toku"], ["approved", "Zatwierdzone"], ["failed", "Nieudane"],
+];
 const isVideo = (format: string) => format === "short_video" || format === "long_video";
 
 export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandChange: () => Promise<void> }) {
@@ -25,6 +31,7 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
   const [params, setParams] = useSearchParams();
   const [actionError, setActionError] = useState("");
   const [started, setStarted] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const working = data?.items.some((item) =>
     item.status === "generating" || item.video?.status === "generating"
     || item.images.some((image) => image.motion_status === "generating")
@@ -66,6 +73,8 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
     }
   }
 
+  const shown = data.items.filter((item) => filter === "all" || item.status === filter);
+
   if (selected) {
     return (
       <>
@@ -79,32 +88,40 @@ export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandC
 
   return (
     <>
-      <ApprovalSettings brandId={brand.id} data={data} onChange={setData} />
+      <div className="toolbar">
+        <div className="filters" role="group" aria-label="Stan projektu">
+          {FILTERS.map(([key, name]) => {
+            const count = key === "all" ? data.items.length : data.items.filter((item) => item.status === key).length;
+            return (key === "all" || count > 0) && (
+              <button key={key} type="button" className={`chip${filter === key ? " chip-on" : ""}`} aria-pressed={filter === key}
+                onClick={() => setFilter(key)}>{name} <span className="chip-count">{count}</span></button>
+            );
+          })}
+        </div>
+        <span className="toolbar-end">
+          <ApprovalSettings brandId={brand.id} data={data} onChange={setData} />
+          <NewProject brand={brand} onCreate={create} />
+        </span>
+      </div>
       {actionError && <ErrorNotice message={actionError} />}
       {started && working && (
         <p className="notice notice-info" role="status">
-          Agenci piszą szkic „{started}”. Możesz od razu zlecić kolejne tematy: każdy szkic powstaje osobno,
-          a o gotowych dostaniesz powiadomienie.
+          Agenci piszą szkic „{started}”. Możesz od razu zlecić kolejne, a o gotowych dostaniesz powiadomienie.
         </p>
       )}
       {data.waiting_topics.length > 0 && (
-        <section className="card">
-          <h2>Tematy czekające na produkcję</h2>
-          <p className="muted">Oznaczone w kroku Tematy jako „Do produkcji”. Wybierz format i serwis, a agenci napiszą szkic.</p>
-          <ul className="waiting-list">
+        <section className="waiting">
+          <h2>Tematy do napisania <span className="tab-count">{data.waiting_topics.length}</span></h2>
+          <ul className="row-list">
             {data.waiting_topics.map((topic) => <WaitingTopic key={topic.id} brand={brand} topic={topic} onCreate={create} />)}
           </ul>
         </section>
       )}
-      <NewProject brand={brand} onCreate={create} />
-      <section className="card">
-        <h2>Projekty</h2>
-        {data.items.length === 0 ? <p className="muted">Nie ma jeszcze projektów.</p> : (
-          <ul className="project-list">
-            {data.items.map((item) => <ProjectRow key={item.id} item={item} onOpen={() => open(item.id)} />)}
-          </ul>
-        )}
-      </section>
+      {shown.length === 0 ? <p className="empty">Nie ma tu jeszcze projektów. Wybierz temat w Amber Finder albo dodaj własny.</p> : (
+        <ul className="project-grid">
+          {shown.map((item) => <ProjectCard key={item.id} brandId={brand.id} item={item} onOpen={() => open(item.id)} />)}
+        </ul>
+      )}
     </>
   );
 }
@@ -126,32 +143,22 @@ function ApprovalSettings({ brandId, data, onChange }: {
   }
 
   return (
-    <section className="card approval">
-      <div className="section-head">
-        <div>
-          <h2>Akceptacja materiałów</h2>
-          <p className="muted">
-            {approved === 0 ? "Nie zatwierdzono jeszcze żadnego materiału."
-              : `${clean} z ostatnich ${approved} zatwierdzonych materiałów przeszło bez Twoich poprawek.`}
-            {data.approval === "manual" && ready && " Agenci piszą już w stylu marki: możesz spróbować akceptacji automatycznej."}
-          </p>
-        </div>
-        <label className="field">
-          <span className="field-label">Tryb</span>
-          <select value={data.approval} onChange={(e) => set(e.target.value as "manual" | "auto")}>
-            <option value="manual">Zatwierdzam każdy materiał</option>
-            <option value="auto">Automatycznie, gdy obie kontrole nie mają uwag</option>
-          </select>
-        </label>
-      </div>
-      {data.approval === "auto" && (
-        <p className="notice notice-info">
-          Materiał zatwierdza się sam tylko wtedy, gdy Strażnik marki i Kontrola jakości nie mają żadnych uwag.
-          Materiały z uwagami nadal czekają na Ciebie.
-        </p>
-      )}
+    <Popover align="right" label={<><Icon name="check" size={15} /> Akceptacja: {data.approval === "auto" ? "automatyczna" : "ręczna"} <Icon name="down" size={14} /></>}>
+      <label className="field">
+        <span className="field-label">Akceptacja materiałów</span>
+        <select value={data.approval} onChange={(e) => set(e.target.value as "manual" | "auto")}>
+          <option value="manual">Zatwierdzam każdy materiał</option>
+          <option value="auto">Automatycznie, gdy nie ma uwag</option>
+        </select>
+      </label>
+      <p className="muted small">
+        {approved === 0 ? "Nie zatwierdzono jeszcze żadnego materiału."
+          : `${clean} z ostatnich ${approved} zatwierdzonych materiałów przeszło bez Twoich poprawek.`}
+        {data.approval === "manual" && ready && " Agenci piszą już w stylu marki: możesz spróbować akceptacji automatycznej."}
+      </p>
+      <p className="muted small">Automat zatwierdza tylko materiały, do których nikt z kontroli nie ma uwag. Pozostałe czekają na Ciebie.</p>
       {error && <ErrorNotice message={error} />}
-    </section>
+    </Popover>
   );
 }
 
@@ -193,30 +200,48 @@ function SegmentSelect({ brandId, value, onChange }: { brandId: string; value: n
   );
 }
 
+/** Kto pisze szkic. Widać dopiero, gdy marka ma w Załodze własnego autora. */
+function AuthorSelect({ brandId, value, onChange }: { brandId: string; value: string; onChange: (key: string) => void }) {
+  const { data } = useLoad(() => api.team(brandId), [brandId]);
+  const own = (data ?? []).filter((member) => member.task === "author" && member.enabled);
+  if (own.length === 0) return null;
+  return (
+    <label className="field">
+      <span className="field-label">Kto pisze</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Automatycznie: Scenarzysta albo Copywriter</option>
+        {own.map((member) => <option key={member.agent_key} value={member.agent_key}>{member.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; onCreate: (input: ProjectInput) => Promise<void> }) {
   const [format, setFormat] = useState(brand.formats[0]);
   const [platform, setPlatform] = useState(brand.platforms[0]);
   const [segment, setSegment] = useState<number | null>(null);
+  const [author, setAuthor] = useState("");
   const [busy, setBusy] = useState(false);
   const brief = [topic.summary, topic.why_now && `Dlaczego teraz: ${topic.why_now}`, topic.idea?.hook && `Pomysł: ${topic.idea.hook}`]
     .filter(Boolean).join("\n");
 
   return (
     <li>
-      <div className="agent-main">
-        <strong>{topic.title}</strong>
-        <span>{topic.summary}</span>
-        {topic.idea?.hook && <span className="muted">Pomysł: {topic.idea.hook}</span>}
+      <ScoreRing score={topic.score} size={34} />
+      <div className="row-main">
+        <strong className="clamp-2" title={topic.title}>{topic.title}</strong>
+        <span className="muted small clamp-1">{topic.idea?.hook ? `„${topic.idea.hook}”` : topic.summary}</span>
       </div>
-      <div className="row project-options">
+      <Popover align="right" className="button button-secondary" label="Napisz szkic">
         <FormatPlatform brand={brand} format={format} platform={platform} onFormat={setFormat} onPlatform={setPlatform} />
         <SegmentSelect brandId={brand.id} value={segment} onChange={setSegment} />
+        <AuthorSelect brandId={brand.id} value={author} onChange={setAuthor} />
         <Button disabled={busy} onClick={async () => {
           setBusy(true);
-          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id, segment_id: segment });
+          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id, segment_id: segment, author });
           setBusy(false);
-        }}>Napisz szkic</Button>
-      </div>
+        }}>{busy ? "Zlecam…" : "Zleć szkic"}</Button>
+      </Popover>
     </li>
   );
 }
@@ -235,44 +260,50 @@ function NewProject({ brand, onCreate }: { brand: Brand; onCreate: (input: Proje
     setValue({ ...value, title: "", brief: "" });
   }
 
-  if (!open) {
-    return <div className="row new-project"><Button variant="secondary" onClick={() => setOpen(true)}>Nowy projekt bez tematu</Button></div>;
-  }
   return (
-    <form className="card" onSubmit={submit}>
-      <h2>Nowy projekt</h2>
-      <Field label="Temat" value={value.title} onChange={(title) => setValue({ ...value, title })} maxLength={200}
-        placeholder="np. Jak zaparzyć espresso w domu" />
-      <Field label="Brief" multiline value={value.brief} onChange={(brief) => setValue({ ...value, brief })} maxLength={2000}
-        hint="Co ma się znaleźć w materiale, dla kogo, jaki cel. Możesz wskazać nagrania z Materiałów." />
-      <div className="row project-options">
-        <FormatPlatform brand={brand} format={value.format} platform={value.platform}
-          onFormat={(format) => setValue({ ...value, format })} onPlatform={(platform) => setValue({ ...value, platform })} />
-        <SegmentSelect brandId={brand.id} value={value.segment_id ?? null} onChange={(segment_id) => setValue({ ...value, segment_id })} />
-      </div>
-      {error && <ErrorNotice message={error} />}
-      <div className="row">
-        <Button type="submit">Napisz szkic</Button>
-        <Button variant="quiet" onClick={() => setOpen(false)}>Anuluj</Button>
-      </div>
-    </form>
+    <>
+      <Button onClick={() => setOpen(true)}><Icon name="plus" size={16} /> Nowy projekt</Button>
+      {open && (
+        <Drawer label="Nowy projekt" title="Nowy projekt" onClose={() => setOpen(false)}>
+          <form onSubmit={submit}>
+            <Field label="Temat" value={value.title} onChange={(title) => setValue({ ...value, title })} maxLength={200}
+              placeholder="np. Jak zaparzyć espresso w domu" autoFocus />
+            <Field label="Brief" multiline value={value.brief} onChange={(brief) => setValue({ ...value, brief })} maxLength={2000}
+              hint="Co ma się znaleźć w materiale, dla kogo, jaki cel. Możesz wskazać nagrania z Materiałów." />
+            <FormatPlatform brand={brand} format={value.format} platform={value.platform}
+              onFormat={(format) => setValue({ ...value, format })} onPlatform={(platform) => setValue({ ...value, platform })} />
+            <SegmentSelect brandId={brand.id} value={value.segment_id ?? null} onChange={(segment_id) => setValue({ ...value, segment_id })} />
+            <AuthorSelect brandId={brand.id} value={value.author ?? ""} onChange={(author) => setValue({ ...value, author })} />
+            {error && <ErrorNotice message={error} />}
+            <Button type="submit">Napisz szkic</Button>
+          </form>
+        </Drawer>
+      )}
+    </>
   );
 }
 
-function ProjectRow({ item, onOpen }: { item: ProductionItem; onOpen: () => void }) {
+/** Karta projektu: miniatura pierwszej grafiki albo hak, a pod spodem stan i ocena. */
+function ProjectCard({ brandId, item, onOpen }: { brandId: string; item: ProductionItem; onOpen: () => void }) {
   const catalog = useCatalog();
   const status = STATUS[item.status];
+  const cover = item.images.find((image) => image.status === "done");
+  const frame = item.video?.scenes.find((scene) => scene.frame);
   return (
     <li>
-      <button type="button" className="project-row" onClick={onOpen}>
-        <span className="agent-main">
-          <strong>{item.title}</strong>
-          <span className="muted">
-            {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)} · {formatDateTime(item.updated_at)}
-          </span>
+      <button type="button" className="tile project-card" onClick={onOpen}>
+        <span className="project-cover">
+          {cover ? <img src={api.imageUrl(brandId, item.id, cover.id, cover.updated_at)} alt="" loading="lazy" />
+            : frame && item.video ? <img src={api.frameUrl(brandId, item.id, frame.index, item.video.updated_at)} alt="" loading="lazy" />
+              : <span className="clamp-4">{item.content.hook || item.error || (item.status === "generating" ? "Agenci piszą szkic…" : item.title)}</span>}
+          <PlatformMark platform={item.platform} />
         </span>
-        {item.review.score !== undefined && item.status !== "generating" && <span className="score">{item.review.score}/100</span>}
-        <Badge tone={status.tone}>{item.auto_approved ? "Zatwierdzony automatycznie" : status.label}</Badge>
+        <strong className="clamp-2">{item.title}</strong>
+        <span className="muted small">{nameOf(catalog.formats, item.format)} · {formatDateTime(item.updated_at)}</span>
+        <span className="project-foot">
+          <Badge tone={status.tone}>{item.auto_approved ? "Zatwierdzony automatycznie" : status.label}</Badge>
+          {item.review.score !== undefined && item.status !== "generating" && <ScoreRing score={item.review.score} size={32} />}
+        </span>
       </button>
     </li>
   );
@@ -293,7 +324,6 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
   const catalog = useCatalog();
   const [editing, setEditing] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
   const status = STATUS[item.status];
   const content = item.content;
@@ -318,7 +348,7 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
             <h2>{item.title}</h2>
             <p className="muted">
               {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)}
-              {item.author && ` · pisze: ${AUTHORS[item.author] ?? item.author}`}
+              {item.author && ` · pisze: ${item.author_name}`}
               {item.author_model && ` (${item.author_model})`}
               {item.edited && " · poprawiony przez Ciebie"}
             </p>
@@ -347,7 +377,7 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
           : <Graphics brandId={brandId} item={item} act={act} />)}
 
         {item.feedback.length > 0 && (
-          <details className="card">
+          <details className="fold">
             <summary>Twoje uwagi ({item.feedback.length})</summary>
             <ol>{item.feedback.map((note, index) => <li key={index}>{note}</li>)}</ol>
           </details>
@@ -379,21 +409,12 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
                 <Button type="submit" variant="secondary" disabled={feedback.trim().length < 3}>Wyślij uwagę</Button>
               </form>
             )}
-            <div className="row">
-              {confirming ? (
-                <>
-                  <span>Usunąć projekt?</span>
-                  <Button variant="secondary" onClick={() => act(async () => { await api.deleteProject(brandId, item.id); await onDeleted(); })}>
-                    Tak, usuń
-                  </Button>
-                  <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-                </>
-              ) : <Button variant="quiet" onClick={() => setConfirming(true)}>Usuń projekt</Button>}
-            </div>
+            <ConfirmButton label="Usuń projekt" question="Usunąć projekt?"
+              onConfirm={() => act(async () => { await api.deleteProject(brandId, item.id); await onDeleted(); })} />
           </section>
         )}
       </article>
-      <CrewPlan item={item} brandId={brandId} video={isVideo(item.format)} author={AUTHORS[item.author] ?? "Autor"} />
+      <CrewPlan item={item} brandId={brandId} video={isVideo(item.format)} author={item.author_name} />
     </div>
   );
 }
@@ -414,12 +435,14 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
   return (
     <section id="grafiki" className="card graphics">
       <div className="section-head">
-        <div>
+        <div className="title-row">
           <h3>Grafiki</h3>
-          <p className="muted">
-            Grafik opisze obrazy, OpenAI je wygeneruje (bez napisów), a Studio nałoży tekst, kolory i logo marki.
-            Ok. {IMAGE_COST} USD za obraz. Poprawki tekstu przenoszą się na grafiki bez nowych kosztów.
-          </p>
+          <Hint>
+            <p>
+              Grafik opisze obrazy, OpenAI je wygeneruje (bez napisów), a Studio nałoży tekst, kolory i logo marki.
+              Ok. {IMAGE_COST} USD za obraz. Poprawki tekstu przenoszą się na grafiki bez nowych kosztów.
+            </p>
+          </Hint>
         </div>
         <div className="row">
           {done > 0 && <a className="button button-secondary" href={api.imagesZipUrl(brandId, item.id)}>Pobierz wszystkie (ZIP)</a>}
@@ -566,14 +589,16 @@ function Video({ brandId, item, act, quality, onQuality }: {
   return (
     <section id="wideo" className="card video">
       <div className="section-head">
-        <div>
+        <div className="title-row">
           <h3>Wideo</h3>
-          <p className="muted">
-            Reżyser wideo planuje ujęcia, OpenAI tworzy kadr każdej sceny w stylu marki (wzorce z Brandingu),
-            ElevenLabs nagrywa lektora i muzykę, Higgsfield (Kling 3.0) ożywia kadry,
-            a Studio montuje rolkę z napisami i logo. Przed każdym płatnym zleceniem zobaczysz wycenę. Poprawka
-            jednej sceny nie generuje ponownie pozostałych.
-          </p>
+          <Hint>
+            <p>
+              Reżyser wideo planuje ujęcia, OpenAI tworzy kadr każdej sceny w stylu marki (wzorce z Brandingu),
+              ElevenLabs nagrywa lektora i muzykę, Higgsfield (Kling 3.0) ożywia kadry,
+              a Studio montuje rolkę z napisami i logo. Przed każdym płatnym zleceniem zobaczysz wycenę. Poprawka
+              jednej sceny nie generuje ponownie pozostałych.
+            </p>
+          </Hint>
         </div>
         <label className="field">
           <span className="field-label">Jakość klipów</span>
@@ -697,12 +722,14 @@ function VisualReviewPanel({ brandId, item, kind, act, onFix }: {
   return (
     <div className="visual-review">
       <div className="section-head">
-        <div>
+        <div className="title-row">
           <h4>Ocena wizualna</h4>
-          <p className="muted">
-            GPT-6.3 Astra ogląda {kind === "graphics" ? "gotowe grafiki" : "klatki każdej sceny"} obok wzorców stylu
-            marki i wskazuje, co poprawić. Kilka centów za ocenę.
-          </p>
+          <Hint>
+            <p>
+              GPT-6.3 Astra ogląda {kind === "graphics" ? "gotowe grafiki" : "klatki każdej sceny"} obok wzorców stylu
+              marki i wskazuje, co poprawić. Kilka centów za ocenę.
+            </p>
+          </Hint>
         </div>
         {!running && (
           <Button variant="secondary" onClick={() => act(() => api.reviewVisually(brandId, item.id, kind))}>
@@ -767,11 +794,15 @@ function Checks({ review }: { review: ProductionItem["review"] }) {
       {checks.map((check) => {
         const clean = check.passed && check.issues.length === 0;
         return (
-          <section key={check.agent} className={`card review ${clean ? "review-ok" : "review-issues"}`}>
-            <h3>{check.name}{check.model && ` (${check.model})`}: {check.score}/100 {clean ? <Badge tone="ok">Bez uwag</Badge> : <Badge tone="warn">Uwagi</Badge>}</h3>
+          <details key={check.agent} className="fold">
+            <summary>
+              <ScoreRing score={check.score} size={34} />
+              <strong>{check.name}{check.model && <span className="muted small"> {check.model}</span>}</strong>
+              {clean ? <Badge tone="ok">Bez uwag</Badge> : <Badge tone="warn">Uwagi: {check.issues.length}</Badge>}
+            </summary>
             {check.summary && <p>{check.summary}</p>}
             {check.issues.length > 0 && <ul>{check.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-          </section>
+          </details>
         );
       })}
     </div>
@@ -816,7 +847,7 @@ function DraftView({ brandId, draft, video }: { brandId: string; draft: Draft; v
       {draft.materials.length > 0 && (
         <>
           <h3>Materiały do wykorzystania</h3>
-          <ul className="draft-materials">
+          <ul>
             {draft.materials.map((id) => (
               <li key={id}><a href={api.mediaUrl(brandId, id)} target="_blank" rel="noreferrer">{nameOfAsset(id)}</a></li>
             ))}

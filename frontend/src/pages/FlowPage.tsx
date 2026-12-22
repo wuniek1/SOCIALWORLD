@@ -29,8 +29,8 @@ function Attention({ overview }: { overview: BrandOverview }) {
     return (
       <section className="attention">
         <p className="kicker">Czeka na Ciebie · {names.get(decision.module)}</p>
-        <h2>{decision.title}</h2>
-        {decision.detail && <p>{decision.detail}</p>}
+        <h2 className="clamp-2" title={decision.title}>{decision.title}</h2>
+        {decision.detail && <p className="clamp-2" title={decision.detail}>{decision.detail}</p>}
         <Link to={decision.link} className="button button-dark">Przejdź →</Link>
         {overview.waiting.length > 1 && <p className="attention-more">I jeszcze {overview.waiting.length - 1} do decyzji – są w kalendarzu i pod Ctrl K.</p>}
       </section>
@@ -40,8 +40,8 @@ function Attention({ overview }: { overview: BrandOverview }) {
     return (
       <section className="attention attention-error">
         <p className="kicker">Do naprawy · {names.get(problem.module)}</p>
-        <h2>{problem.title}</h2>
-        {problem.detail && <p>{problem.detail}</p>}
+        <h2 className="clamp-2" title={problem.title}>{problem.title}</h2>
+        {problem.detail && <p className="clamp-2" title={problem.detail}>{problem.detail}</p>}
         <Link to={problem.link} className="button button-dark">Sprawdź →</Link>
       </section>
     );
@@ -73,15 +73,15 @@ function Background({ overview }: { overview: BrandOverview }) {
       {overview.running.length === 0 && <p className="muted">Teraz nic nie pracuje w tle.</p>}
       <ul className="flow-list">
         {overview.running.map((entry) => (
-          <li key={`${entry.link}-${entry.detail}`} className="flow-running">
-            <Link to={entry.link}><strong>{entry.title}</strong></Link>
-            <span className="muted">{names.get(entry.module)} · {entry.detail}</span>
+          <li key={`${entry.link}-${entry.detail}`}>
+            <Link to={entry.link}><strong className="clamp-2" title={entry.title}>{entry.title}</strong></Link>
+            <span className="muted clamp-2" title={entry.detail}>{names.get(entry.module)} · {entry.detail}</span>
           </li>
         ))}
         {overview.errors.map((entry) => (
           <li key={`${entry.link}-${entry.title}`} className="flow-error">
-            <Link to={entry.link}><strong>! {entry.title}</strong></Link>
-            <span className="muted">{names.get(entry.module)}{entry.detail ? ` · ${entry.detail}` : ""}</span>
+            <Link to={entry.link}><strong className="clamp-2" title={entry.title}>! {entry.title}</strong></Link>
+            <span className="muted clamp-2" title={entry.detail}>{names.get(entry.module)}{entry.detail ? ` · ${entry.detail}` : ""}</span>
           </li>
         ))}
       </ul>

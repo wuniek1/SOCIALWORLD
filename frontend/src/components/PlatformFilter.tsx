@@ -1,6 +1,6 @@
 import { useCatalog } from "../catalog";
 
-/** Lista „Serwis: Wszystkie / YouTube / Instagram…” z liczbą pozycji przy każdym serwisie. */
+/** Filtr serwisu: przyciski z liczbą pozycji; serwisy bez pozycji są ukryte. */
 export function PlatformFilter({ value, onChange, counts }: {
   value: string;
   onChange: (value: string) => void;
@@ -8,16 +8,19 @@ export function PlatformFilter({ value, onChange, counts }: {
 }) {
   const { platforms } = useCatalog();
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const options: [string, string, number][] = [
+    ["all", "Wszystkie", total],
+    ...platforms.filter((p) => counts[p.key]).map((p): [string, string, number] => [p.key, p.name, counts[p.key]]),
+  ];
   return (
-    <label className="field platform-filter">
-      <span className="field-label">Serwis</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="all">Wszystkie ({total})</option>
-        {platforms.map((platform) => (
-          <option key={platform.key} value={platform.key}>{platform.name} ({counts[platform.key] ?? 0})</option>
-        ))}
-      </select>
-    </label>
+    <div className="filters" role="group" aria-label="Serwis">
+      {options.map(([key, name, count]) => (
+        <button key={key} type="button" className={`chip${value === key ? " chip-on" : ""}`} aria-pressed={value === key}
+          onClick={() => onChange(key)}>
+          {name} <span className="chip-count">{count.toLocaleString("pl-PL")}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

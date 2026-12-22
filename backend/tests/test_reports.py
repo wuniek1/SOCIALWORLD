@@ -113,3 +113,20 @@ def test_only_one_report_at_a_time_and_stale_runs_fail(connect, url, brand, clie
         session.commit()
     listed = client.get(url).json()
     assert listed[0]["status"] == "failed" and "zamknięte" in listed[0]["error"]
+
+
+def test_report_opens_in_the_app_without_source_data(connect, url, brand):
+    client = connect("anthropic")
+    client.post(f"/api/brands/{brand['id']}/channels",
+                json={"address": "https://www.instagram.com/kawa.mistrz/", "role": "competitor"})
+    report = client.post(url).json()
+    content = client.get(f"{url}/{report['id']}").json()
+    assert content["ideas"][0]["title"] == "Espresso w 3 krokach"
+    assert "data" not in content
+    assert client.get(f"{url}/9999").status_code == 404
+    with Session(client.app.state.engine) as session:
+        failed = Report(brand_id=brand["id"], title="Nieudany", status="failed")
+        session.add(failed)
+        session.commit()
+        failed_id = failed.id
+    assert client.get(f"{url}/{failed_id}").status_code == 409

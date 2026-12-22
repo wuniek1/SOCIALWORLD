@@ -2,7 +2,7 @@
 
 from sqlmodel import Session, select
 
-from studio.catalog.agents import AGENTS_BY_KEY
+from studio.catalog.agents import AGENTS_BY_KEY, OWN_TASKS, Agent
 from studio.catalog.process import LANGUAGES, TONES
 from studio.models import Brand, MemoryEntry, TeamMember
 from studio.services import branding, skills
@@ -15,10 +15,21 @@ def member_of(session: Session, brand_id: str, agent_key: str) -> TeamMember | N
         TeamMember.brand_id == brand_id, TeamMember.agent_key == agent_key)).first()
 
 
+def agent_of(member: TeamMember | None, agent_key: str) -> Agent:
+    """Rola z katalogu albo własny agent marki, opisany w całości przez jej właściciela."""
+    if agent_key in AGENTS_BY_KEY:
+        return AGENTS_BY_KEY[agent_key]
+    if member is None:
+        return Agent(agent_key, "Usunięty agent", "", "", "", "")
+    return Agent(agent_key, member.name, member.name, OWN_TASKS[member.task], member.duty, "")
+
+
 def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
-    agent = AGENTS_BY_KEY[agent_key]
     member = member_of(session, brand.id, agent_key)
+    agent = agent_of(member, agent_key)
     instructions = (member.instructions if member and member.instructions else agent.instructions)
+    if member and member.task:
+        instructions = f"{agent.duty}\n{instructions}"
     known = skills.by_key(session, brand.id)
     chosen = [known[key] for key in (member.skills if member else agent.skills) if key in known]
     rules = session.exec(select(MemoryEntry.text).where(

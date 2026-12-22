@@ -2,7 +2,9 @@
 
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
+from studio.catalog.process import OTHER_PLATFORM, PLATFORM_NAMES
 from studio.services.youtube import YouTubeError, parse_channel
 
 
@@ -47,7 +49,25 @@ def _youtube(text: str) -> Profile:
     return Profile(ref.value.lower(), f"@{ref.value}", f"https://www.youtube.com/@{ref.value}")
 
 
+def _other(text: str) -> Profile:
+    """Konto spoza listy serwisów: sam link, który da się otworzyć w przeglądarce."""
+    known = detect_platform(text)
+    if known:
+        raise ProfileError(f"To link do serwisu {PLATFORM_NAMES[known]}. Wybierz go z listy, a Studio pobierze wyniki.")
+    text = text.strip()
+    try:
+        parts = urlsplit(text if "://" in text else f"https://{text}")
+    except ValueError:
+        parts = urlsplit("")
+    if parts.scheme not in {"http", "https"} or "." not in (parts.hostname or "") or re.search(r"\s", text):
+        raise ProfileError("Wklej link do konta, np. https://www.threads.net/@twoja.marka.")
+    address = f"{parts.netloc.lower()}{parts.path.rstrip('/')}{'?' + parts.query if parts.query else ''}"
+    return Profile(f"{parts.scheme}://{address}", address.removeprefix("www."), f"{parts.scheme}://{address}")
+
+
 def parse_profile(platform: str, text: str) -> Profile:
+    if platform == OTHER_PLATFORM:
+        return _other(text)
     if platform == "youtube":
         return _youtube(text)
     pattern = PATTERNS[platform]

@@ -3,12 +3,13 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
+import { PlatformMark } from "../components/PlatformMark";
 import { PartnersPanel } from "../components/PartnersPanel";
-import { Badge, Button, ErrorNotice, Field, Loading, PageHeader } from "../components/ui";
+import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Field, Hint, Loading, PageHeader, Tabs } from "../components/ui";
 import { useLoad } from "../useLoad";
 import type { AdTargeting, Segment, SegmentInput } from "../types";
 
-const TABS: [string, string][] = [["segmenty", "Segmenty i persony"], ["partnerzy", "Partnerzy i twórcy"]];
+const TABS = [["segmenty", "Segmenty i persony"], ["partnerzy", "Partnerzy i twórcy"]] as const;
 
 export function AudiencePage() {
   const { brand } = useOutletContext<BrandContext>();
@@ -16,13 +17,8 @@ export function AudiencePage() {
   const view = params.get("widok") === "partnerzy" ? "partnerzy" : "segmenty";
   return (
     <>
-      <PageHeader kicker="Port · Odbiorcy i partnerzy" title="Harbor" lead="Dla kogo tworzysz treści i z kim współpracujesz. Segmenty prowadzą agentów przy pisaniu i dają gotowe targetowanie reklam." />
-      <div className="tabs" role="tablist" aria-label="Odbiorcy">
-        {TABS.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
-            onClick={() => setParams({ widok: key })}>{label}</button>
-        ))}
-      </div>
+      <PageHeader kicker="Port · Odbiorcy i partnerzy" title="Harbor" lead="Dla kogo tworzysz i z kim współpracujesz." />
+      <Tabs label="Odbiorcy" tabs={TABS} value={view} onChange={(key) => setParams({ widok: key })} />
       {view === "partnerzy" ? <PartnersPanel brand={brand} /> : <Segments brandId={brand.id} />}
     </>
   );
@@ -68,6 +64,11 @@ function Segments({ brandId }: { brandId: string }) {
         <Button variant="secondary" onClick={() => setAdding(true)}>Dodaj segment</Button>
         <Button variant="quiet" onClick={() => input.current?.click()}>Import CSV</Button>
         <a className="button button-quiet" href={api.segmentsCsvUrl(brandId)}>Eksport CSV</a>
+        <Hint>
+          <p>Segmenty prowadzą agentów przy pisaniu i dają gotowe targetowanie reklam. Strateg korzysta z Brand DNA,
+            danych Twoich kont i konkurencji oraz wyników publikacji (kilka centów).</p>
+          <p>CSV: kolumny jak w eksporcie, listy rozdzielone przecinkiem.</p>
+        </Hint>
         <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={(e) => {
           const file = e.target.files?.[0];
           if (!file) return;
@@ -79,14 +80,14 @@ function Segments({ brandId }: { brandId: string }) {
           e.target.value = "";
         }} />
       </div>
-      <p className="field-hint">
-        Strateg korzysta z Brand DNA, danych Twoich kont i konkurencji z Virtual Hunter oraz wyników publikacji (kilka centów).
-        CSV: kolumny jak w eksporcie, listy rozdzielone przecinkiem.
-      </p>
       {actionError && <ErrorNotice message={actionError} />}
       {notes.length > 0 && <div className="notice notice-info">{notes.map((note) => <p key={note}>{note}</p>)}</div>}
-      {adding && <SegmentForm initial={EMPTY} onCancel={() => setAdding(false)}
-        onSave={(value) => run(async () => { const list = await api.createSegment(brandId, value); setAdding(false); return list; })} />}
+      {adding && (
+        <Drawer wide label="Nowy segment" title="Nowy segment" onClose={() => setAdding(false)}>
+          <SegmentForm initial={EMPTY} onCancel={() => setAdding(false)}
+            onSave={(value) => run(async () => { const list = await api.createSegment(brandId, value); setAdding(false); return list; })} />
+        </Drawer>
+      )}
 
       {proposed.length > 0 && (
         <section>
@@ -100,7 +101,7 @@ function Segments({ brandId }: { brandId: string }) {
       )}
       <section>
         <h2 className="section-title">Segmenty marki</h2>
-        {active.length === 0 ? <p className="muted">Nie ma jeszcze segmentów. Poproś Stratega o propozycje albo dodaj własny.</p> : (
+        {active.length === 0 ? <p className="empty">Nie ma jeszcze segmentów. Poproś Stratega o propozycje albo dodaj własny.</p> : (
           <div className="segment-grid">
             {active.map((segment) => <SegmentCard key={segment.id} segment={segment} brandId={brandId} run={run} />)}
           </div>
@@ -118,36 +119,63 @@ function SegmentCard({ segment, brandId, run, proposal }: {
   segment: Segment; brandId: string; run: (action: () => Promise<Segment[]>) => Promise<void>; proposal?: boolean;
 }) {
   const catalog = useCatalog();
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [ads, setAds] = useState(false);
-  if (editing) {
-    const { id: _id, source: _source, status: _status, targeting: _targeting, ...initial } = segment;
-    return <SegmentForm initial={initial} onCancel={() => setEditing(false)}
-      onSave={(value) => run(async () => { const list = await api.updateSegment(brandId, segment.id, value); setEditing(false); return list; })} />;
-  }
   const age = segment.age_min || segment.age_max ? `${segment.age_min ?? "?"}–${segment.age_max ?? "?"} lat` : "";
+  const facts = [age, segment.genders.join(", "), segment.locations.slice(0, 3).join(", ")].filter(Boolean).join(" · ");
+  const { id: _id, source: _source, status: _status, targeting: _targeting, ...initial } = segment;
+  const close = () => { setOpen(false); setEditing(false); };
+  const lists: [string, string[]][] = [
+    ["Zainteresowania", segment.interests], ["Problemy", segment.pains], ["Motywacje", segment.motivations],
+    ["Jak do nich mówić", segment.angles], ["Wykluczenia w reklamach", segment.exclusions],
+  ];
+
   return (
-    <article className={`card segment-card${proposal ? " segment-proposed" : ""}`}>
-      <header>
-        <div className="segment-avatar" aria-hidden>{segment.name.slice(0, 1).toUpperCase()}</div>
-        <div>
-          <h3>{segment.name}</h3>
-          <span className="muted">{[age, segment.genders.join(", "), segment.locations.slice(0, 3).join(", ")].filter(Boolean).join(" · ")}</span>
+    <article className={`tile segment-card${proposal ? " tile-empty" : ""}`}>
+      <button type="button" className="segment-open" onClick={() => setOpen(true)} aria-label={`${segment.name}: szczegóły segmentu`}>
+        <span className="segment-avatar" aria-hidden>{segment.name.slice(0, 1).toUpperCase()}</span>
+        <span className="row-main"><strong className="clamp-2" title={segment.name}>{segment.name}</strong></span>
+        <span className="segment-facts muted small">{!proposal && <><Badge>{PRIORITY[segment.priority]}</Badge> </>}{facts}</span>
+        <span className="segment-persona clamp-2">{segment.persona}</span>
+        <Chips values={segment.interests.slice(0, 3)} />
+      </button>
+      {proposal && (
+        <div className="row">
+          <Button onClick={() => run(() => api.acceptSegment(brandId, segment.id))}>Akceptuj</Button>
+          <Button variant="quiet" onClick={() => run(() => api.deleteSegment(brandId, segment.id))}>Odrzuć</Button>
         </div>
-        {proposal ? <Badge tone="warn">Propozycja</Badge> : <Badge>{PRIORITY[segment.priority]}</Badge>}
-      </header>
-      {segment.persona && <p>{segment.persona}</p>}
-      {segment.interests.length > 0 && <div><span className="field-label">Zainteresowania</span><Chips values={segment.interests} /></div>}
-      {segment.pains.length > 0 && <div><span className="field-label">Problemy</span><Chips values={segment.pains} /></div>}
-      {segment.angles.length > 0 && <div><span className="field-label">Jak do nich mówić</span><Chips values={segment.angles} /></div>}
-      {segment.platforms.length > 0 && <p className="muted">Serwisy: {segment.platforms.map((p) => nameOf(catalog.platforms, p)).join(", ")}</p>}
-      {ads && <Targeting segment={segment} />}
-      <div className="row">
-        {proposal && <Button onClick={() => run(() => api.acceptSegment(brandId, segment.id))}>Akceptuj</Button>}
-        {!proposal && <Button variant="quiet" onClick={() => setAds(!ads)}>{ads ? "Ukryj targetowanie" : "Targetowanie reklam"}</Button>}
-        <Button variant="quiet" onClick={() => setEditing(true)}>Edytuj</Button>
-        <Button variant="quiet" onClick={() => run(() => api.deleteSegment(brandId, segment.id))}>{proposal ? "Odrzuć" : "Usuń"}</Button>
-      </div>
+      )}
+      {open && (
+        <Drawer wide label={segment.name} title={segment.name} kicker={facts} onClose={close}
+          footer={!editing && (
+            <>
+              <Button variant="secondary" onClick={() => setEditing(true)}>Edytuj</Button>
+              <ConfirmButton label="Usuń" question="Usunąć segment?" onConfirm={() => run(() => api.deleteSegment(brandId, segment.id))} />
+            </>
+          )}>
+          {editing ? (
+            <SegmentForm initial={initial} onCancel={() => setEditing(false)} onSave={(value) => run(async () => {
+              const list = await api.updateSegment(brandId, segment.id, value);
+              setEditing(false);
+              return list;
+            })} />
+          ) : (
+            <>
+              <p>{segment.persona}</p>
+              {lists.filter(([, values]) => values.length > 0).map(([label, values]) => (
+                <div key={label}><h3>{label}</h3><Chips values={values} /></div>
+              ))}
+              {segment.platforms.length > 0 && (
+                <div><h3>Serwisy</h3><span className="chips">{segment.platforms.map((p) => (
+                  <span key={p} className="platform-name"><PlatformMark platform={p} />{nameOf(catalog.platforms, p)}</span>
+                ))}</span></div>
+              )}
+              <h3>Targetowanie reklam</h3>
+              <Targeting segment={segment} />
+            </>
+          )}
+        </Drawer>
+      )}
     </article>
   );
 }
@@ -162,7 +190,7 @@ function Targeting({ segment }: { segment: Segment }) {
   return (
     <div className="targeting">
       {([["meta", "Meta Ads (Facebook, Instagram)"], ["tiktok", "TikTok Ads"]] as const).map(([key, title]) => (
-        <div key={key} className="targeting-block">
+        <div key={key}>
           <div className="row">
             <strong>{title}</strong>
             <Button variant="quiet" onClick={async () => {
@@ -197,7 +225,7 @@ function SegmentForm({ initial, onSave, onCancel }: {
   const age = (text: string) => (text.trim() ? Number(text) : null);
 
   return (
-    <form className="card segment-form" onSubmit={(e) => {
+    <form onSubmit={(e) => {
       e.preventDefault();
       onSave({ ...value, ...Object.fromEntries(LIST_FIELDS.map(([key]) =>
         [key, lists[key].split(",").map((item) => item.trim()).filter(Boolean)])) });

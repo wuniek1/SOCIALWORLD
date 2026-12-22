@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { formatDateTime } from "../format";
+import { formatDate } from "../format";
 import { useLoad } from "../useLoad";
-import { Button, ErrorNotice, Loading } from "./ui";
+import type { ReportSummary } from "../types";
+import { Icon } from "./Icon";
+import { ReportDrawer } from "./ReportDrawer";
+import { Badge, Button, ConfirmButton, ErrorNotice, Hint, Loading } from "./ui";
 
 export function ReportsPanel({ brandId, canWrite }: { brandId: string; canWrite: boolean }) {
   const { data: reports, error, reload } = useLoad(() => api.reports(brandId), [brandId]);
   const [actionError, setActionError] = useState("");
+  const [opened, setOpened] = useState<ReportSummary | null>(null);
   const working = reports?.some((report) => report.status === "running") ?? false;
 
   useEffect(() => {
@@ -29,14 +33,14 @@ export function ReportsPanel({ brandId, canWrite }: { brandId: string; canWrite:
   if (!reports) return <Loading />;
 
   return (
-    <section className="card reports">
+    <section>
       <div className="section-head">
-        <div>
-          <h2>Raport z analizy</h2>
-          <p className="field-hint">
-            Łowca trendów przejrzy sieć i Twoją konkurencję: tematy i wydarzenia z linkami do źródeł, trendy,
-            wnioski i gotowe pomysły na materiały. Wynik dostaniesz jako PDF.
-          </p>
+        <div className="title-row">
+          <h2>Raporty z analizy</h2>
+          <Hint>
+            <p>Łowca trendów przejrzy sieć i Twoją konkurencję: tematy i wydarzenia z linkami do źródeł, trendy, wnioski
+              i gotowe pomysły. Raport przeczytasz tutaj albo pobierzesz jako PDF.</p>
+          </Hint>
         </div>
         {canWrite && (
           <Button disabled={working} onClick={() => act(() => api.createReport(brandId))}>
@@ -44,38 +48,43 @@ export function ReportsPanel({ brandId, canWrite }: { brandId: string; canWrite:
           </Button>
         )}
       </div>
-      {working && (
-        <p className="notice notice-info">
-          Łowca trendów przeszukuje sieć i pisze raport. To potrwa kilka minut. Możesz w tym czasie przejść do innych
-          ekranów: gdy raport będzie gotowy, dostaniesz powiadomienie.
-        </p>
-      )}
+      {working && <p className="notice notice-info">Raport będzie gotowy za kilka minut. Dostaniesz powiadomienie, możesz przejść dalej.</p>}
       {actionError && <ErrorNotice message={actionError} />}
-      {reports.length === 0 ? (
-        <p className="muted">Nie ma jeszcze raportów.</p>
-      ) : (
-        <ul className="report-list">
+      {reports.length === 0 && <p className="empty">Nie ma jeszcze raportów. Pierwszy pokaże, o czym mówi Twoja konkurencja i co z tego zrobić.</p>}
+      {reports.length > 0 && (
+        <ul className="row-list">
           {reports.map((report) => (
             <li key={report.id}>
-              <div className="agent-main">
-                <strong>{report.title}</strong>
-                {report.status === "done" && <span>{report.summary}</span>}
-                {report.status === "running" && <span className="muted">W przygotowaniu…</span>}
-                {report.status === "failed" && <span className="status-error">{report.error}</span>}
-                {report.status === "done" && <span className="muted">Przygotowano {formatDateTime(report.created_at)}</span>}
+              <span className="date-tile" aria-hidden>
+                <strong>{new Date(report.created_at).getDate()}</strong>
+                {new Date(report.created_at).toLocaleDateString("pl-PL", { month: "short" })}
+              </span>
+              <div className="row-main">
+                {report.status === "done"
+                  ? <button type="button" className="row-open" onClick={() => setOpened(report)}>{report.title}</button>
+                  : <strong>{report.title}</strong>}
+                {report.status === "done" && <span className="muted small clamp-1">{report.summary}</span>}
+                {report.status === "failed" && <span className="status-error small">{report.error}</span>}
               </div>
+              {report.status === "running" && <Badge>W przygotowaniu</Badge>}
               {report.status !== "running" && (
-                <div className="candidate-actions">
+                <span className="row-actions">
                   {report.status === "done" && (
-                    <a className="button button-secondary" href={api.reportPdfUrl(brandId, report.id)}>Pobierz PDF</a>
+                    <>
+                      <Button variant="secondary" onClick={() => setOpened(report)}>Zobacz</Button>
+                      <a className="icon-button" href={api.reportPdfUrl(brandId, report.id)} title="Pobierz PDF"
+                        aria-label={`Pobierz PDF: ${report.title}`}><Icon name="download" size={17} /></a>
+                    </>
                   )}
-                  <Button variant="quiet" onClick={() => act(() => api.deleteReport(brandId, report.id))}>Usuń</Button>
-                </div>
+                  <ConfirmButton label="Usuń" question={`Usunąć raport z ${formatDate(report.created_at)}?`}
+                    onConfirm={() => act(() => api.deleteReport(brandId, report.id))} />
+                </span>
               )}
             </li>
           ))}
         </ul>
       )}
+      {opened && <ReportDrawer brandId={brandId} report={opened} onClose={() => setOpened(null)} />}
     </section>
   );
 }

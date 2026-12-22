@@ -14,7 +14,9 @@ from studio.models import now
 from studio.services import diagnostics
 from studio.services.secrets import SecretBox
 
+STARTED_AT = now()  # zadania zaczęte wcześniej przerwało zamknięcie Studia
 STALE_AFTER = timedelta(minutes=20)
+JOB_THREAD = "zadanie"
 CHECK_EVERY_SECONDS = 60
 STOPPED = "Przerwano: Studio zostało zamknięte w trakcie pracy."
 
@@ -41,7 +43,7 @@ def aware(moment: datetime) -> datetime:
 
 
 def is_stale(started_at: datetime) -> bool:
-    return aware(started_at) < now() - STALE_AFTER
+    return aware(started_at) < max(STARTED_AT, now() - STALE_AFTER)
 
 
 def launch(context: JobContext, target: Callable, *args) -> None:
@@ -49,7 +51,12 @@ def launch(context: JobContext, target: Callable, *args) -> None:
     if context.inline:
         target(context, *args)
     else:
-        threading.Thread(target=target, args=(context, *args), daemon=True).start()
+        threading.Thread(target=target, args=(context, *args), daemon=True, name=JOB_THREAD).start()
+
+
+def running() -> list[threading.Thread]:
+    """Zadania w toku, bez samego harmonogramu."""
+    return [thread for thread in threading.enumerate() if thread.name == JOB_THREAD]
 
 
 def due_today(time_text: str, moment: datetime) -> datetime | None:

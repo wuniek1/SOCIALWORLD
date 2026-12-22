@@ -38,6 +38,9 @@ class TeamMember(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
     agent_key: str
+    name: str = ""  # tylko własny agent marki: nazwa, zadanie i miejsce w pracy (OWN_TASKS)
+    duty: str = ""
+    task: str = ""
     enabled: bool = True
     model: str = "auto"
     collaboration: str = "single"
@@ -485,6 +488,7 @@ class Partner(SQLModel, table=True):
     kind: str = "creator"  # creator | brand | media
     platform: str = ""
     url: str = ""
+    thumbnail_url: str = ""
     followers: int | None = None
     niche: str = ""
     email: str = ""

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
-import { nameOf, useCatalog } from "../catalog";
-import { formatCompact, formatDateTime, formatNumber } from "../format";
+import { formatCompact, formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
 import type { Candidate, Channel, DiscoveryProfile } from "../types";
 import { countBy, PlatformFilter } from "./PlatformFilter";
-import { Badge, Button, ErrorNotice, Field, Loading } from "./ui";
+import { AccountAvatar } from "./AccountAvatar";
+import { Badge, Button, ConfirmButton, ErrorNotice, IconButton, Loading } from "./ui";
 
 const REGIONS: [string, string][] = [
   ["PL", "Polska"], ["", "Cały świat"], ["US", "USA"], ["GB", "Wielka Brytania"], ["DE", "Niemcy"],
@@ -21,6 +21,7 @@ const SIZES: [string, string, number, number][] = [
   ["mid", "Średnie: 10–100 tys.", 10_000, 100_000],
   ["big", "Duże: od 100 tys.", 100_000, 0],
 ];
+const VIRAL = 3; // film obejrzało co najmniej 3 razy więcej osób, niż konto ma obserwujących
 const sizeKey = (profile: DiscoveryProfile) =>
   SIZES.find(([, , min, max]) => min === profile.min_subscribers && max === profile.max_subscribers)?.[0] ?? "all";
 
@@ -38,12 +39,7 @@ export function CompetitorSearch({ brandId, onObserved }: Props) {
   const [profile, candidates] = data;
 
   return (
-    <section className="card search">
-      <h2>Szukaj konkurencji</h2>
-      <p className="field-hint">
-        Łowca trendów przeszuka internet i znajdzie najaktywniejsze konta z największym ruchem
-        na YouTube, Instagramie, TikToku, Facebooku i LinkedInie.
-      </p>
+    <section>
       <SearchForm brandId={brandId} profile={profile}
         onDone={(saved, result) => { setData([saved, result.candidates]); setNotes(result.notes); }} />
       {notes.map((note) => <p key={note} className="notice notice-info">{note}</p>)}
@@ -92,25 +88,21 @@ function SearchForm({ brandId, profile, onDone }: FormProps) {
   }
 
   return (
-    <form onSubmit={search} noValidate>
+    <form className="card search" onSubmit={search} noValidate>
       <div className="search-row">
-        <Field label="Czego szukasz?" value={query} onChange={setQuery} maxLength={300}
-          hint="Temat albo kilka fraz po przecinku, np. parzenie kawy, latte art"
-          placeholder="np. parzenie kawy, espresso w domu" />
-        <Button type="submit" disabled={busy} className="button-large">{busy ? "Szukam…" : "Szukaj"}</Button>
+        <input type="search" aria-label="Czego szukasz? Temat albo kilka fraz po przecinku" value={query} maxLength={300}
+          onChange={(e) => setQuery(e.target.value)} placeholder="Czego szukasz? Np. parzenie kawy, espresso w domu" />
+        <Button type="submit" disabled={busy}>{busy ? "Szukam…" : "Szukaj"}</Button>
       </div>
-      {busy && <p className="notice notice-info">Łowca trendów przeszukuje internet. To potrwa do minuty.</p>}
-      <details className="more-options">
-        <summary>Więcej opcji</summary>
-        <div className="direction-grid">
-          <Select label="Kraj" value={region} onChange={setRegion} options={REGIONS} />
-          <Select label="Język treści" value={language} onChange={setLanguage} options={LANGUAGES} />
-          <Select label="Aktywność w okresie" value={period} onChange={setPeriod} options={PERIODS} />
-          <Select label="Rodzaj treści" value={format} onChange={setFormat} options={FORMATS} />
-          <Select label="Wielkość konta" value={size} onChange={setSize}
-            options={SIZES.map(([key, label]) => [key, label])} />
-        </div>
-      </details>
+      <div className="search-options">
+        <Select label="Kraj" value={region} onChange={setRegion} options={REGIONS} />
+        <Select label="Język" value={language} onChange={setLanguage} options={LANGUAGES} />
+        <Select label="Aktywność" value={period} onChange={setPeriod} options={PERIODS} />
+        <Select label="Treści" value={format} onChange={setFormat} options={FORMATS} />
+        <Select label="Wielkość konta" value={size} onChange={setSize}
+          options={SIZES.map(([key, label]) => [key, label])} />
+      </div>
+      {busy && <p className="notice notice-info">Łowca trendów przeszukuje YouTube, Instagram, TikTok, Facebook i LinkedIn. To potrwa do minuty.</p>}
       {error && <ErrorNotice message={error} />}
     </form>
   );
@@ -120,8 +112,8 @@ function Select({ label, value, onChange, options }: {
   label: string; value: string; onChange: (value: string) => void; options: [string, string][];
 }) {
   return (
-    <label className="field">
-      <span className="field-label">{label}</span>
+    <label>
+      <span>{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
@@ -138,15 +130,14 @@ type ResultsProps = {
 };
 
 function Results({ brandId, candidates, lastRun, onObserved, onChange }: ResultsProps) {
-  const { platforms } = useCatalog();
   const [platform, setPlatform] = useState("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [opened, setOpened] = useState("");
 
   if (!lastRun) return null;
   if (candidates.length === 0) {
-    return <p className="muted results-empty">Brak nowych kont. Zmień frazy albo opcje wyszukiwania.</p>;
+    return <p className="empty">Brak nowych kont. Zmień frazy albo opcje wyszukiwania.</p>;
   }
 
   const key = (c: Candidate) => `${c.platform}:${c.external_id}`;
@@ -166,67 +157,64 @@ function Results({ brandId, candidates, lastRun, onObserved, onChange }: Results
   }
 
   return (
-    <div className="results">
-      <div className="section-head">
-        <div>
-          <h3>Znalezione konta</h3>
-          <p className="field-hint">Wyszukiwanie z {formatDateTime(lastRun)}. Najaktywniejsze konta są na górze.</p>
-        </div>
-        <div className="results-tools">
-          <PlatformFilter value={platform} onChange={setPlatform} counts={countBy(candidates)} />
-          {confirming ? (
-            <span className="row">
-              Wyczyścić listę?
-              <Button variant="quiet" onClick={async () => {
-                try { await api.clearDiscovery(brandId); onChange([]); } catch (e) { setError((e as Error).message); }
-                setConfirming(false);
-              }}>Tak</Button>
-              <Button variant="quiet" onClick={() => setConfirming(false)}>Nie</Button>
-            </span>
-          ) : (
-            <Button variant="quiet" onClick={() => setConfirming(true)}>Wyczyść wyniki</Button>
-          )}
-        </div>
+    <>
+      <div className="toolbar">
+        <PlatformFilter value={platform} onChange={setPlatform} counts={countBy(candidates)} />
+        <span className="toolbar-end muted small">
+          Wyszukiwanie z {formatDateTime(lastRun)}
+          <ConfirmButton label="Wyczyść wyniki" question="Wyczyścić listę?" confirm="Tak" onConfirm={async () => {
+            try { await api.clearDiscovery(brandId); onChange([]); } catch (e) { setError((e as Error).message); }
+          }} />
+        </span>
       </div>
       {error && <ErrorNotice message={error} />}
-      <ul className="candidate-list">
-        {shown.map((candidate) => (
-          <li key={key(candidate)} className="candidate">
-            <div className="candidate-main">
-              <strong>
-                <Badge>{nameOf(platforms, candidate.platform)}</Badge>{" "}
-                <a href={candidate.url} target="_blank" rel="noreferrer">{candidate.title}</a>
-                {candidate.handle && candidate.handle !== candidate.title && <span className="muted"> {candidate.handle}</span>}
-              </strong>
-              {candidate.reason && <span>{candidate.reason}</span>}
-              <span className="candidate-facts">
-                {candidate.followers != null && <span>{formatCompact(candidate.followers)} obserwujących</span>}
-                {candidate.content_types.length > 0 && <span>{candidate.content_types.join(", ")}</span>}
-                {candidate.reach_ratio != null && candidate.reach_ratio >= 3 && (
-                  <Badge tone="ok">Viralowy film: {candidate.reach_ratio.toLocaleString("pl-PL")}× obserwujących</Badge>
+      <ul className="row-list">
+        {shown.map((candidate) => {
+          const id = key(candidate);
+          const open = opened === id;
+          return (
+            <li key={id} className="candidate">
+              <AccountAvatar brandId={brandId} kind="candidate" account={candidate} name={candidate.title} />
+              <div className="row-main">
+                <span>
+                  <a href={candidate.url} target="_blank" rel="noreferrer">{candidate.title}</a>
+                  {candidate.handle && candidate.handle !== candidate.title && <span className="muted small"> {candidate.handle}</span>}
+                </span>
+                {candidate.reason && <span className={`muted small${open ? "" : " clamp-1"}`}>{candidate.reason}</span>}
+                {open && (
+                  <span className="muted small">
+                    {candidate.content_types.length > 0 && <>Treści: {candidate.content_types.join(", ")}. </>}
+                    {candidate.best_content_url && (
+                      <>Najlepszy materiał: <a href={candidate.best_content_url} target="_blank" rel="noreferrer">
+                        {candidate.best_content_title || "otwórz"}</a>
+                        {candidate.best_content_views !== null && `, ${formatCompact(candidate.best_content_views)} wyświetleń`}</>
+                    )}
+                  </span>
                 )}
-                {candidate.best_content_url && (
-                  <a href={candidate.best_content_url} target="_blank" rel="noreferrer">
-                    {candidate.best_content_title || "Najpopularniejszy materiał"}
-                    {candidate.best_content_views != null && ` (${formatNumber(candidate.best_content_views)} wyświetleń)`}
-                  </a>
+              </div>
+              <span className="candidate-number">
+                {candidate.followers !== null && <><strong>{formatCompact(candidate.followers)}</strong><span className="muted small">obserwujących</span></>}
+              </span>
+              <span className="candidate-viral">
+                {candidate.reach_ratio !== null && candidate.reach_ratio >= VIRAL && (
+                  <Badge tone="ok">Viral {candidate.reach_ratio.toLocaleString("pl-PL")}×</Badge>
                 )}
               </span>
-            </div>
-            <div className="candidate-actions">
-              <Button variant="secondary" disabled={busy === key(candidate)}
-                onClick={() => act(candidate, async () =>
-                  onObserved(await api.addChannel(brandId, candidate.url, "competitor", candidate.platform)))}>
-                {busy === key(candidate) ? "Dodaję…" : "Obserwuj"}
-              </Button>
-              <Button variant="quiet" disabled={busy === key(candidate)}
-                onClick={() => act(candidate, () => api.dismissCandidate(brandId, candidate.platform, candidate.external_id))}>
-                Pomiń
-              </Button>
-            </div>
-          </li>
-        ))}
+              <span className="row-actions">
+                <Button variant="secondary" disabled={busy === id}
+                  onClick={() => act(candidate, async () =>
+                    onObserved(await api.addChannel(brandId, candidate.url, "competitor", candidate.platform)))}>
+                  {busy === id ? "Dodaję…" : "Obserwuj"}
+                </Button>
+                <IconButton icon="close" label={`Pomiń ${candidate.title}`} disabled={busy === id}
+                  onClick={() => act(candidate, () => api.dismissCandidate(brandId, candidate.platform, candidate.external_id))} />
+                <IconButton icon="down" label={open ? "Zwiń" : "Pokaż więcej"} aria-expanded={open} className={open ? "turned" : ""}
+                  onClick={() => setOpened(open ? "" : id)} />
+              </span>
+            </li>
+          );
+        })}
       </ul>
-    </div>
+    </>
   );
 }

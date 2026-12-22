@@ -187,6 +187,10 @@ COLLABORATION = {
 # Sposób pracy dotyczy autorów szkiców w Produkcji; pozostali agenci pracują pojedynczo.
 COLLABORATIVE = frozenset({"scriptwriter", "copywriter"})
 
+# Własny agent marki ma jedno z dwóch miejsc w pracy nad szkicem, więc zawsze coś robi.
+OWN_TASKS = {"check": "control", "author": "concept"}
+OWN_PREFIX = "wlasny-"
+
 MODEL_CHOICES = {
     "auto": "Automatycznie",
     "claude": "Claude",

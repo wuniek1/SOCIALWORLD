@@ -1,5 +1,7 @@
 """Punkt wejścia: składa API i serwuje zbudowany interfejs."""
 
+import asyncio
+
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -9,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from studio import __version__
 from studio.api import (
     audience,
+    avatars,
     branding,
     brands,
     catalog,
@@ -46,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     engine = make_engine(settings.database_url)
     app.state.engine = engine
+    app.state.stopping = asyncio.Event()  # zamykanie Studia kończy otwarte strumienie zmian
     app.state.get_session = session_factory(engine)
     app.state.secret_box = SecretBox(settings.secret_key_file)
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
@@ -55,7 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(Guard, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
+    routers = (audience, avatars, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
     for module in routers:
         app.include_router(module.router)
 
@@ -81,4 +85,5 @@ def _serve_frontend(app: FastAPI, settings: Settings) -> None:
     def spa(path: str) -> FileResponse:
         if path.startswith("api/"):
             raise HTTPException(404, "Nie ma takiego adresu API.")
-        return FileResponse(index)
+        # Bez pamięci przeglądarki: po aktualizacji od razu widać nową wersję, a bez serwera nie otwiera się stary ekran.
+        return FileResponse(index, headers={"Cache-Control": "no-store"})

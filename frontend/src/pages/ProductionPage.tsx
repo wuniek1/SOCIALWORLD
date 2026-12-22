@@ -2,9 +2,9 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import type { BrandContext } from "../components/Layout";
 import { MediaLibrary } from "../components/MediaLibrary";
 import { ProjectsPanel } from "../components/ProjectsPanel";
-import { PageHeader } from "../components/ui";
+import { PageHeader, Tabs } from "../components/ui";
 
-const TABS: [string, string][] = [["projekty", "Projekty"], ["materialy", "Materiały"]];
+const TABS = [["projekty", "Projekty"], ["materialy", "Materiały"]] as const;
 
 export function ProductionPage() {
   const { brand, reload } = useOutletContext<BrandContext>();
@@ -15,14 +15,7 @@ export function ProductionPage() {
   return (
     <>
       <PageHeader kicker="04 · Produkcja" title={step.name} lead={step.summary} />
-      <div className="tabs" role="tablist" aria-label="Produkcja">
-        {TABS.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} className={`tab ${view === key ? "tab-active" : ""}`}
-            onClick={() => setParams({ widok: key })}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Produkcja" tabs={TABS} value={view} onChange={(key) => setParams({ widok: key })} />
       {view === "materialy" ? <MediaLibrary brandId={brand.id} /> : <ProjectsPanel brand={brand} onBrandChange={reload} />}
     </>
   );

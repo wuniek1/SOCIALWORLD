@@ -107,8 +107,8 @@ def from_candidates(session: Session, brand_id: str, candidate_ids: list[int]) -
         if candidate is None or candidate.brand_id != brand_id or (candidate.url and candidate.url in known):
             continue
         session.add(Partner(brand_id=brand_id, name=candidate.title or candidate.handle, platform=candidate.platform,
-                            url=candidate.url, followers=candidate.followers, niche=", ".join(candidate.content_types),
-                            notes=candidate.reason))
+                            url=candidate.url, thumbnail_url=candidate.thumbnail_url, followers=candidate.followers,
+                            niche=", ".join(candidate.content_types), notes=candidate.reason))
         known.add(candidate.url)
         added += 1
     session.commit()

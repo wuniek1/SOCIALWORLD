@@ -11,15 +11,13 @@ from typing import Literal
 from pydantic import Field, ValidationError, field_validator
 from sqlmodel import Session, select
 
-from studio.catalog.process import PLATFORMS
+from studio.catalog.process import PLATFORM_NAMES
 from studio.models import Brand, Channel, CompetitorCandidate
 from studio.services import diagnostics, publishing, usage
 from studio.services.ai import StructuredError, Tolerant, rating, tool_schema
 from studio.services.channels import video_rows
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
-
-PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 
 RESEARCH_SEARCHES = 5  # więcej wyszukiwań dokłada głównie koszt (wyniki trafiają do zapytania), nie wnioski
 

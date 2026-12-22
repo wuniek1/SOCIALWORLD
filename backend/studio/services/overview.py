@@ -27,6 +27,7 @@ from studio.models import (
 )
 from studio.services.jobs import aware
 from studio.services.progress import brand_progress
+from studio.services.publishing import place
 
 PATHS = {"brand": "marka", "analysis": "analiza", "topics": "tematy", "production": "produkcja",
          "publishing": "publikacja"}
@@ -39,6 +40,7 @@ class Entry:
     detail: str = ""
     link: str = ""
     at: datetime | None = None
+    count: int = 1  # ile spraw kryje się pod wpisem, np. liczba nowych tematów
 
 
 @dataclass
@@ -107,7 +109,7 @@ def _waiting(session: Session, brand: Brand, board: Board, moment: datetime) -> 
             best = max(topics, key=lambda t: t.score)
             board.waiting.append(Entry("topics", "Wybierz temat",
                                        f"{len(topics)} nowych · najmocniejszy: {best.title} ({best.score}/100)",
-                                       _link(brand, "topics"), run.finished_at))
+                                       _link(brand, "topics"), run.finished_at, len(topics)))
     for item in session.exec(select(ProductionItem).where(ProductionItem.brand_id == brand.id,
                                                           ProductionItem.status == "to_approve")).all():
         board.waiting.append(Entry("production", f"Akceptuj: {item.title}", "Szkic przeszedł kontrolę",
@@ -121,10 +123,24 @@ def _waiting(session: Session, brand: Brand, board: Board, moment: datetime) -> 
                                        _link(brand, "publishing"), publication.scheduled_at))
 
 
+def _channel_errors(session: Session, brand: Brand, board: Board) -> None:
+    """Własne konta osobno, a obserwowane (może ich być tysiąc) jednym wpisem z listą do przejrzenia."""
+    broken = session.exec(select(Channel).where(Channel.brand_id == brand.id, Channel.error != "")).all()
+    watched = [channel for channel in broken if channel.role == "competitor"]
+    link = _link(brand, "analysis", "?widok=obserwowane&bledy=1")
+    if len(watched) > 1:
+        board.errors.append(Entry("analysis", f"Konta bez nowych danych: {len(watched)}",
+                                  "Sprawdź adresy albo usuń konta z listy", link, count=len(watched)))
+    for channel in broken:
+        if channel.role == "own":
+            board.errors.append(Entry("analysis", f"Moje konto {channel.handle or channel.title}", channel.error,
+                                      f"/marka/{brand.id}/konta"))
+        elif len(watched) == 1:
+            board.errors.append(Entry("analysis", f"Konto {channel.handle or channel.title}", channel.error, link))
+
+
 def _errors(session: Session, brand: Brand, board: Board) -> None:
-    for channel in session.exec(select(Channel).where(Channel.brand_id == brand.id, Channel.error != "")).all():
-        board.errors.append(Entry("analysis", f"Konto {channel.handle or channel.title}", channel.error,
-                                  _link(brand, "analysis", "?widok=obserwowane")))
+    _channel_errors(session, brand, board)
     run = session.exec(select(TopicRun).where(TopicRun.brand_id == brand.id)
                        .order_by(TopicRun.started_at.desc())).first()
     if run and run.status == "failed":
@@ -156,7 +172,7 @@ def _calendar(session: Session, brand: Brand, board: Board, monday: date) -> lis
         moment = publication.published_at if publication.status == "published" else publication.scheduled_at
         if inside(moment):
             done = " · opublikowano" if publication.status == "published" else ""
-            events.append(Event("publish", title, aware(moment), 30, f"{publication.platform}{done}",
+            events.append(Event("publish", title, aware(moment), 30, f"{place(session, publication)}{done}",
                                 _link(brand, "publishing"), None if done else publication.id))
 
     def daily(when: str, weekday: int, title: str, minutes: int, link: str) -> None:

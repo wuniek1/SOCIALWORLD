@@ -1,6 +1,7 @@
 """Przypływ i Ster: przegląd marki, strumień zmian (SSE) oraz plan Załogi z polecenia."""
 
 import asyncio
+from contextlib import suppress
 from datetime import date, datetime
 
 from fastapi import APIRouter, HTTPException, Request
@@ -42,13 +43,13 @@ def state_of(engine, brand_id: str) -> str:
 async def stream(brand_id: str, request: Request) -> StreamingResponse:
     """Wysyła „change”, gdy stan marki się zmieni. Przeglądarka wtedy wczytuje przegląd na nowo.
     Bez sesji z zależności: połączenie trwa długo, a każde sprawdzenie otwiera własną, krótką sesję."""
-    engine = request.app.state.engine
+    engine, stopping = request.app.state.engine, request.app.state.stopping
     if not await run_in_threadpool(state_of, engine, brand_id):
         raise HTTPException(404, "Nie znaleziono marki.")
 
     async def events():
         last, quiet = None, 0.0
-        while not await request.is_disconnected():
+        while not stopping.is_set() and not await request.is_disconnected():
             current = await run_in_threadpool(state_of, engine, brand_id)
             if current != last:
                 last, quiet = current, 0.0
@@ -56,7 +57,8 @@ async def stream(brand_id: str, request: Request) -> StreamingResponse:
             elif quiet >= KEEPALIVE_SECONDS:
                 quiet = 0.0
                 yield ": ping\n\n"
-            await asyncio.sleep(CHECK_SECONDS)
+            with suppress(TimeoutError):
+                await asyncio.wait_for(stopping.wait(), CHECK_SECONDS)
             quiet += CHECK_SECONDS
 
     return StreamingResponse(events(), media_type="text/event-stream",

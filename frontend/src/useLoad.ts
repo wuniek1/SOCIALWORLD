@@ -10,7 +10,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const reload = useCallback(() => {
     const call = ++latest.current;
     return load().then(
-      (value) => { if (call === latest.current) setData(value); },
+      (value) => { if (call === latest.current) { setData(value); setError(""); } },
       (e: Error) => { if (call === latest.current) setError(e.message); },
     );
   }, deps);

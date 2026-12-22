@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { nameOf, useCatalog } from "../catalog";
 import fala from "../assets/brand/fala.jpg";
 import { Button, ErrorNotice, Loading } from "../components/ui";
 import type { Welcome, WaveState } from "../types";
@@ -58,7 +57,6 @@ function NameForm({ initial, onSaved }: { initial: string; onSaved: () => void }
 
 export function Home() {
   const { data, error, reload } = useLoad(() => api.welcome(), []);
-  const catalog = useCatalog();
   const [renaming, setRenaming] = useState(false);
 
   if (error) return <ErrorNotice message={error} />;
@@ -77,7 +75,7 @@ export function Home() {
             <h1>Witaj, {data.name}.</h1>
           )}
           <p className="hero-motto">Twórz kolejną falę.</p>
-          <p className="hero-lead">{summary(data)}</p>
+          <p>{summary(data)}</p>
           <div className="row">
             <Link to="/nowa-marka" className="button button-dark">{data.brands.length ? "Dodaj markę" : "Utwórz pierwszą markę"}</Link>
             <Link to="/przenies" className="button button-secondary">Przenieś markę</Link>
@@ -95,8 +93,8 @@ export function Home() {
               <ul className="flow-list">
                 {data.waiting.map((entry) => (
                   <li key={entry.link + entry.title}>
-                    <Link to={entry.link}><strong>{entry.title}</strong></Link>
-                    <span className="muted">{entry.brand}{entry.detail ? ` · ${entry.detail}` : ""}</span>
+                    <Link to={entry.link}><strong className="clamp-2" title={entry.title}>{entry.title}</strong></Link>
+                    <span className="muted clamp-2" title={entry.detail}>{entry.brand}{entry.detail ? ` · ${entry.detail}` : ""}</span>
                   </li>
                 ))}
               </ul>
@@ -107,8 +105,8 @@ export function Home() {
               <ul className="flow-list">
                 {data.upcoming.map((event) => (
                   <li key={event.link + event.start + event.title}>
-                    <Link to={event.link}><strong>{event.title}</strong></Link>
-                    <span className="muted">{event.brand} · {nameOf(catalog.platforms, event.platform)} · {when.format(new Date(event.start))}</span>
+                    <Link to={event.link}><strong className="clamp-2" title={event.title}>{event.title}</strong></Link>
+                    <span className="muted">{event.brand} · {event.place} · {when.format(new Date(event.start))}</span>
                   </li>
                 ))}
               </ul>
@@ -121,7 +119,7 @@ export function Home() {
               <li key={brand.id}>
                 <Link to={`/marka/${brand.id}/przyplyw`} className="brand-card">
                   <span className="brand-card-head">
-                    <span className="brand-dot brand-dot-large" style={{ background: brand.color }} />
+                    <span className="brand-dot" style={{ background: brand.color }} />
                     <strong>{brand.name}</strong>
                   </span>
                   <span className="brand-card-niche">{brand.niche}</span>

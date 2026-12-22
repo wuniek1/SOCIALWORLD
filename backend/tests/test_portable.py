@@ -63,6 +63,22 @@ def test_export_and_import_restore_the_brand(client, brand):
     assert costs["Kawa Testowa (import)"] == 25
 
 
+def test_own_agent_and_other_account_move_with_the_brand(client, brand):
+    base = f"/api/brands/{brand['id']}"
+    client.post(f"{base}/team", json={"name": "Radca", "duty": "Pilnuje prawa.", "task": "check",
+                                      "instructions": "Sprawdź, czy materiał odsyła do prawnika."})
+    client.post(f"{base}/channels", json={"address": "https://blog.example.pl/kawa", "role": "own", "platform": "other",
+                                          "name": "Blog"})
+    archive = client.get(f"{base}/export?media=false").content
+    created = client.post("/api/import", files={"file": ("marka.zip", archive, "application/zip")}).json()
+    new = f"/api/brands/{created['brand_id']}"
+    agent = next(m for m in client.get(f"{new}/team").json() if m["agent_key"] == "wlasny-radca")
+    assert (agent["name"], agent["task"], agent["duty"]) == ("Radca", "check", "Pilnuje prawa.")
+    account = client.get(f"{new}/channels?role=own").json()[0]
+    assert (account["platform"], account["title"], account["external_id"]) == (
+        "other", "Blog", "https://blog.example.pl/kawa")
+
+
 def test_export_without_media_is_small(client, brand):
     fill_brand(client, brand)
     content = client.get(f"/api/brands/{brand['id']}/export").content

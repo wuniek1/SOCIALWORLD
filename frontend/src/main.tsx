@@ -50,6 +50,9 @@ createRoot(document.getElementById("root")!).render(
               <Route path="odbiorcy" element={<AudiencePage />} />
               <Route path="zespol" element={<TeamPage />} />
               <Route path="pamiec" element={<MemoryPage />} />
+              <Route path="koszty" element={<CostsPage />} />
+              <Route path="ustawienia" element={<IntegrationsPage />} />
+              <Route path="przenies" element={<TransferPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

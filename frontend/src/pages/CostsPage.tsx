@@ -32,7 +32,7 @@ export function CostsPage() {
   return (
     <>
       <PageHeader title="Koszty"
-        lead="Ile kosztuje praca agentów i pobieranie danych. Ustaw miesięczny budżet marki: po jego wyczerpaniu Studio nie uruchomi kosztownych akcji." />
+        lead="Po wyczerpaniu miesięcznego budżetu marki Studio nie uruchomi kosztownych akcji." />
       <div className="month-switch">
         <Button variant="secondary" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Poprzedni miesiąc">‹</Button>
         <strong>{monthName(month)}</strong>

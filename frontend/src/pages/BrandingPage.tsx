@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { ColorsEditor } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
-import { Button, ErrorNotice, Loading, PageHeader } from "../components/ui";
+import { Button, ErrorNotice, Field, Hint, Loading, PageHeader, Sections, type Section } from "../components/ui";
 import { useLoad } from "../useLoad";
 import type { Branding, DesignProposal, FontRole, LogoKind, StyleOption, TextCase, Tuning, Voice } from "../types";
 
@@ -13,44 +13,106 @@ const LOGO_HINTS: Record<LogoKind, string> = {
   icon: "Sam znak, do awatarów i małych miejsc.",
 };
 
+const fontName = (branding: Branding, role: FontRole) => branding.fonts.find((font) => font.role === role)?.name || "nie wybrano";
+
+function sectionsOf(branding: Branding) {
+  return [
+    { key: "przeglad", name: "Przegląd", detail: "Cała marka na jednym ekranie" },
+    { key: "logo", name: "Logo", detail: `${branding.logos.filter((logo) => logo.present).length} z ${branding.logos.length} wersji` },
+    { key: "kolory", name: "Kolory i fonty", detail: `${fontName(branding, "heading")} / ${fontName(branding, "body")}` },
+    { key: "obrazy", name: "Styl obrazów", detail: `Wzorce: ${branding.style.images.length} z ${branding.style.max_images}` },
+    { key: "grafiki", name: "Grafiki", detail: labelOf(branding.graphic_layouts, branding.graphic_layout) },
+    { key: "rolki", name: "Napisy w rolkach", detail: labelOf(branding.caption_styles, branding.caption_style) },
+    { key: "dostrojenie", name: "Dostrojenie", detail: tuningSummary(branding.tuning).length ? "Własne ustawienia" : "Domyślne" },
+    { key: "lektor", name: "Lektor", detail: branding.voice.name || "Pierwszy głos z konta" },
+  ] as const satisfies Section<string>[];
+}
+type SectionKey = ReturnType<typeof sectionsOf>[number]["key"];
+
 export function BrandingPage() {
   const { brand, reload } = useOutletContext<BrandContext>();
   const { data, setData, error } = useLoad(() => api.branding(brand.id), [brand.id]);
+  const [params, setParams] = useSearchParams();
 
   if (error) return <ErrorNotice message={error} />;
   if (!data) return <Loading />;
+  const sections = sectionsOf(data);
+  const current = sections.find((section) => section.key === params.get("sekcja"))?.key ?? "przeglad";
+  const open = (key: SectionKey) => setParams({ sekcja: key });
+  const props = { brandId: brand.id, branding: data, onChange: setData };
 
   return (
     <>
-      <PageHeader title="Branding"
-        lead="Logo, kolory i fonty marki. Agenci dostają kolory i fonty razem z Brand DNA, a logo trafia na raporty PDF i do produkcji." />
-      <section>
-        <h2 className="section-title">Logo</h2>
-        <div className="logo-grid">
-          {data.logos.map((logo) => (
-            <LogoCard key={logo.kind} brandId={brand.id} kind={logo.kind} label={logo.label} present={logo.present}
-              onChange={setData} />
-          ))}
-        </div>
-      </section>
-      <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />
-      <DesignProposalPanel brandId={brand.id} branding={data} onChange={setData} />
-      <GraphicLayouts brandId={brand.id} branding={data} onChange={setData} />
-      <MotionStyles brandId={brand.id} branding={data} onChange={setData} />
-      <CaptionStyles brandId={brand.id} branding={data} onChange={setData} />
-      <TuningForm key={JSON.stringify(data.tuning)} brandId={brand.id} tuning={data.tuning} onChange={setData} />
-      <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data} onSaved={async (next) => { setData(next); await reload(); }} />
-      <section>
-        <h2 className="section-title">Własne pliki fontów</h2>
-        <p className="muted">Masz font, którego nie ma na liście? Wgraj plik TTF albo OTF. Zastąpi wybór z listy.</p>
-        <div className="font-files">
-          {data.fonts.map((font) => (
-            <FontFile key={font.role} brandId={brand.id} role={font.role} label={font.label}
-              name={font.own_file ? font.name : ""} onChange={setData} />
-          ))}
-        </div>
-      </section>
-      <VoicePicker brandId={brand.id} current={data.voice} onChange={setData} />
+      <PageHeader title="Branding" lead="Logo, kolory, fonty i styl. Każdy materiał marki korzysta z tych ustawień." />
+      <Sections label="Ustawienia brandingu" sections={[...sections]} value={current} onChange={open}>
+        {current === "przeglad" && <BrandBoard {...props} onOpen={open} />}
+        {current === "logo" && (
+          <div className="logo-grid">
+            {data.logos.map((logo) => (
+              <LogoCard key={logo.kind} brandId={brand.id} kind={logo.kind} label={logo.label} present={logo.present}
+                onChange={setData} />
+            ))}
+          </div>
+        )}
+        {current === "kolory" && (
+          <>
+            <StyleForm key={data.fonts.map((font) => font.own_file).join()} brandId={brand.id} branding={data}
+              onSaved={async (next) => { setData(next); await reload(); }} />
+            <section className="card">
+              <div className="title-row">
+                <h2>Własne pliki fontów</h2>
+                <Hint><p>Masz font, którego nie ma na liście? Wgraj plik TTF albo OTF. Zastąpi wybór z listy.</p></Hint>
+              </div>
+              {data.fonts.map((font) => (
+                <FontFile key={font.role} brandId={brand.id} role={font.role} label={font.label}
+                  name={font.own_file ? font.name : ""} onChange={setData} />
+              ))}
+            </section>
+          </>
+        )}
+        {current === "obrazy" && <VisualStyle brandId={brand.id} style={data.style} onChange={setData} />}
+        {current === "grafiki" && <><GraphicLayouts {...props} /><MotionStyles {...props} /></>}
+        {current === "rolki" && <CaptionStyles {...props} />}
+        {current === "dostrojenie" && (
+          <TuningForm key={JSON.stringify(data.tuning)} {...props} />
+        )}
+        {current === "lektor" && <VoicePicker brandId={brand.id} current={data.voice} onChange={setData} />}
+      </Sections>
+    </>
+  );
+}
+
+/** Tablica marki: wszystkie ustawienia obok siebie, tak jak zobaczy je odbiorca. Kliknięcie otwiera sekcję. */
+function BrandBoard({ brandId, branding, onChange, onOpen }: ChoiceProps & { onOpen: (key: SectionKey) => void }) {
+  const [version] = useState(Date.now);
+  const logo = branding.logos.find((item) => item.present);
+  const tile = (key: SectionKey, label: string, children: ReactNode, className = "") => (
+    <button type="button" className={`tile board-tile ${className}`} onClick={() => onOpen(key)}>
+      <span className="board-visual">{children}</span>
+      <span className="board-label"><strong>{label}</strong><span className="muted small">Zmień</span></span>
+    </button>
+  );
+  return (
+    <>
+      <DesignProposalPanel brandId={brandId} branding={branding} onChange={onChange} />
+      <div className="brand-board">
+        {tile("logo", "Logo", logo
+          ? <img src={api.logoUrl(brandId, logo.kind, version)} alt="Logo marki" />
+          : <span className="muted">Wgraj logo</span>)}
+        {tile("kolory", "Kolory", ["primary", "secondary", "accent"].map((key) => (
+          <span key={key} className="board-color" style={{ background: branding.colors[key] }} />
+        )), "board-colors")}
+        {tile("kolory", "Fonty", (
+          <span className="board-fonts"><strong>Aa</strong><span>{fontName(branding, "heading")}</span><span className="muted">{fontName(branding, "body")}</span></span>
+        ))}
+        {tile("grafiki", `Grafiki: ${labelOf(branding.graphic_layouts, branding.graphic_layout)}`,
+          <img src={api.layoutPreviewUrl(brandId, branding.graphic_layout, previewVersion(branding))} alt="Podgląd grafiki" />)}
+        {tile("rolki", `Napisy: ${labelOf(branding.caption_styles, branding.caption_style)}`,
+          <img src={api.captionPreviewUrl(brandId, branding.caption_style, previewVersion(branding))} alt="Podgląd napisów" />)}
+        {tile("obrazy", "Styl obrazów", branding.style.images.length
+          ? branding.style.images.slice(0, 4).map((name) => <img key={name} src={api.styleImageUrl(brandId, name)} alt="" />)
+          : <span className="muted">Dodaj 3–{branding.style.max_images} wzorców</span>, "board-images")}
+      </div>
     </>
   );
 }
@@ -136,19 +198,21 @@ function StyleForm({ brandId, branding, onSaved }: StyleProps) {
   };
 
   return (
-    <form onSubmit={save}>
-      <h2 className="section-title">Kolory</h2>
+    <form className="card" onSubmit={save}>
+      <h2>Kolory</h2>
       <ColorsEditor colors={colors} onChange={(key, color) => {
         setColors((current) => ({ ...current, [key]: color }));
         setMessage({ text: "", error: false });
       }} />
-      <h2 className="section-title">Fonty</h2>
-      <p className="muted">Darmowe fonty z polskimi znakami. Agenci użyją ich w projektach grafik i miniatur.</p>
+      <div className="title-row">
+        <h2>Fonty</h2>
+        <Hint><p>Darmowe fonty z polskimi znakami. Agenci użyją ich w projektach grafik i miniatur.</p></Hint>
+      </div>
       <div className="font-grid">
         {select("heading", heading, setHeading)}
         {select("body", body, setBody)}
       </div>
-      <div className="row save-row">
+      <div className="row">
         <Button type="submit" disabled={busy}>{busy ? "Zapisuję…" : "Zapisz kolory i fonty"}</Button>
         {message.text && <span className={message.error ? "status-error" : "status-ok"} role="status">{message.text}</span>}
       </div>
@@ -177,9 +241,9 @@ function FontFile({ brandId, role, label, name, onChange }: FontProps) {
   }
 
   return (
-    <div className="card font-file">
-      <h3>{label}</h3>
-      <p>{name || <span className="muted">Font z listy</span>}</p>
+    <div className="font-file">
+      <strong>{label}</strong>
+      <span className={name ? "" : "muted"}>{name || "Font z listy"}</span>
       <input ref={input} type="file" accept=".ttf,.otf" hidden
         onChange={(e) => { const file = e.target.files?.[0]; if (file) run(() => api.uploadFont(brandId, role, file)); }} />
       <div className="row">
@@ -218,12 +282,11 @@ function VoicePicker({ brandId, current, onChange }: {
   }
 
   return (
-    <section>
-      <h2 className="section-title">Głos lektora</h2>
-      <p className="muted">
-        Lektor rolek z ElevenLabs. Bez wyboru Studio użyje pierwszego głosu z Twojego konta.
-        Obecnie: <strong>{current.name || "pierwszy głos z konta"}</strong>.
-      </p>
+    <section className="card">
+      <div className="title-row">
+        <h2>Lektor: {current.name || "pierwszy głos z konta"}</h2>
+        <Hint><p>Lektor rolek z ElevenLabs. Bez wyboru Studio użyje pierwszego głosu z Twojego konta.</p></Hint>
+      </div>
       {voices === null ? (
         <Button variant="secondary" disabled={busy} onClick={() => run(async () => setVoices(await api.voices(brandId)))}>
           {busy ? "Wczytuję…" : "Wybierz głos z ElevenLabs"}
@@ -272,19 +335,18 @@ function VisualStyle({ brandId, style, onChange }: {
   }
 
   return (
-    <section>
-      <h2 className="section-title">Styl wizualny</h2>
-      <p className="muted">
-        Wzorce i opis stylu prowadzą wszystkie obrazy marki: tła grafik i kadry, od których zaczyna się każda scena
-        wideo. Wgraj 3–{style.max_images} obrazów, które wyglądają jak Twoja marka (zdjęcia, kadry, moodboard).
-        Generator bierze z nich światło, kolory i nastrój, a nie treść. Liczą się pierwsze 4.
-      </p>
-      <form className="card style-note" onSubmit={(e) => { e.preventDefault(); run(() => api.saveStyleNote(brandId, note)); }}>
-        <label className="field">
-          <span className="field-label">Opis stylu</span>
-          <textarea value={note} maxLength={1500} rows={3} onChange={(e) => setNote(e.target.value)}
-            placeholder="np. Naturalne, ciepłe światło dzienne, ziarno filmu 35 mm, kadry z bliska, dużo przestrzeni. Bez neonów, bez stockowych uśmiechów." />
-        </label>
+    <section className="card">
+      <div className="title-row">
+        <h2>Styl obrazów</h2>
+        <Hint>
+          <p>Wzorce i opis stylu prowadzą wszystkie obrazy marki: tła grafik i kadry, od których zaczyna się każda scena
+            wideo. Wgraj 3–{style.max_images} obrazów, które wyglądają jak Twoja marka (zdjęcia, kadry, moodboard).
+            Generator bierze z nich światło, kolory i nastrój, a nie treść. Liczą się pierwsze 4.</p>
+        </Hint>
+      </div>
+      <form className="style-note" onSubmit={(e) => { e.preventDefault(); run(() => api.saveStyleNote(brandId, note)); }}>
+        <Field label="Opis stylu" multiline value={note} maxLength={1500} onChange={setNote}
+          placeholder="np. Naturalne, ciepłe światło dzienne, ziarno filmu 35 mm, kadry z bliska, dużo przestrzeni. Bez neonów, bez stockowych uśmiechów." />
         <Button type="submit" variant="secondary" disabled={busy || note.trim() === style.note}>Zapisz opis</Button>
       </form>
       <ul className="style-gallery">
@@ -329,18 +391,17 @@ function StyleChoice({ title, lead, options, current, preview, save, onChange, w
   }
 
   return (
-    <section>
-      <h2 className="section-title">{title}</h2>
-      <p className="muted">{lead}</p>
+    <section className="card">
+      <div className="title-row"><h2>{title}</h2><Hint><p>{lead}</p></Hint></div>
       <div className={`style-choices${wide ? " style-choices-wide" : ""}`} role="radiogroup" aria-label={title}>
         {options.map((option) => {
           const on = option.key === current;
           return (
             <button key={option.key} type="button" role="radio" aria-checked={on}
-              className={`card style-choice${on ? " style-choice-on" : ""}`} onClick={() => choose(option.key)}>
+              className={`style-choice${on ? " style-choice-on" : ""}`} onClick={() => choose(option.key)}>
               {preview && <img src={preview(option.key)} alt={`Podgląd: ${option.label}`} />}
               <strong>{option.label}{on && " ✓"}</strong>
-              <span className="muted">{option.description}</span>
+              <span className="muted small">{option.description}</span>
             </button>
           );
         })}
@@ -428,14 +489,11 @@ function DesignProposalPanel({ brandId, branding, onChange }: ChoiceProps) {
   }
 
   return (
-    <section className="card design-proposal">
+    <section className="card">
       <div className="section-head">
         <div>
-          <h2>Styl dopasowany do marki</h2>
-          <p className="muted">
-            Grafik zaproponuje układ grafik, napisy, animację i dostrojenie na podstawie Brand DNA, kolorów i opisu
-            stylu. Nic się nie zmieni, dopóki nie zatwierdzisz. Kilka centów za propozycję.
-          </p>
+          <strong>Styl dopasowany do marki</strong>
+          <p className="muted small">Grafik zaproponuje układ, napisy i animację. Ty zatwierdzasz. Koszt: kilka centów.</p>
         </div>
         {!proposal && (
           <Button variant="secondary" disabled={busy} onClick={() => run(async () => setProposal(await api.proposeDesign(brandId)))}>
@@ -467,7 +525,8 @@ function DesignProposalPanel({ brandId, branding, onChange }: ChoiceProps) {
   );
 }
 
-function TuningForm({ brandId, tuning, onChange }: { brandId: string; tuning: Tuning; onChange: (b: Branding) => void }) {
+function TuningForm({ brandId, branding, onChange }: ChoiceProps) {
+  const tuning = branding.tuning;
   const [draft, setDraft] = useState(tuning);
   const [error, setError] = useState("");
   const changed = JSON.stringify(draft) !== JSON.stringify(tuning);
@@ -499,37 +558,48 @@ function TuningForm({ brandId, tuning, onChange }: { brandId: string; tuning: Tu
   );
 
   return (
-    <section className="card tuning">
-      <h2>Dostrojenie stylu</h2>
-      <p className="muted">
-        Drobne zmiany wybranych stylów, wspólne dla wszystkich materiałów marki. Podglądy powyżej pokazują efekt
-        po zapisaniu. W gotowych materiałach: „Zastosuj układ marki”, „Zmontuj ponownie” albo „Animuj ponownie”.
-      </p>
-      <div className="tuning-grid">
-        {slider("text_scale", 0.8, 1.3)}
-        {caseSelect("headline_case")}
-        {slider("shade", 0.5, 1.4)}
-        {slider("caption_scale", 0.8, 1.3)}
-        {caseSelect("caption_case")}
-        {slider("motion_speed", 0.6, 1.6)}
+    <section className="card">
+      <div className="title-row">
+        <h2>Dostrojenie stylu</h2>
+        <Hint>
+          <p>Drobne zmiany wybranych stylów, wspólne dla wszystkich materiałów marki. W gotowych materiałach użyj
+            „Zastosuj układ marki”, „Zmontuj ponownie” albo „Animuj ponownie”.</p>
+        </Hint>
       </div>
-      <div className="tuning-toggles">
-        {(["screen_text", "punch_cuts"] as const).map((key) => (
-          <label key={key} className="checkbox">
-            <input type="checkbox" checked={draft[key]} onChange={(e) => set({ [key]: e.target.checked })} />
-            {TUNING_LABELS[key]}
-          </label>
-        ))}
-        <p className="field-hint">
-          Tekst na ekranie: hasło każdej sceny u góry kadru, a w pierwszej scenie większy hak z akcentem marki.
-          Cięcia: sceny dłuższe niż ok. 2,5 s co ok. 1,8 s przeskakują na przybliżony kadr, bez nowych klipów.
-        </p>
+      <div className="tuning-layout">
+        <div>
+          <div className="tuning-grid">
+            {slider("text_scale", 0.8, 1.3)}
+            {caseSelect("headline_case")}
+            {slider("shade", 0.5, 1.4)}
+            {slider("caption_scale", 0.8, 1.3)}
+            {caseSelect("caption_case")}
+            {slider("motion_speed", 0.6, 1.6)}
+          </div>
+          <div className="tuning-toggles">
+            {(["screen_text", "punch_cuts"] as const).map((key) => (
+              <label key={key} className="checkbox">
+                <input type="checkbox" checked={draft[key]} onChange={(e) => set({ [key]: e.target.checked })} />
+                {TUNING_LABELS[key]}
+              </label>
+            ))}
+            <Hint>
+              <p>Tekst na ekranie: hasło każdej sceny u góry kadru, a w pierwszej scenie większy hak z akcentem marki.
+                Cięcia: sceny dłuższe niż ok. 2,5 s co ok. 1,8 s przeskakują na przybliżony kadr, bez nowych klipów.</p>
+            </Hint>
+          </div>
+          <div className="row">
+            <Button disabled={!changed} onClick={() => save(draft)}>Zapisz dostrojenie</Button>
+            <Button variant="quiet" onClick={() => { setDraft(DEFAULT_TUNING); save(DEFAULT_TUNING); }}>Przywróć domyślne</Button>
+          </div>
+          {error && <ErrorNotice message={error} />}
+        </div>
+        <figure className="tuning-preview">
+          <img src={api.layoutPreviewUrl(brandId, branding.graphic_layout, previewVersion(branding))} alt="Podgląd grafiki po zapisaniu" />
+          <img src={api.captionPreviewUrl(brandId, branding.caption_style, previewVersion(branding))} alt="Podgląd napisów po zapisaniu" />
+          <figcaption className="muted small">Podgląd zapisanych ustawień</figcaption>
+        </figure>
       </div>
-      <div className="row">
-        <Button disabled={!changed} onClick={() => save(draft)}>Zapisz dostrojenie</Button>
-        <Button variant="quiet" onClick={() => { setDraft(DEFAULT_TUNING); save(DEFAULT_TUNING); }}>Przywróć domyślne</Button>
-      </div>
-      {error && <ErrorNotice message={error} />}
     </section>
   );
 }
@@ -565,7 +635,7 @@ function VoiceSettingsForm({ brandId, voice, onChange }: {
   }
 
   return (
-    <div className="card voice-settings">
+    <div className="voice-settings">
       <h3>Charakter lektora</h3>
       <div className="row">
         {voice.presets.map((p) => (
@@ -582,7 +652,7 @@ function VoiceSettingsForm({ brandId, voice, onChange }: {
             <span className="field-label">{slider.label}: {draft[slider.key].toFixed(2).replace(".", ",")}</span>
             <input type="range" min={slider.min} max={slider.max} step={0.01} value={draft[slider.key]}
               onChange={(e) => setDraft({ ...draft, [slider.key]: Number(e.target.value) })} />
-            <span className="field-hint">{slider.hint}</span>
+            <span className="muted small">{slider.hint}</span>
           </label>
         ))}
       </div>
@@ -601,7 +671,7 @@ function VoiceSettingsForm({ brandId, voice, onChange }: {
         </Button>
       </div>
       {sample && <audio controls autoPlay src={sample} />}
-      <p className="field-hint">
+      <p className="muted small">
         Próbka to jedno zdanie (kilkadziesiąt znaków lektora ElevenLabs, ułamek centa). Ustawienia działają przy
         następnym nagraniu: w gotowej rolce kliknij „Nowy lektor”.
       </p>

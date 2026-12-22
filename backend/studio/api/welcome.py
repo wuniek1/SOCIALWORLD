@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 from studio.api.deps import SessionDep
 from studio.models import Brand, ProductionItem, Profile, Publication
 from studio.services.overview import brand_overview, week_start
+from studio.services.publishing import place
 
 router = APIRouter(prefix="/api", tags=["welcome"])
 LIMIT = 6
@@ -54,6 +55,6 @@ def welcome(session: SessionDep) -> dict:
         .where(Publication.status == "planned", Publication.scheduled_at >= moment)
         .order_by(Publication.scheduled_at).limit(LIMIT)
     ).all()
-    upcoming = [{"brand_id": p.brand_id, "brand": brand, "title": title, "platform": p.platform, "start": p.scheduled_at,
-                 "link": f"/marka/{p.brand_id}/przyplyw"} for p, title, brand in upcoming]
+    upcoming = [{"brand_id": p.brand_id, "brand": brand, "title": title, "place": place(session, p),
+                 "start": p.scheduled_at, "link": f"/marka/{p.brand_id}/przyplyw"} for p, title, brand in upcoming]
     return {"name": _profile(session).name, "brands": brands, "waiting": waiting[:LIMIT], "upcoming": upcoming[:LIMIT]}

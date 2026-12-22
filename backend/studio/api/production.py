@@ -13,6 +13,7 @@ from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
 from studio.services import graphics, production, publishing, video, visual_review
 from studio.services.jobs import JobError
+from studio.services.prompts import agent_of, member_of
 
 router = APIRouter(prefix="/api/brands/{brand_id}/production", tags=["production"])
 FORMAT_KEYS = {option.key for option in FORMATS}
@@ -26,6 +27,7 @@ class ProjectIn(BaseModel):
     platform: str
     topic_id: int | None = None
     segment_id: int | None = None  # dla kogo: segment odbiorców marki
+    author: str = Field(default="", max_length=60)  # własny agent marki; puste: autora wybiera Studio
 
     @field_validator("format")
     @classmethod
@@ -71,7 +73,8 @@ def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
 
 
 def _with_images(session: SessionDep, item: ProductionItem) -> dict:
-    return {**item.model_dump(), "images": graphics.images_of(session, item.id),
+    author = agent_of(member_of(session, item.brand_id, item.author), item.author).name
+    return {**item.model_dump(), "author_name": author, "images": graphics.images_of(session, item.id),
             "video": video.view(video.video_of(session, item.id)),
             "reviews": {kind: visual_review.view(session, item, kind) for kind in visual_review.KINDS}}
 
@@ -113,7 +116,7 @@ def create(data: ProjectIn, brand: BrandDep, session: SessionDep, request: Reque
             raise HTTPException(404, "Nie ma takiego tematu.")
     try:
         item = production.create(request.app.state.jobs, brand.id, data.title.strip(), data.brief.strip(),
-                                 data.format, data.platform, data.topic_id, data.segment_id)
+                                 data.format, data.platform, data.topic_id, data.segment_id, data.author)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
     return session.get(ProductionItem, item.id)

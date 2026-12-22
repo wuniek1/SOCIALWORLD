@@ -12,7 +12,7 @@ from pathlib import Path
 from pydantic import Field
 from sqlmodel import Session, col, select
 
-from studio.catalog.process import PLATFORMS
+from studio.catalog.process import OTHER_PLATFORM, PLATFORM_NAMES
 from studio.models import Brand, Channel, ProductionItem, Publication, Video, now
 from studio.services import channels, costs, graphics, notifications, usage, video
 from studio.services.ai import StructuredError, Tolerant, tool_schema
@@ -20,7 +20,6 @@ from studio.services.jobs import JobContext, aware
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
 
-PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 AI_LABEL = ("Materiał powstał z pomocą AI: jeśli serwis ma oznaczenie treści wygenerowanej przez AI "
             "albo współpracy reklamowej, włącz je przy publikacji.")
 
@@ -38,6 +37,15 @@ def own_accounts(session: Session, brand_id: str, platform: str) -> list[Channel
     return [c for c in channels.channels_of(session, brand_id, platform) if c.role == "own"]
 
 
+def place(session: Session, publication: Publication) -> str:
+    """Gdzie idzie materiał: serwis, a gdy wybrano konto, także jego nazwa."""
+    account = session.get(Channel, publication.channel_id) if publication.channel_id else None
+    name = PLATFORM_NAMES.get(publication.platform, publication.platform)
+    if account is None:
+        return name
+    return account.title if account.platform == OTHER_PLATFORM else f"{name}, {account.title or account.handle}"
+
+
 def schedule(session: Session, brand_id: str, item: ProductionItem, platform: str, scheduled_at: datetime,
              channel_id: int | None) -> Publication:
     if item.brand_id != brand_id or item.status != "approved":
@@ -46,6 +54,8 @@ def schedule(session: Session, brand_id: str, item: ProductionItem, platform: st
         raise PublishingError("Nieznany serwis.")
     if channel_id is not None and channel_id not in {c.id for c in own_accounts(session, brand_id, platform)}:
         raise PublishingError("To nie jest Twoje konto w tym serwisie.")
+    if platform == OTHER_PLATFORM and channel_id is None:
+        raise PublishingError("Wybierz konto, na które idzie materiał.")
     publication = Publication(brand_id=brand_id, item_id=item.id, platform=platform, channel_id=channel_id,
                               scheduled_at=scheduled_at)
     session.add(publication)
@@ -87,7 +97,7 @@ def check_due(context: JobContext, moment: datetime) -> None:
             item = session.get(ProductionItem, publication.item_id)
             notifications.notify(session, publication.brand_id, "publishing",
                                  f"Czas na publikację: {item.title}",
-                                 f"{PLATFORM_NAMES.get(publication.platform, publication.platform)}: pobierz pakiet "
+                                 f"{place(session, publication)}: pobierz pakiet "
                                  "i opublikuj, a potem wklej adres posta.",
                                  f"/marka/{publication.brand_id}/publikacja")
             publication.reminded = True
@@ -156,7 +166,7 @@ def results(session: Session, brand_id: str) -> list[dict]:
             dict(publication.metrics)
         rows.append({
             "id": publication.id, "item_id": item.id, "title": item.title, "format": item.format,
-            "platform": publication.platform, "post_url": publication.post_url,
+            "platform": publication.platform, "place": place(session, publication), "post_url": publication.post_url,
             "published_at": publication.published_at, "source": "account" if stats else "manual",
             "metrics": metrics, "vs_median": stats["vs_median"] if stats else None,
             "engagement": stats["engagement"] if stats else None, "hook": item.content.get("hook", ""),
@@ -181,7 +191,7 @@ def insights(session: Session, brand: Brand, analyst: Brain) -> list[str]:
     if len(data) < 2:
         raise PublishingError("Wnioski mają sens od 2 opublikowanych materiałów z wynikami.")
     costs.ensure_budget(session, brand.id)
-    lines = [f"- {row['title']} ({row['format']}, {PLATFORM_NAMES.get(row['platform'], row['platform'])}): "
+    lines = [f"- {row['title']} ({row['format']}, {row['place']}): "
              f"hak „{row['hook']}”; wyniki {row['metrics']}; względem mediany konta {row['vs_median'] or 'brak'}"
              for row in data]
     prompt = ("Przeanalizuj wyniki opublikowanych materiałów marki i wypisz 3–5 konkretnych wniosków dla zespołu "
@@ -202,6 +212,7 @@ def view(session: Session, publication: Publication) -> dict:
     item = session.get(ProductionItem, publication.item_id)
     overdue = publication.status == "planned" and aware(publication.scheduled_at) <= now()
     return {**publication.model_dump(), "title": item.title, "format": item.format, "overdue": overdue,
+            "place": place(session, publication),
             "caption": caption_text(item)}
 
 
