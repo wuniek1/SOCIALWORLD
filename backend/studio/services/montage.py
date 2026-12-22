@@ -3,6 +3,7 @@
 ffmpeg pochodzi z pakietu imageio-ffmpeg, więc działa bez osobnej instalacji (także na Windows).
 """
 
+import re
 import subprocess
 from dataclasses import dataclass, replace
 from itertools import zip_longest
@@ -37,6 +38,18 @@ class Shot:
     path: Path
     still: bool  # zdjęcie albo grafika: obraz stoi przez cały czas ujęcia
     duration: float
+    start: float = 0.0  # od której sekundy pliku
+    steady: bool = False  # bez cięć z przybliżeniem: ktoś mówi do widza
+
+
+@dataclass(frozen=True)
+class Sound:
+    """Kawałek ścieżki mowy: fragment pliku dopełniony ciszą do length. Bez pliku sama cisza."""
+
+    path: Path | None
+    start: float
+    end: float
+    length: float
 
 
 @dataclass(frozen=True)
@@ -277,6 +290,38 @@ def silence(out: Path, seconds: float) -> None:
         raise MontageError("Nie udało się przygotować rolki bez lektora.", result.stderr[-2000:])
 
 
+def probe(path: Path) -> tuple[float, bool]:
+    """Długość nagrania w sekundach i to, czy ma dźwięk."""
+    info = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60, check=False).stderr
+    found = re.search(r"Duration: (\d+):(\d+):([\d.]+)", info)
+    if not found:
+        raise MontageError("Nie da się odczytać długości tego nagrania. Zapisz je jako MP4 i wgraj ponownie.", info[-2000:])
+    hours, minutes, seconds = found.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds), re.search(r"Stream #.*Audio:", info) is not None
+
+
+def soundtrack(parts: list[Sound], out: Path) -> None:
+    """Jedna ścieżka mowy z lektora i własnych nagrań, z wyrównaną głośnością każdego kawałka."""
+    inputs: list[str] = []
+    filters: list[str] = []
+    for index, part in enumerate(parts):
+        if part.path and part.end > part.start:
+            inputs += ["-ss", f"{part.start:.3f}", "-t", f"{part.end - part.start:.3f}", "-i", str(part.path)]
+            level = f"loudnorm=I={TARGET_LOUDNESS}:TP=-1.5:LRA=11,"
+        else:
+            inputs += ["-f", "lavfi", "-t", "0.1", "-i", "anullsrc=r=48000:cl=mono"]
+            level = ""
+        filters.append(f"[{index}:a:0]{level}aresample=48000,aformat=channel_layouts=mono,apad,"
+                       f"atrim=duration={part.length:.3f},asetpts=PTS-STARTPTS[a{index}]")
+    filters.append("".join(f"[a{index}]" for index in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1[out]")
+    result = subprocess.run([ffmpeg(), "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
+                             "-map", "[out]", str(out)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            timeout=600, check=False)
+    if result.returncode != 0:
+        raise MontageError("Nie udało się połączyć lektora z dźwiękiem nagrania.", result.stderr[-4000:])
+
+
 def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],
              caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "",
              panel: str = "", style: CaptionStyle = CAPTION_STYLES[DEFAULT_CAPTION_STYLE],
@@ -291,8 +336,8 @@ def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path 
         if shot.still:
             inputs += ["-loop", "1", "-t", f"{shot.duration:.3f}", "-i", str(shot.path)]
         else:
-            inputs += ["-i", str(shot.path)]
-        pieces = cut_points(shot.duration) if cuts else [(0.0, shot.duration, 1.0)]
+            inputs += [*(["-ss", f"{shot.start:.3f}"] if shot.start else []), "-i", str(shot.path)]
+        pieces = cut_points(shot.duration) if cuts and not shot.steady else [(0.0, shot.duration, 1.0)]
         filters.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
             f"fps={FPS},setsar=1,tpad=stop_mode=clone:stop_duration={shot.duration:.3f},"

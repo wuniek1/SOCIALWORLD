@@ -70,6 +70,8 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
 - Zdjęcia do zachowania (`services/subjects.py`, `ProductionItem.subjects`): prawdziwy produkt, osoba albo miejsce. Rolę każdego
   obrazu wysłanego do generatora nazywa `visual_prompts.References`; wzorce stylu z Brandingu niosą tylko smak.
+- Własne nagrania w rolce (`services/recordings.py`): fragment w sekundach źródła w `ProductionItem.recordings`, a po planie
+  w `scenes[].recording`. Długość sceny w rolce liczy `recordings.length`; `scene["duration"]` to zawsze czas zdania lektora.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Publikacja: `services/publishing.py` (plan, pakiet, wyniki) i `services/delivery.py` (zgoda, wysyłka i stan przez Zernio;
   klient w `zernio.py`, łączenie kont w `api/connect.py`). Jeden klucz obsługuje wiele marek: konta każdej leżą w jej

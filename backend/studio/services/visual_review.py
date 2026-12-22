@@ -11,7 +11,18 @@ from pydantic import Field
 from sqlmodel import Session, select
 
 from studio.models import Brand, ProductionItem, VisualReview, now
-from studio.services import branding, costs, diagnostics, graphics, montage, notifications, subjects, usage, video
+from studio.services import (
+    branding,
+    costs,
+    diagnostics,
+    graphics,
+    montage,
+    notifications,
+    recordings,
+    subjects,
+    usage,
+    video,
+)
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
@@ -156,10 +167,10 @@ def _video_material(session: Session, context: JobContext, item: ProductionItem)
     scenes = current.plan["scenes"]
     times, position = [], 0.0
     for scene in scenes:
-        times.append(position + scene["duration"] / 2)
-        position += scene["duration"]
+        times.append(position + recordings.length(scene) / 2)
+        position += recordings.length(scene)
     path = video.folder(context.data_dir, item) / current.video_file
-    lines = [f"Scena {scene['index'] + 1} ({scene['duration']:.1f} s, "
+    lines = [f"Scena {scene['index'] + 1} ({recordings.length(scene):.1f} s, "
              f"{'materiał z biblioteki' if scene['source'] == 'material' else 'klip AI'}): "
              f"lektor „{scene['voice']}” | opis ujęcia: {scene['visual']}" for scene in scenes]
     return montage.frames(path, times), "\n".join(lines)

@@ -347,6 +347,7 @@ def generate(context: JobContext, item_id: int) -> None:
             # Zmiany projektu zapisujemy dopiero po pracy modeli, żeby baza nie była zajęta w jej trakcie.
             item.content, item.review, item.edited, item.author_model = draft.model_dump(), review, False, author_model
             item.alternative = alternative
+            item.recordings = {}  # nowe sceny: wybrane nagrania mogły być do innych
             automatic = settings_for(session, brand.id).approval == "auto" and review["passed"]
             item.status, item.auto_approved = ("approved", True) if automatic else ("to_approve", False)
             title = f"Zatwierdzono automatycznie: {item.title}" if automatic else f"Szkic do akceptacji: {item.title}"
@@ -434,6 +435,7 @@ def swap_alternative(session: Session, data_dir, item: ProductionItem) -> None:
         raise ProductionError("Ten projekt nie ma drugiej propozycji.")
     current = {"content": item.content, "review": item.review}
     item.content, item.review = item.alternative["content"], item.alternative["review"]
+    item.recordings = {}
     item.alternative = current
     item.edited, item.auto_approved = False, False
     if item.status == "approved":

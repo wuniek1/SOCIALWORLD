@@ -1,6 +1,6 @@
 import type {
   AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
-  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Recording, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -257,6 +257,10 @@ export const api = {
   videoQuote: (id: string, item: number, reset = "", scene?: number) =>
     request<VideoQuote>(`/api/brands/${id}/production/${item}/video/quote?${new URLSearchParams(
       { reset, ...(scene === undefined ? {} : { scene: String(scene) }) })}`),
+  useRecording: (id: string, item: number, scene: number, recording: Recording) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/video/scenes/${scene}/recording`, json("PUT", recording)),
+  dropRecording: (id: string, item: number, scene: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/video/scenes/${scene}/recording`, json("DELETE")),
   frameUrl: (id: string, item: number, scene: number, version: string) =>
     `/api/brands/${id}/production/${item}/video/scenes/${scene}/frame?v=${encodeURIComponent(version)}`,
   videoUrl: (id: string, item: number, version: string, download = false) =>

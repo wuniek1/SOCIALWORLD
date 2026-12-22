@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production, publishing, subjects, video, visual_review
+from studio.services import graphics, production, publishing, recordings, subjects, video, visual_review
 from studio.services.jobs import JobError
 from studio.services.prompts import agent_of, member_of
 
@@ -69,6 +69,13 @@ class ImageAgainIn(BaseModel):
     prompt: str = Field(default="", max_length=4000)
     own: bool = False  # opis napisany przez człowieka: trafia do generatora bez stylu serii
     quality: str = Field(default="medium", pattern="^(medium|high)$")
+
+
+class RecordingIn(BaseModel):
+    asset_id: int
+    start: float = Field(default=0, ge=0)
+    end: float = Field(gt=0)
+    sound: bool = True
 
 
 class QualityIn(BaseModel):
@@ -363,6 +370,29 @@ def make_scene_again(item_id: int, index: int, brand: BrandDep, session: Session
                      data: VisualIn | None = None) -> dict:
     """Nowe ujęcie sceny; z opisem (np. z oceny wizualnej) ujęcie powstaje według niego."""
     return _start_video(item_id, brand, session, request, "clip", index, data.prompt if data else "")
+
+
+def _set_recording(item_id: int, index: int, brand, session, request: Request, chosen: dict | None) -> dict:
+    item = _item(session, brand.id, item_id)
+    try:
+        video.set_recording(request.app.state.jobs, item.id, index, chosen)
+    except recordings.RecordingError as error:
+        raise HTTPException(422, str(error)) from error
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+    session.expire_all()
+    return _with_images(session, session.get(ProductionItem, item.id))
+
+
+@router.put("/{item_id}/video/scenes/{index}/recording")
+def use_recording(item_id: int, index: int, data: RecordingIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Własne nagranie z Materiałów w scenie rolki, od wybranej do wybranej sekundy (bez kosztów)."""
+    return _set_recording(item_id, index, brand, session, request, data.model_dump())
+
+
+@router.delete("/{item_id}/video/scenes/{index}/recording")
+def drop_recording(item_id: int, index: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _set_recording(item_id, index, brand, session, request, None)
 
 
 @router.post("/{item_id}/video/voice/again", status_code=status.HTTP_202_ACCEPTED)

@@ -524,6 +524,7 @@ export type ProductionItem = {
   updated_at: string;
   images: ProductionImage[];
   video: ProductionVideo | null;
+  recordings: Record<string, Recording> | null;
   reviews: Record<ReviewKind, VisualReview | null>;
 };
 export type ImageQuality = "medium" | "high";
@@ -537,11 +538,14 @@ export type VisualReview = {
   outdated: boolean;
   updated_at: string;
 };
+/** Fragment własnego nagrania w scenie rolki (sekundy). sound: słychać nagranie zamiast lektora. */
+export type Recording = { asset_id: number; start: number; end: number; sound: boolean };
 export type VideoScene = {
   index: number;
   voice: string;
   visual: string;
   source: "ai" | "material";
+  recording: Recording | null;
   frame: boolean;
   duration: number;
   status: "pending" | "done" | "failed";

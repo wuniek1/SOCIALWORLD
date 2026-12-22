@@ -11,6 +11,7 @@ import { ScoreRing } from "./charts";
 import { CrewPlan } from "./CrewPlan";
 import { Icon } from "./Icon";
 import { useOnNotification } from "./Notifications";
+import { OwnRecordings } from "./OwnRecordings";
 import { PlatformMark } from "./PlatformMark";
 import { SubjectPhotos } from "./SubjectPhotos";
 import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Field, Hint, Loading, Popover } from "./ui";
@@ -717,6 +718,8 @@ function Video({ brandId, item, act, quality, onQuality }: {
         </div>
       )}
 
+      {!busy && !offer && <OwnRecordings brandId={brandId} item={item} act={act} />}
+
       {video && video.scenes.length > 0 && (
         <ol className="video-scenes">
           {video.scenes.map((scene) => (
@@ -729,7 +732,7 @@ function Video({ brandId, item, act, quality, onQuality }: {
                 <div>
                   <strong>Scena {scene.index + 1}</strong>
                   {scene.duration > 0 && <span className="muted"> · {scene.duration.toFixed(1).replace(".", ",")} s</span>}
-                  <span className="muted"> · {scene.source === "material" ? "materiał z biblioteki" : "klip AI"}</span>
+                  <span className="muted"> · {scene.recording ? "własne nagranie" : scene.source === "material" ? "materiał z biblioteki" : "klip AI"}</span>
                   {scene.status === "done" && <Badge tone="ok">Gotowe</Badge>}
                   {scene.status === "failed" && <Badge tone="error">Błąd</Badge>}
                 </div>

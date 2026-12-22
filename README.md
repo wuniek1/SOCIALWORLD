@@ -1,4 +1,4 @@
-# DËNËGA 0.49.0
+# DËNËGA 0.50.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,13 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.49.0
+## Co działa w 0.50.0
+
+- **Własne nagranie w rolce.** Do każdej sceny możesz wstawić film z Materiałów, od wybranej do wybranej sekundy, z oryginalnym
+  dźwiękiem albo pod lektorem. Wybrane przed zleceniem oszczędza klip AI, a w gotowej rolce nic nie kosztuje. Napisy powstają
+  tylko ze słów lektora.
+
+## Co działało w 0.49.0
 
 - **Mniej „obrazu z AI”.** Wykończenie wynika z tego, co pokazujemy: rozmowa i praca wyglądają jak nagrane na miejscu, a filmowy
   obraz zostaje dla tematów, które go potrzebują. Ludzie są czymś zajęci, zamiast pozować.
