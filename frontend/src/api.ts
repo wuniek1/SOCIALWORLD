@@ -122,7 +122,7 @@ export const api = {
   memory: (id: string) => request<MemoryEntry[]>(`/api/brands/${id}/memory`),
   addMemory: (id: string, kind: string, text: string) =>
     request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text })),
-  setMemory: (id: string, entry: number, status: "active" | "off") =>
+  setMemory: (id: string, entry: number, status: MemoryEntry["status"]) =>
     request<MemoryEntry>(`/api/brands/${id}/memory/${entry}`, json("PATCH", { status })),
   deleteMemory: (id: string, entry: number) =>
     request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
@@ -297,8 +297,9 @@ export const api = {
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/results`),
   saveMetrics: (id: string, publication: number, metrics: PublicationMetrics) =>
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/${publication}/metrics`, json("PUT", metrics)),
+  proposedInsights: (id: string) => request<{ insights: MemoryEntry[] }>(`/api/brands/${id}/publishing/insights`),
   publicationInsights: (id: string) =>
-    request<{ insights: string[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
+    request<{ insights: MemoryEntry[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
   chooseAlternative: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/alternative`, json("POST")),
   recomposeImages: (id: string, item: number) =>

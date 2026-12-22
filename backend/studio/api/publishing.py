@@ -8,9 +8,10 @@ from sqlmodel import select
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep
 from studio.models import ProductionItem, Publication
-from studio.services import llm, publishing
+from studio.services import lessons, llm, publishing
 from studio.services.ai import AIError
 from studio.services.publishing import PublishingError
+from studio.services.results import results as results_of
 
 router = APIRouter(prefix="/api/brands/{brand_id}/publishing", tags=["publishing"])
 
@@ -92,7 +93,7 @@ def published(publication_id: int, data: PublishedIn, brand: BrandDep, session: 
 @router.put("/{publication_id}/metrics")
 def metrics(publication_id: int, data: MetricsIn, brand: BrandDep, session: SessionDep) -> dict:
     publishing.save_metrics(session, _publication(session, brand.id, publication_id), data.model_dump())
-    return {"results": publishing.results(session, brand.id)}
+    return {"results": results_of(session, brand.id)}
 
 
 @router.delete("/{publication_id}")
@@ -114,7 +115,12 @@ def package(item_id: int, brand: BrandDep, session: SessionDep, request: Request
 
 @router.get("/results")
 def results(brand: BrandDep, session: SessionDep) -> dict:
-    return {"results": publishing.results(session, brand.id)}
+    return {"results": results_of(session, brand.id)}
+
+
+@router.get("/insights")
+def proposals(brand: BrandDep, session: SessionDep) -> dict:
+    return {"insights": lessons.proposals(session, brand.id)}
 
 
 @router.post("/insights")
@@ -126,8 +132,8 @@ def insights(brand: BrandDep, session: SessionDep, request: Request, box: Secret
     try:
         with request.app.state.http() as http:
             analyst, model = llm.brain_for(session, box, http, brand.id, "performance_analyst")
-            return {"insights": publishing.insights(session, brand, analyst), "model": model}
-    except PublishingError as error:
+            return {"insights": lessons.propose(session, brand, analyst), "model": model}
+    except lessons.LessonsError as error:
         raise HTTPException(409, str(error)) from error
     except AIError as error:
         raise HTTPException(422, str(error)) from error

@@ -1,8 +1,10 @@
 """Pamięć marki: reguły, przykłady i wnioski, które agenci dostają przy każdej pracy."""
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from studio.models import Brand, MemoryEntry
+
+KEPT = ("active", "off")
 
 
 def _lines(text: str) -> list[str]:
@@ -23,5 +25,17 @@ def sync_brand_dna(session: Session, brand: Brand) -> None:
 
 
 def memory_of(session: Session, brand_id: str) -> list[MemoryEntry]:
-    query = select(MemoryEntry).where(MemoryEntry.brand_id == brand_id).order_by(MemoryEntry.created_at.desc())
-    return list(session.exec(query).all())
+    """Wpisy przyjęte do pamięci, także wyłączone. Propozycje wniosków czekają w High Tide."""
+    query = select(MemoryEntry).where(MemoryEntry.brand_id == brand_id, col(MemoryEntry.status).in_(KEPT))
+    return list(session.exec(query.order_by(col(MemoryEntry.created_at).desc())).all())
+
+
+def decide(session: Session, entry: MemoryEntry, status: str) -> None:
+    """Włącza, wyłącza albo odrzuca wpis. Zatwierdzony wniosek wyłącza ten, który zastępuje."""
+    if entry.status == "proposed" and status == "active" and entry.replaces:
+        outdated = session.get(MemoryEntry, entry.replaces)
+        if outdated and outdated.brand_id == entry.brand_id:
+            outdated.status = "off"
+            session.add(outdated)
+    entry.status = status
+    session.add(entry)

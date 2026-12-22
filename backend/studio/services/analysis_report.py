@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from studio.catalog.process import PLATFORM_NAMES
 from studio.models import Brand, Channel, CompetitorCandidate
-from studio.services import diagnostics, publishing, usage
+from studio.services import diagnostics, results, usage
 from studio.services.ai import StructuredError, Tolerant, rating, tool_schema
 from studio.services.channels import video_rows
 from studio.services.llm import Brain
@@ -162,7 +162,7 @@ def collect(session: Session, brand: Brand) -> dict:
         "nasze publikacje ze Studio": [
             {"tytuł": row["title"], "serwis": PLATFORM_NAMES.get(row["platform"], row["platform"]), "hak": row["hook"],
              "wyniki": row["metrics"], "względem mediany konta": row["vs_median"]}
-            for row in publishing.results(session, brand.id)[-20:]
+            for row in results.results(session, brand.id)[-20:]
         ],
     }
 

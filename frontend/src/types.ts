@@ -131,7 +131,8 @@ export type MemoryEntry = {
   kind: "rule" | "example" | "insight";
   text: string;
   source: string;
-  status: "active" | "off";
+  status: "active" | "off" | "proposed" | "rejected";
+  evidence: number | null;
 };
 
 export type IntegrationStatus = {
@@ -384,7 +385,7 @@ export type AppNotification = {
   id: number;
   brand_id: string;
   brand: string;
-  kind: "report" | "topics" | "refresh" | "production" | "publishing";
+  kind: "report" | "topics" | "refresh" | "production" | "publishing" | "lessons";
   tone: "ok" | "error";
   title: string;
   body: string;

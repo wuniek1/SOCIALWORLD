@@ -9,7 +9,7 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.process import PLATFORM_NAMES
 from studio.models import AudienceSegment, Brand, ProductionItem, Topic
-from studio.services import people, usage
+from studio.services import people, results, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
@@ -103,8 +103,8 @@ To wyobrażona scena, więc nie podawaj jej jako faktu o firmie ani jako histori
 
 
 def _lessons(session: Session, item: ProductionItem) -> str:
-    """Czego nauczyły poprzednie projekty: uwagi właściciela, haki, które przyjął bez poprawek, i wygląd,
-    którego nie powtarzamy."""
+    """Czego nauczyły poprzednie projekty: uwagi właściciela, haki, które przyjął bez poprawek, wygląd,
+    którego nie powtarzamy, i prawdziwe wyniki."""
     others = session.exec(select(ProductionItem).where(ProductionItem.brand_id == item.brand_id,
                                                        ProductionItem.id != item.id)
                           .order_by(col(ProductionItem.updated_at).desc()).limit(40)).all()
@@ -119,4 +119,5 @@ def _lessons(session: Session, item: ProductionItem) -> str:
         lines.append("Tak wyglądały ostatnie materiały. Ten ma wyglądać inaczej: " + " | ".join(looks))
     if liked:
         lines.append("Haki, które przyjął bez poprawek: " + " | ".join(liked))
-    return "\n".join(lines)
+    lines.append(results.facts(session, item.brand_id))
+    return "\n".join(filter(None, lines))

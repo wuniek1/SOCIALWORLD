@@ -14,6 +14,7 @@ from studio.catalog.process import STEPS
 from studio.models import (
     Brand,
     Channel,
+    MemoryEntry,
     ProductionImage,
     ProductionItem,
     ProductionVideo,
@@ -25,9 +26,10 @@ from studio.models import (
     TopicSettings,
     VisualReview,
 )
+from studio.services import results
 from studio.services.jobs import aware
 from studio.services.progress import brand_progress
-from studio.services.publishing import place
+from studio.services.results import place
 
 PATHS = {"brand": "marka", "analysis": "analiza", "topics": "tematy", "production": "produkcja",
          "publishing": "publikacja"}
@@ -121,6 +123,15 @@ def _waiting(session: Session, brand: Brand, board: Board, moment: datetime) -> 
         if aware(publication.scheduled_at) <= moment:
             board.waiting.append(Entry("publishing", f"Opublikuj: {title}", "Termin minął – oznacz publikację",
                                        _link(brand, "publishing"), publication.scheduled_at))
+    link = _link(brand, "publishing", "?widok=wyniki")
+    lessons = session.exec(select(MemoryEntry).where(MemoryEntry.brand_id == brand.id,
+                                                     MemoryEntry.status == "proposed")).all()
+    if lessons:
+        board.waiting.append(Entry("publishing", f"Przejrzyj wnioski z wyników: {len(lessons)}",
+                                   "Zatwierdzone poprowadzą następne materiały", link, count=len(lessons)))
+    if missing := results.missing(session, brand.id, moment):
+        board.waiting.append(Entry("publishing", f"Uzupełnij wyniki publikacji: {missing}",
+                                   "Bez nich Studio nie nauczy się, co działa", link, count=missing))
 
 
 def _channel_errors(session: Session, brand: Brand, board: Board) -> None:

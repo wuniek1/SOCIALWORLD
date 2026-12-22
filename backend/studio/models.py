@@ -73,7 +73,9 @@ class MemoryEntry(SQLModel, table=True):
     kind: str
     text: str
     source: str
-    status: str = "active"
+    status: str = "active"  # active | off | proposed (wniosek czeka na decyzję) | rejected
+    evidence: int | None = None  # na ilu publikacjach stoi wniosek z wyników
+    replaces: int | None = None  # wniosek, który ten nowszy zastąpi po zatwierdzeniu
     created_at: datetime = Field(default_factory=now)
 
 

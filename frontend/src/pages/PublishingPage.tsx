@@ -10,6 +10,7 @@ import { useOnNotification } from "../components/Notifications";
 import { PlatformMark } from "../components/PlatformMark";
 import { Badge, Button, ConfirmButton, ErrorNotice, Hint, IconButton, Loading, PageHeader, Tabs } from "../components/ui";
 import { formatDateTime, formatNumber, formatRatio } from "../format";
+import { isSolid } from "../memory";
 import { useLoad } from "../useLoad";
 import type { Brand, Publication, PublicationMetrics, PublicationResult, PublishingOverview } from "../types";
 
@@ -223,31 +224,14 @@ function PlannedRow({ brandId, item, act, onPublished }: {
 
 function Results({ brandId }: { brandId: string }) {
   const { data, setData, error } = useLoad(() => api.publicationResults(brandId), [brandId]);
-  const [insights, setInsights] = useState<{ list: string[]; model: string } | null>(null);
-  const [saved, setSaved] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState("");
   if (error) return <ErrorNotice message={error} />;
   if (!data) return <Loading />;
-
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setActionError("");
-    try {
-      await action();
-    } catch (e) {
-      setActionError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const best = [...data.results].sort((a, b) => (b.vs_median ?? 0) - (a.vs_median ?? 0))[0];
   const views = data.results.reduce((sum, row) => sum + (row.metrics.views ?? 0), 0);
 
   return (
     <>
-      {actionError && <ErrorNotice message={actionError} />}
       <div className="stat-tiles">
         <div className="tile stat-tile"><span className="muted">Opublikowane</span><strong>{data.results.length}</strong></div>
         <div className="tile stat-tile"><span className="muted">Wyświetlenia razem</span><strong>{formatNumber(views)}</strong></div>
@@ -264,34 +248,69 @@ function Results({ brandId }: { brandId: string }) {
             onSaved={(results) => setData({ results })} />)}
         </ul>
       )}
-      <section className="card insights">
-        <div className="section-head">
-          <div className="title-row">
-            <h2>Wnioski Analityka wyników</h2>
-            <Hint><p>Co działa, a czego unikać, na podstawie wyników. Wybrane wnioski dodasz do pamięci marki, z której korzystają wszyscy agenci.</p></Hint>
-          </div>
-          <Button variant="secondary" disabled={busy || data.results.length < 2} onClick={() => run(async () => {
-            const answer = await api.publicationInsights(brandId);
-            setInsights({ list: answer.insights, model: answer.model });
-          })}>{busy ? "Analizuję…" : "Wyciągnij wnioski"}</Button>
-        </div>
-        {insights && (
-          <ul className="insight-list">
-            {insights.list.map((text) => (
-              <li key={text}>
-                <span>{text}</span>
-                {saved.includes(text) ? <Badge tone="ok">W pamięci marki</Badge> : (
-                  <Button variant="quiet" onClick={() => run(async () => {
-                    await api.addMemory(brandId, "insight", text);
-                    setSaved([...saved, text]);
-                  })}>Dodaj do pamięci</Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Lessons brandId={brandId} ready={data.results.length >= 2} />
     </>
+  );
+}
+
+/** Propozycje Analityka wyników. Czekają na decyzję, a do pamięci marki trafiają dopiero zatwierdzone. */
+function Lessons({ brandId, ready }: { brandId: string; ready: boolean }) {
+  const { data, setData, error } = useLoad(() => api.proposedInsights(brandId), [brandId]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useOnNotification("lessons", brandId, () => { api.proposedInsights(brandId).then(setData).catch(() => undefined); });
+
+  async function act(action: () => Promise<string>) {
+    setBusy(true);
+    setMessage("");
+    try {
+      setMessage(await action());
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const analyse = () => act(async () => {
+    const { insights } = await api.publicationInsights(brandId);
+    setData({ insights });
+    return insights.length ? "" : "Wyniki niczego jeszcze nie rozstrzygają. Wróć po kolejnych publikacjach.";
+  });
+
+  const decide = (id: number, status: "active" | "rejected") => act(async () => {
+    await api.setMemory(brandId, id, status);
+    setData(await api.proposedInsights(brandId));
+    return status === "active" ? "Wniosek jest w pamięci marki. Załoga użyje go w następnych materiałach." : "";
+  });
+
+  return (
+    <section className="card insights">
+      <div className="section-head">
+        <div className="title-row">
+          <h2>Wnioski Analityka wyników</h2>
+          <Hint><p>Co powtórzyć, a czego unikać. Raz w tygodniu Studio przygotowuje je samo, gdy włączony jest cotygodniowy przegląd
+            tematów. Zatwierdzone dostaje cała Załoga. Wniosek z mniej niż 3 publikacji agenci traktują jako przypuszczenie.</p></Hint>
+        </div>
+        <Button variant="secondary" disabled={busy || !ready} onClick={analyse}>{busy ? "Pracuję…" : "Wyciągnij wnioski"}</Button>
+      </div>
+      {error && <ErrorNotice message={error} />}
+      {message && <p className="muted" role="status">{message}</p>}
+      {data && data.insights.length > 0 && (
+        <ul className="insight-list">
+          {data.insights.map((lesson) => (
+            <li key={lesson.id}>
+              <span>{lesson.text}</span>
+              <div className="row">
+                <Badge tone={isSolid(lesson) ? "ok" : "neutral"}>{isSolid(lesson) ? `Potwierdza: ${lesson.evidence} publ.` : "Do sprawdzenia"}</Badge>
+                <Button variant="quiet" disabled={busy} onClick={() => decide(lesson.id, "active")}>Dodaj do pamięci</Button>
+                <Button variant="quiet" disabled={busy} onClick={() => decide(lesson.id, "rejected")}>Odrzuć</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

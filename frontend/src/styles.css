@@ -652,8 +652,7 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .result-ratio { display: inline-flex; align-items: center; gap: 0.5rem; }
 .result-metrics { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; align-items: center; font-size: 0.9rem; padding-left: calc(24px + 0.6rem); }
 .metrics-form .field { max-width: 120px; margin: 0; }
-.insight-list { margin: 0; display: grid; gap: 0.3rem; }
-.insight-list li span { margin-right: 0.5rem; }
+.insight-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.8rem; }
 
 /* Harbor */
 .segment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 0.6rem; }

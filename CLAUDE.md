@@ -43,7 +43,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 
 **Backend** (`backend/studio`, FastAPI + SQLModel + SQLite):
 - `main.py` – składanie aplikacji, middleware (`TrustedHost`, `security.Guard`), harmonogram zadań
-  (`topic_jobs`, `refresh_jobs`, `publishing.check_due`).
+  (`topic_jobs`, `refresh_jobs`, `lessons`, `publishing.check_due`).
 - `models.py` – tabele; `migrations.py` – kroki jednorazowe i automatyczne dodawanie brakujących kolumn.
 - `api/` – endpointy (jeden plik na obszar). `services/` – logika.
 - `catalog/` – dane stałe: proces (5 kroków i nazwy modułów), agenci, skille, ceny, układy, style, głosy.
@@ -62,6 +62,8 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
+- Pętla uczenia: `services/results.py` (wyniki publikacji i ich siła), `services/lessons.py` (cotygodniowe propozycje wniosków).
+  Do agentów trafia tylko wniosek zatwierdzony (`MemoryEntry.status`), a liczbę dowodów liczy kod, nie model.
 - Koszty: `services/usage.py` + `services/costs.py` (cele w `PURPOSES`, budżet marki).
 - Przypływ i Ster: `services/overview.py` (fala, praca w tle, decyzje, błędy, kalendarz), `api/overview.py` (SSE
   `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).

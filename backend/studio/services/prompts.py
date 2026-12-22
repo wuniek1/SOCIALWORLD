@@ -8,6 +8,7 @@ from studio.catalog.standards import OWN_STANDARDS, STANDARDS
 from studio.models import Brand, MemoryEntry, TeamMember
 from studio.services import branding, people, skills
 
+SOLID_EVIDENCE = 3  # od tylu publikacji wniosek z wyników przestaje być przypuszczeniem
 NAMES = {option.key: option.name for option in (*LANGUAGES, *TONES)}
 
 
@@ -45,6 +46,12 @@ def _is_hint(entry: MemoryEntry) -> bool:
     return entry.kind == "insight" or (entry.source == "brand_dna" and entry.text.startswith("Tak: "))
 
 
+def _hint(entry: MemoryEntry) -> str:
+    if entry.evidence is None or entry.evidence >= SOLID_EVIDENCE:
+        return entry.text
+    return f"{entry.text} (do sprawdzenia: za mało publikacji, żeby uznać to za regułę)"
+
+
 def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
     member = member_of(session, brand.id, agent_key)
     agent = agent_of(member, agent_key)
@@ -55,7 +62,7 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
     chosen = [known[key] for key in (member.skills if member else agent.skills) if key in known]
     memory = session.exec(select(MemoryEntry).where(
         MemoryEntry.brand_id == brand.id, MemoryEntry.status == "active")).all()
-    hints = [entry.text for entry in memory if _is_hint(entry)]
+    hints = [_hint(entry) for entry in memory if _is_hint(entry)]
     rules = [entry.text for entry in memory if not _is_hint(entry)]
 
     sections = [

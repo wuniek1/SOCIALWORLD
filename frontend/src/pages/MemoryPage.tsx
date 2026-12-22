@@ -4,6 +4,7 @@ import { api } from "../api";
 import { Icon } from "../components/Icon";
 import type { BrandContext } from "../components/Layout";
 import { Button, ConfirmButton, ErrorNotice, Field, Loading, PageHeader, Popover, Toggle } from "../components/ui";
+import { isSolid } from "../memory";
 import type { MemoryEntry } from "../types";
 import { useLoad } from "../useLoad";
 
@@ -111,6 +112,7 @@ function Group({ brandId, act, mark, symbol, title, entries }: {
               <summary>
                 <span className="memory-mark" aria-hidden>{symbol}</span>
                 <span>{wording(entry.text)}</span>
+                {!isSolid(entry) && <span className="muted small">Do sprawdzenia</span>}
                 {entry.status === "off" && <span className="muted small">Wyłączona</span>}
               </summary>
               <div className="memory-details">
