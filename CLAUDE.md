@@ -47,7 +47,8 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 - `models.py` – tabele; `migrations.py` – kroki jednorazowe i automatyczne dodawanie brakujących kolumn.
 - `api/` – endpointy (jeden plik na obszar). `services/` – logika.
 - `catalog/` – dane stałe: proces (5 kroków i nazwy modułów), agenci, skille, ceny, układy, style, głosy.
-- Zadania w tle: `services/jobs.py` (`JobContext`, `launch`; w testach inline).
+- Zadania w tle: `services/jobs.py` (`JobContext`, `launch`; w testach inline). Zamykanie: `__main__.py` (Ctrl+C czeka tylko
+  na zadania w toku; długie połączenia muszą kończyć się po `app.state.stopping`).
 - Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).

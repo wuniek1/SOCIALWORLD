@@ -1,4 +1,4 @@
-# DËNËGA 0.38.3
+# DËNËGA 0.38.4
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,14 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.38.3
+## Co działa w 0.38.4
+
+- **Ctrl+C zamyka Studio od razu**, także przy otwartej karcie przeglądarki. Gdy Załoga pracuje, Studio najpierw kończy
+  zlecone zadania (często już opłacone) i samo się zamyka. Drugie Ctrl+C przerywa je natychmiast.
+- Zadanie przerwane zamknięciem Studia można zlecić ponownie zaraz po starcie, a nie dopiero po 20 minutach.
+  Dotyczy to też animacji grafik, które wcześniej zostawały „w toku” na zawsze.
+
+## Co działało w 0.38.3
 
 - **Szybszy start:** `START.cmd` instaluje biblioteki tylko wtedy, gdy zmieni się ich lista (`backend/pyproject.toml`),
   a nie przy każdym uruchomieniu. Kolejne starty działają też bez internetu. Pomiar na Windows w GitHub Actions: 5,3 s → 1,2 s.
