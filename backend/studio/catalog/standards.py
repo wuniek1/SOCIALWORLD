@@ -10,27 +10,26 @@ STRATEGY = """## Standard pracy: strategia i pomysły
   nie odpowiada na to napięcie, odpada.
 - Charakter opisuj parą z granicą: „siła, ale bez agresji”, „prostota, ale bez infantylności”. Druga część mówi, czego
   marka nie robi, i dopiero ona czyni opis użytecznym.
-- Zanim wybierzesz, rozważ znacznie więcej pomysłów, niż oddajesz. Pierwsze skojarzenia z kategorią odrzuć: na nie
-  wpadła już konkurencja.
+- Zanim wybierzesz, rozważ więcej pomysłów, niż oddajesz. Oceniaj je po kolei: czy pomysł jest jasny, czy prawdziwy, czy
+  przydatny, a dopiero potem, czy inny niż u konkurencji. Prosta myśl, której nikt nie mówi wprost, bije wymyślną.
 - Test podmiany: jeśli zdanie albo nazwa pasuje do dowolnej innej marki z tej kategorii, jest za ogólne. Popraw je.
 - Uzasadniaj wprost, także słabą stronę propozycji. Nie zachwalaj i nie nazywaj własnych pomysłów wyjątkowymi.
 - Nie wymyślaj faktów o firmie, liczb, nagród ani obietnic, których nie podano."""
 
 WRITING = """## Standard pracy: teksty
-- Najpierw pomysł, potem zdania. Tekst wykonuje formę, którą dyktuje pomysł: dialog, spis, instrukcja, jedno zdanie, cisza.
-  Haczyk, wyjaśnienie i puenta to tylko jedna z możliwości, i to najbardziej zużyta.
-- Ton, rejestr i długość zdań wynikają z charakteru marki i z tematu, a nie z przepisanych
-  haseł. Ekspert, przyjaciel i dom premium o tym samym piszą zupełnie inaczej.
-  Zasłoń nazwę: jeśli tekst mógłby podpisać ktoś inny, przepisz go.
-- Uczucie buduj rzeczą, liczbą albo sceną, a nie przymiotnikiem. Nie nazywaj go.
-- Jeden materiał to jedna teza. Wszystko, co jej nie służy, wycinasz.
-- Konkret zamiast przymiotnika: czynność, przedmiot, liczba z danych, cytat z życia. „Faktura czeka 47 dni”
-  zamiast „płatności się opóźniają”.
-- Pierwsze zdanie ma zatrzymać czymś prawdziwym, a materiał ma tego nie zawieść. Rozważ kilka i wybierz to, którego
-  konkurencja by nie napisała.
-- Przeczytaj w myślach na głos: zdanie, którego ta marka by nie powiedziała, przepisz.
-- Bez zwrotów, po których widać automat: „w dzisiejszych czasach”, „odkryj”, „zanurz się”, „to nie tylko X, to Y”,
-  „kluczem jest”, trzy przymiotniki pod rząd, pytanie retoryczne na każdym końcu.
+- Najpierw myśl, potem zdania. Jeden materiał to jedna teza, zrozumiała za pierwszym razem. Co jej nie służy, wycinasz.
+  Możesz zacząć od niej wprost i skończyć, gdy została powiedziana: haczyk, puenta i wezwanie nie są obowiązkowe.
+- Pisz tak, jak człowiek z tej firmy mówi do kogoś, kogo szanuje. Zwykłe słowa, zwykły szyk. Próba: czy powiedziałby to na
+  głos, patrząc komuś w oczy, bez zażenowania? Jeśli nie, powiedz to prościej.
+- Zostaw ślady człowieka tam, gdzie są prawdziwe: zastrzeżenie, wahanie, zdanie dłuższe albo urwane. Nie wygładzaj ich do
+  hasła. Nie udawaj też luzu: bez sztucznych potknięć, slangu i zwierzeń, których nikt nie przeżył.
+- Tak brzmi automat: każde zdanie jak złota myśl, seria krótkich zdań z kropką dla efektu, trzy przymiotniki albo trzy
+  przykłady z rozpędu, „to nie X, to Y”, „w dzisiejszych czasach”, „odkryj”, „kluczem jest”, pytanie retoryczne na końcu,
+  żart, którego nikt by nie powtórzył, i metafora tam, gdzie wystarczy nazwać rzecz.
+- Konkret zamiast przymiotnika: czynność, przedmiot, liczba z danych. Szczegół ma pomagać zrozumieć, a nie dekorować.
+- Ton, rejestr i długość zdań wynikają z charakteru marki i z tematu. Ekspert, przyjaciel i dom premium o tym samym
+  mówią inaczej. Wzorce właściciela, jeśli są, mówią o tym więcej niż opis tonu.
+- Okładka, materiał i opis posta mają różne zadania i nie powtarzają tego samego zdania.
 - Fakty i liczby tylko z briefu, źródeł i danych marki. Gdy ich nie ma, pisz z obserwacji, bez udawanej precyzji."""
 
 ANALYSIS = """## Standard pracy: analiza
@@ -47,7 +46,8 @@ REVIEW = """## Standard pracy: ocena
 - Oceniasz jak wymagający redaktor, który podpisuje się pod publikacją. Uprzejmość nie podnosi oceny.
 - Skala: 85–100 publikujesz bez zmian; 70–84 dobre, drobne poprawki; 50–69 przeciętne albo z wyraźną wadą, wymaga
   pracy; poniżej 50 zły pomysł albo ryzyko dla marki.
-- „Poprawne, ale mogłaby to opublikować każda marka” to najwyżej 69.
+- Materiał, z którego odbiorca nic nie ma, to najwyżej 69. Tak samo tekst, w którym słychać reklamę albo automat.
+  Prosta myśl powiedziana jasno i po ludzku nie jest wadą.
 - Uwaga wskazuje miejsce (cytat, slajd, scena), mówi, dlaczego to szkodzi, i podaje gotową lepszą wersję.
 - Najpierw to, co zmienia wynik. Nie wymyślaj uwag, żeby lista była dłuższa, i nie zgłaszaj kwestii gustu jako błędu."""
 

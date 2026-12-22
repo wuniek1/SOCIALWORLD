@@ -49,13 +49,12 @@ quality_passed = True
 video_material = None
 prompt_fixes: list[dict] = []
 IDEAS = {
-    "obvious": ["Barista w ciepłym świetle", "Trzy błędy przy espresso"],
     "ideas": [{"idea": f"Pomysł {number}: młynek prowadzi dziennik swoich pomyłek.", "form": "Wpisy z numerem ząbka, bez wniosku.",
                "truth": "Palarnia sama psuła, zanim nauczyła innych."} for number in range(1, 5)],
 }
 DIRECTION = {
-    "verdicts": [{"number": 1, "skeleton": "narzędzie zapisuje swoje pomyłki", "other_brand": ""},
-                 {"number": 2, "skeleton": "ekspert wylicza trzy błędy", "other_brand": "każda szkoła gotowania"}],
+    "verdicts": [{"number": 1, "message": "Pomyłki przy mieleniu są normalne.", "gives": "ulgę i śmiech"},
+                 {"number": 2, "message": "Trzy błędy.", "invented": "historia klienta"}],
     "chosen": 1,
     "idea": "Młynek prowadzi dziennik pomyłek i w ostatnim wpisie milczy, bo wreszcie nie ma się czego czepiać.",
     "form": "Pięć krótkich wpisów z numerem ząbka, ostatni pusty.",

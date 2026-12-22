@@ -123,8 +123,8 @@ export const api = {
     request<TeamMember>(`/api/brands/${id}/team/${agent}/reset`, json("POST")),
 
   memory: (id: string) => request<MemoryEntry[]>(`/api/brands/${id}/memory`),
-  addMemory: (id: string, kind: string, text: string) =>
-    request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text })),
+  addMemory: (id: string, kind: MemoryEntry["kind"], text: string, reason = "") =>
+    request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text, reason })),
   setMemory: (id: string, entry: number, status: MemoryEntry["status"]) =>
     request<MemoryEntry>(`/api/brands/${id}/memory/${entry}`, json("PATCH", { status })),
   deleteMemory: (id: string, entry: number) =>

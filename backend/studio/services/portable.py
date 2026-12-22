@@ -36,7 +36,7 @@ from studio.models import (
     TopicSettings,
 )
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import audiences, branding, media, people, skills
+from studio.services import audiences, branding, media, people, samples, skills
 from studio.services.ai import first_json
 from studio.services.audiences import SegmentIn
 from studio.services.channels import add_profile
@@ -100,7 +100,8 @@ class SkillData(BaseModel):
 
 
 class MemoryData(BaseModel):
-    text: str = Field(min_length=1, max_length=600)
+    text: str = Field(min_length=1, max_length=2000)
+    reason: str = Field(default="", max_length=300)
     kind: str = "rule"
     status: str = "active"
     evidence: int | None = None
@@ -244,7 +245,7 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
     memory: dict[str, MemoryData] = {}
     for entry in manifest.memory:
         entry.text = entry.text.strip()
-        entry.kind = entry.kind if entry.kind in {"rule", "example", "insight", "way"} else "rule"
+        entry.kind = entry.kind if entry.kind in {"rule", "example", "insight", "way", *samples.KINDS} else "rule"
         entry.status = entry.status if entry.status in {"active", "off"} else "active"
         memory.setdefault(entry.text.lower(), entry)
     manifest.memory = list(memory.values())
@@ -349,7 +350,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
                 for s in brand_skills],
         team=[AgentData(key=m.agent_key, name=m.name, duty=m.duty, task=m.task, enabled=m.enabled, model=m.model, collaboration=m.collaboration,
                         skills=list(m.skills), instructions=m.instructions) for m in members],
-        memory=[MemoryData(text=m.text, kind=m.kind, status=m.status, evidence=m.evidence) for m in memory],
+        memory=[MemoryData(text=m.text, reason=m.reason or "", kind=m.kind, status=m.status, evidence=m.evidence) for m in memory],
         channels=[ChannelData(platform=c.platform, role=c.role, address=_address(c),
                               name=c.title if c.platform == OTHER_PLATFORM else "") for c in channels],
         topics=TopicsData(weekly=topics.weekly, weekday=topics.weekday, time=topics.time, focus=topics.focus) if topics else None,
@@ -438,7 +439,7 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
         create_starter_team(session, brand)
     sync_brand_dna(session, brand)
     for entry in manifest.memory:
-        session.add(MemoryEntry(brand_id=brand.id, kind=entry.kind, text=entry.text, source=source,
+        session.add(MemoryEntry(brand_id=brand.id, kind=entry.kind, text=entry.text, reason=entry.reason, source=source,
                                 status=entry.status, evidence=entry.evidence))
     for channel in manifest.channels:
         try:

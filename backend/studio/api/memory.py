@@ -17,7 +17,8 @@ def list_memory(brand: BrandDep, session: SessionDep) -> list[MemoryEntry]:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def add_memory(data: MemoryIn, brand: BrandDep, session: SessionDep) -> MemoryEntry:
-    entry = MemoryEntry(brand_id=brand.id, kind=data.kind, text=data.text.strip(), source="user")
+    entry = MemoryEntry(brand_id=brand.id, kind=data.kind, text=data.text.strip(), reason=data.reason.strip(),
+                        source="user")
     session.add(entry)
     session.add(ChangeLog(brand_id=brand.id, area="memory", summary=f"Dodano do pamięci: {entry.text[:60]}"))
     session.commit()

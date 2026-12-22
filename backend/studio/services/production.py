@@ -8,9 +8,8 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.agents import AGENTS_BY_KEY, COLLABORATION
 from studio.catalog.process import FORMAT_NAMES, PLATFORM_NAMES
-from studio.catalog.prompt_examples import WRITING
 from studio.models import AudienceSegment, Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
-from studio.services import costs, diagnostics, direction, graphics, llm, media, notifications, people, usage
+from studio.services import costs, diagnostics, direction, graphics, llm, media, notifications, people, samples, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
@@ -216,7 +215,7 @@ def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None
         direction.text(item),
         "Wykonaj ten pomysł do końca, zamiast go streszczać albo tłumaczyć. Forma, długość i rytm wynikają z niego. Szczegółów "
         "użyj tylko tam, gdzie pracują.",
-        WRITING,
+        samples.text(session, item.brand_id, item.id),
         f"Wypełnij: hook (pierwsze zdanie albo, gdy nikt nie mówi, opis pierwszego kadru), {shape} caption (opis posta: dopowiada to, czego nie "
         "ma w materiale, zamiast go streszczać; pierwsze zdanie działa samo, bo resztę serwis zwija), hashtags, cta (jedna "
         "konkretna czynność, która wynika z treści; puste, gdy psułoby pomysł), notes (jak to nagrać albo zaprojektować: miejsce, światło, plan, "
@@ -265,8 +264,11 @@ def _draft_text(content: dict) -> str:
 CHECKS = {
     "brand_guardian": "Oceń, czy materiał jest w charakterze marki i nie łamie jej zakazów, i czy "
                       "wykonuje swój pomysł do końca, zamiast wrócić do schematu: haczyk, wyjaśnienie, puenta. Pierwsza "
-                      "sekunda albo zdanie ma zatrzymać, a reszta nie zawieść. Test podmiany: czy bez logo poznasz, że to "
-                      "ta marka, a nie jej konkurent? Zacytuj zdania, które brzmią jak szablon, i zaproponuj własne. "
+                      "sekunda albo zdanie ma dać powód, żeby zostać. Potem język: przeczytaj tekst na głos i zacytuj zdania, "
+                      "których żywy człowiek z tej firmy by nie powiedział, bo są hasłem, złotą myślą, wymyślną metaforą albo "
+                      "żartem zasłaniającym treść. Podaj prostszą wersję. Zdań osobistych, z wahaniem albo trochę nierównych "
+                      "nie wygładzaj, a prostoty nie zgłaszaj jako błędu. Zgłoś też zdanie powtórzone na okładce, w materiale "
+                      "i w opisie oraz hasło przejęte od innej marki. "
                       "Nietypowej formy, braku wyjaśnienia albo CTA nie zgłaszaj jako błędu, jeśli wynikają z pomysłu.",
     "quality_control": "Oceń ryzyka i wymogi: prawa do muzyki, zdjęć i wizerunku (szczególnie dzieci), oznaczenie "
                        "treści AI i współpracy reklamowej, twierdzenia i liczby bez źródła, długość i budowę "
@@ -286,7 +288,7 @@ def checkers(session: Session, brand_id: str) -> dict[str, str]:
         member.agent_key: member.name for member in _own_agents(session, brand_id, "check")}
 
 
-def review_prompt(item: ProductionItem, draft: Draft, scope: str) -> str:
+def review_prompt(item: ProductionItem, draft: Draft, scope: str, patterns: str) -> str:
     return f"""Sprawdź materiał przed publikacją: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
 {scope}
 passed=true tylko wtedy, gdy w Twoim zakresie materiał można opublikować bez zmian.
@@ -294,7 +296,7 @@ issues: konkretne poprawki w Twoim zakresie, każda z cytatem miejsca i gotową 
 score: 0–100 według skali ze standardu. summary: najpierw to, co najbardziej obniża ocenę.
 
 {direction.text(item)}
-
+{patterns}
 Materiał:
 {_draft_text(draft.model_dump())}"""
 
@@ -388,12 +390,16 @@ CRITIQUE_SCHEMA = tool_schema(Critique)
 def _critique(session: Session, brand: Brand, item: ProductionItem, draft: Draft, editor: Brain) -> list[str]:
     system = system_prompt(session, brand, item.author)
     prompt = f"""Jesteś redaktorem prowadzącym. Przeczytaj szkic i wypisz najważniejsze konkretne poprawki (najwyżej 6):
-czy szkic wykonuje swój pomysł do końca, pierwsze sekundy, zdania-szablony i ogólniki, rytm i długość, głos marki, wymogi formatu
+czy myśl jest jasna za pierwszym razem, czy szkic wykonuje swój pomysł do końca, zdania, których nikt by nie powiedział na głos,
+ogólniki, rytm i długość, głos marki, wymogi formatu
 {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
 Każda poprawka: zacytowane miejsce, co w nim nie działa i gotowa nowa wersja, najwyżej dwa zdania.
-Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi. Nie poprawiaj go w stronę typowego posta.
+Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi. Nie poprawiaj go w stronę typowego posta i nie
+wygładzaj zdań, które brzmią jak człowiek.
 
 {direction.text(item)}
+
+{samples.text(session, brand.id, item.id)}
 
 Szkic:
 {_draft_text(draft.model_dump())}"""
@@ -457,8 +463,9 @@ def _review(session: Session, brand: Brand, item: ProductionItem, draft: Draft, 
     """Ocena jednego agenta kontroli. GPT może przy tym sprawdzić fakty w sieci (Claude ocenia bez wyszukiwania)."""
     system = system_prompt(session, brand, agent_key)
     scope = CHECKS.get(agent_key, OWN_CHECK)
+    patterns = samples.text(session, brand.id, item.id) if agent_key == "brand_guardian" else ""
     try:
-        review, completion = reviewer.structured(system, review_prompt(item, draft, scope), "zapisz_ocene",
+        review, completion = reviewer.structured(system, review_prompt(item, draft, scope, patterns), "zapisz_ocene",
                                                  "Zapisuje ocenę materiału.", REVIEW_SCHEMA, Review.model_validate,
                                                  web_search=agent_key == "quality_control")
     except StructuredError as error:
