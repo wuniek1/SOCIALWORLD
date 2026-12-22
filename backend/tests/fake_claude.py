@@ -100,7 +100,9 @@ MARKS = {"promise": "Dobra kawa w domu bez żargonu i bez drogiego sprzętu.", "
                    {"kind": "monogram", "title": "Znak 2", "idea": "K jak kubek.", "svg": CUP, "upper": True, "tracking": 80},
                    {"kind": "symbol", "title": "Znak 3", "idea": "Kubek i słońce.", "svg": CUP}],
          "painted": [{"kind": kind, "title": f"Postać {kind}", "idea": "Ptak z ziarnem.", "prompt": "A bird holding a coffee bean"}
-                     for kind in ("wordmark", "emblem", "symbol")]}
+                     for kind in ("wordmark", "emblem", "symbol")]
+         + [{"kind": kind, "title": f"Drugi {kind}", "idea": "Ptak w locie.", "prompt": "A bird in flight, seen from below"}
+            for kind in ("monogram", "emblem", "symbol")]}
 
 
 PLAN_DATE = "2099-01-02T18:00"
@@ -164,7 +166,7 @@ def handler(request: httpx.Request) -> httpx.Response:
         elif tool == "ocen_znaki":
             count = sum(part["type"] == "image" for part in body["messages"][0]["content"])
             report = {"verdicts": [{"number": n, **dict.fromkeys(("brand", "original", "mature", "craft", "small"), scores.get(n, 80)),
-                                    "unusable": scores.get(n) == 0} for n in range(1, count + 1)]}
+                                    "unusable": scores.get(n) == 0, "reason": f"Uwaga {n}."} for n in range(1, count + 1)]}
             report["verdicts"][1]["svg"] = CUP.replace("circle", "ellipse").replace('r="12"', 'rx="9" ry="14"')
         elif tool == "zapisz_znak":
             report = {"svg": CUP.replace('r="12"', 'r="6"'), "letters": LETTERS.replace('r="150"', 'r="90"')}

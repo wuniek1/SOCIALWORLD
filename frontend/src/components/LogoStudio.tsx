@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type LogoOwner } from "../api";
 import { formatUsd } from "../format";
-import type { LogoChoice, LogoMark } from "../types";
+import type { LogoChoice, LogoMark, LogoProject } from "../types";
 import { useLoad } from "../useLoad";
 import { Button, ErrorNotice, Field, Loading } from "./ui";
 
 const POLL_MS = 2500;
+const ARTISTS: Record<LogoProject["artist"], string> = {
+  recraft: "Znaki rysuje Recraft, a Claude pisze brief i ocenia. Nazwa jest złożona fontem marki.",
+  openai: "Rysują Claude i ChatGPT. Z kluczem Recraft w Integracjach wszystkie znaki narysuje Recraft.",
+  claude: "Rysuje sam Claude. Po podłączeniu OpenAI w Integracjach dojdą znaki z ChatGPT, a z kluczem Recraft wszystkie narysuje Recraft.",
+};
 const VIEWS = [
   { kind: "main", label: "Jasne tło" },
   { kind: "dark", label: "Ciemne tło" },
@@ -38,6 +43,11 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
 
   if (!data) return loadError ? <ErrorNotice message={loadError} /> : <Loading />;
   const picked = data.marks.find((mark) => mark.id === choice?.mark);
+  const current = data.marks.filter((mark) => !mark.past);
+  const folded = [
+    { label: "Pozostałe z tej rundy", marks: current.filter((mark) => mark.aside) },
+    { label: "Wcześniejsze propozycje", marks: data.marks.filter((mark) => mark.past) },
+  ].filter(({ marks }) => marks.length);
   const layout = choice?.layout ?? data.layouts[0].key;
   const nameOnly: LogoChoice = { mark: "", layout };
   const nameChosen = choice?.mark === "";
@@ -55,7 +65,7 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
   const picture = (look: LogoChoice) => (
     <span className="logo-option-picture"><img src={api.logoPreviewUrl(owner, "main", look)} alt="" /></span>
   );
-  const option = ({ id, title, idea, source }: LogoMark) => {
+  const option = ({ id, title, idea, source, score, reason, weak }: LogoMark) => {
     const on = id === choice?.mark;
     return (
       <button key={id} type="button" aria-pressed={on} className={`style-choice logo-option${on ? " style-choice-on" : ""}`}
@@ -63,6 +73,7 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
         {picture({ mark: id, layout })}
         <strong>{title}{on && " ✓"}</strong>
         <span className="muted small">{idea}</span>
+        {score !== null && <span className="small"><strong>{weak ? "Słabsze" : "Polecane"} · {score}/100.</strong> {reason}</span>}
         <span className="muted small">{source}</span>
       </button>
     );
@@ -82,11 +93,21 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
               </Button>
             )}
           </div>
-          {data.marks.map(option)}
+          {current.filter((mark) => !mark.aside).map(option)}
         </div>
-        {working && <p className="notice notice-info" role="status">Grafik projektuje różne rodzaje logo, a potem juror odrzuca słabe. Trwa to kilka minut, a najlepsze pojawią się tutaj razem.</p>}
+        {folded.map(({ label, marks }) => (
+          <details key={label} className="logo-others">
+            <summary>{label} ({marks.length})</summary>
+            <div className="logo-options" role="group" aria-label={label}>{marks.map(option)}</div>
+          </details>
+        ))}
+        {!working && data.marks[0]?.weak && (
+          <p className="notice notice-info">W tej rundzie juror nie ma faworyta. Najlepsze propozycje są pierwsze na liście, a powód oceny
+            jest pod każdą. Możesz wybrać, poprawić albo zamówić nowe, które uwzględnią te uwagi.</p>
+        )}
+        {working && <p className="notice notice-info" role="status">Grafik projektuje różne rodzaje logo, a potem juror je ocenia. Trwa to kilka minut, a propozycje pojawią się tutaj razem, od najlepszej.</p>}
         {(error || (!working && data.error)) && <ErrorNotice message={error || data.error} />}
-        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj logo.</strong> Powstaną różne rodzaje, od logotypu po symbol, a zobaczysz najwyżej cztery najlepsze.</p>}
+        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj logo.</strong> Powstaną różne rodzaje, od logotypu po symbol, a juror ułoży je od najlepszego.</p>}
         {picked && <p className="muted small">Kliknij wybrane logo jeszcze raz, żeby cofnąć wybór.</p>}
         <div className="row">
           <Button type="button" variant={data.marks.length ? "secondary" : "primary"} disabled={working}
@@ -95,7 +116,7 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
           </Button>
           <span className="muted small">Około {formatUsd(data.round_usd)} za rundę.</span>
         </div>
-        {!data.painter && <p className="muted small">Rysuje sam Claude. Po podłączeniu OpenAI w Integracjach dojdą logotypy i znaki z modelu graficznego.</p>}
+        <p className="muted small">{ARTISTS[data.artist]}</p>
         {picked && (
           <section className="card logo-refine">
             <h2>Popraw logo „{picked.title}”</h2>

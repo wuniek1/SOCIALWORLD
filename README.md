@@ -18,10 +18,14 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - **Kreator logo** w First Wave (krok przed Załogą) i w Brandingu istniejących marek. Najmocniejszy Claude zaczyna od jednej
   prawdy o marce i projektuje różne rodzaje: logotyp z przerobioną literą, monogram, emblemat i symbol. Znak ma grubość liter
   nazwy. Po podłączeniu OpenAI część logo maluje ChatGPT w wysokiej jakości, a Studio zamienia obraz na wektor z ostrymi rogami.
-- Juror ocenia każde logo: związek z marką, oryginalność, dojrzałość, wykonanie i czytelność na awatarze. Ogólniki, scenki
-  i sztampa odpadają, a na ekran trafiają najwyżej cztery najlepsze. W logotypie sprawdź pisownię nazwy przed zapisem.
+- Juror ocenia każde logo: związek z marką, oryginalność, dojrzałość, wykonanie i czytelność na awatarze. Od razu
+  widać najwyżej cztery najlepsze, a słabsze czekają w zwiniętej liście, każde z oceną i powodem. W logotypie sprawdź
+  pisownię nazwy przed zapisem.
 - Opisujesz poprawkę własnymi słowami i widzisz logo na jasnym i ciemnym tle, na awatarze i grafice. Cena jest przy każdym
-  przycisku. **Recraft** w Integracjach jest nieobowiązkowy: z kluczem rysuje emblemat i symbol od razu jako wektor.
+  przycisku.
+- **Recraft** w Integracjach jest nieobowiązkowy. Z jego kluczem wszystkie znaki rundy rysuje Recraft, a Claude pisze brief i ocenia: sześć pomysłów (monogramy, emblematy,
+  symbole), każdy w dwóch wersjach, ok. 1,30 USD za rundę. Bez środków na saldzie Recraft runda nie startuje i nic nie kosztuje.
+- Nowa runda jest na górze listy, a wcześniejsze propozycje są zwinięte pod nią.
 - Wybrane logo zapisuje trzy wersje: PNG z przezroczystym tłem i SVG do druku. Studio nie sprawdza podobieństwa do cudzych znaków.
 - Logo widać przy nazwie marki w menu, na ekranie powitania, w przycisku powrotu i w Sterze. Poziome logo wgrane z pliku
   zastępuje nazwę. Bez logo zostaje kropka w kolorze marki.

@@ -3,6 +3,8 @@ import io
 import pytest
 from PIL import Image
 
+from studio.catalog.logo import KEEP_SCORE
+from studio.services.logo import Verdict
 from tests import fake_claude, fake_media, fake_openai
 from tests.test_first_wave import BRIEF, choice_of
 from tests.test_first_wave import URL as DRAFTS
@@ -18,7 +20,8 @@ def test_round_offers_different_kinds_judged_as_finished_logos(brand, connect):
     assert client.get(url).json()["marks"] == []
     assert client.post(url).status_code == 202
     data = client.get(url).json()
-    assert (data["status"], data["error"], len(data["marks"])) == ("ready", "", 4)  # najwyżej cztery z sześciu
+    assert (data["status"], data["error"]) == ("ready", "")
+    assert [mark["aside"] for mark in data["marks"]] == [False] * 4 + [True] * 2  # od razu widać najwyżej cztery
     design, review = fake_claude.requests[-2:]
     assert "1. „K” pole" in design["messages"][0]["content"][1]["text"]  # litery nazwy do przerobienia
     assert [part["type"] for part in review["messages"][0]["content"]] == ["image"] * 6 + ["text"]
@@ -30,16 +33,50 @@ def test_round_offers_different_kinds_judged_as_finished_logos(brand, connect):
     assert {"Logo: projekty znaków", "Logo: obrazy znaków"} <= set(purposes)
 
 
-def test_recraft_draws_marks_as_vectors_and_charges_its_own_price(brand, connect, monkeypatch):
+def test_with_recraft_only_recraft_draws(brand, connect):
+    client, url = connect("anthropic", "openai", "recraft"), f"/api/brands/{brand['id']}/logo"
+    paid = (len(fake_openai.image_calls), len(fake_media.recraft_calls))
+    client.post(url)
+    data = client.get(url).json()
+    assert (data["artist"], data["error"]) == ("recraft", "")
+    assert {mark["source"] for mark in data["marks"]} == {"Monogram · Recraft", "Emblemat · Recraft", "Symbol · Recraft"}
+    first = [mark["title"] for mark in data["marks"] if not mark["aside"]]
+    assert len(data["marks"]) == 10 and len(first) == len(set(first)) == 4  # druga wersja pomysłu czeka na liście
+    assert (len(fake_openai.image_calls), len(fake_media.recraft_calls)) == (paid[0], paid[1] + 5)
+    order = fake_media.recraft_calls[-1]
+    assert (order["model"], order["n"]) == ("recraftv4_1_vector", 2)
+    assert order["controls"]["colors"] == [{"rgb": [0x1F, 0x3A, 0x2E]}, {"rgb": [0xE0, 0xA8, 0x4B]}]
+    assert {"key": "recraft", "name": "Recraft", "spent": 0.8} in client.get("/api/costs").json()["providers"]
+
+
+def test_recraft_marks_can_be_refined_without_openai(brand, connect):
     client, url = connect("anthropic", "recraft"), f"/api/brands/{brand['id']}/logo"
-    monkeypatch.setattr(fake_claude, "scores", {1: 10, 2: 10})
+    client.post(url)
+    client.post(f"{url}/refine", json={"mark": client.get(url).json()["marks"][0]["id"], "note": "grubsze linie"})
+    changed = client.get(url).json()["marks"][0]
+    assert changed["source"].endswith("Claude") and not changed["past"]
+
+
+def test_round_is_not_started_without_money_for_its_marks(brand, connect, monkeypatch):
+    client, url = connect("anthropic", "recraft"), f"/api/brands/{brand['id']}/logo"
+    monkeypatch.setitem(fake_media.recraft_balance, "credits", 500)
+    asked = len(fake_claude.requests)
+    client.post(url)
+    data = client.get(url).json()
+    assert data["marks"] == [] and data["error"].startswith("Na saldzie API Recraft jest mniej niż 0,96 USD")
+    assert len(fake_claude.requests) == asked  # Claude też jeszcze nic nie kosztował
+
+
+def test_new_round_leaves_older_ones_behind(brand, connect):
+    client, url = connect("anthropic"), f"/api/brands/{brand['id']}/logo"
+    client.post(url)
+    old = client.get(url).json()["marks"]
     client.post(url)
     marks = client.get(url).json()["marks"]
-    assert [mark["source"] for mark in marks] == ["Symbol · Claude", "Emblemat · Recraft", "Symbol · Recraft"]
-    assert fake_media.recraft_calls[-1]["controls"]["colors"] == [{"rgb": [0x1F, 0x3A, 0x2E]}, {"rgb": [0xE0, 0xA8, 0x4B]}]
-    assert {"key": "recraft", "name": "Recraft", "spent": 0.16} in client.get("/api/costs").json()["providers"]
-    client.post(f"{url}/refine", json={"mark": marks[1]["id"], "note": "grubsze linie"})
-    assert client.get(url).json()["marks"][0]["source"] == "Emblemat · Claude"  # bez OpenAI poprawia Claude
+    assert [mark["past"] for mark in marks] == [False] * 3 + [True] * 3
+    assert [mark["id"] for mark in marks[3:]] == [mark["id"] for mark in old]
+    client.post(f"{url}/refine", json={"mark": old[0]["id"], "note": "grubsze linie"})
+    assert [mark["past"] for mark in client.get(url).json()["marks"]] == [False] * 4 + [True] * 3  # poprawka jest na wierzchu
 
 
 def test_without_openai_claude_draws_alone(brand, connect):
@@ -47,22 +84,33 @@ def test_without_openai_claude_draws_alone(brand, connect):
     before = client.get(url).json()
     client.post(url)
     after = client.get(url).json()
-    assert before["painter"] is False
+    assert before["artist"] == "claude"
     assert [(mark["source"], mark["whole"]) for mark in after["marks"]] == [
         ("Logotyp · Claude", True), ("Monogram · Claude", False), ("Symbol · Claude", False)]
 
 
-@pytest.mark.parametrize("scores, titles, note", [
-    ({1: 40, 2: 76, 3: 91}, ["Znak 3", "Znak 2"], ""),
-    ({1: 40, 2: 30, 3: 50}, ["Znak 3", "Znak 1"], "Żadne logo z tej rundy"),
-    ({1: 0, 2: 30, 3: 50}, ["Znak 3", "Znak 2"], "Żadne logo z tej rundy")])  # błąd w nazwie odpada zawsze
-def test_only_strong_logos_are_shown_from_the_best(brand, connect, monkeypatch, scores, titles, note):
+@pytest.mark.parametrize("scores, order, weak, aside", [
+    ({1: 40, 2: 76, 3: 91}, [3, 2, 1], [False, False, True], [False, False, True]),
+    ({1: 40, 2: 30, 3: 50}, [3, 1, 2], [True, True, True], [False, False, True]),  # bez faworyta widać dwa najlepsze
+    ({1: 0, 2: 30, 3: 90}, [3, 2, 1], [False, True, True], [False, True, True]),  # błąd w nazwie zawsze na końcu
+    ({1: 0, 2: 0, 3: 0}, [1, 2, 3], [True, True, True], [False, False, True])])
+def test_every_paid_logo_stays_with_its_verdict(brand, connect, monkeypatch, scores, order, weak, aside):
     client, url = connect("anthropic"), f"/api/brands/{brand['id']}/logo"
     monkeypatch.setattr(fake_claude, "scores", scores)
     client.post(url)
     data = client.get(url).json()
-    assert [mark["title"] for mark in data["marks"]] == titles
-    assert data["error"].startswith(note) and bool(data["error"]) == bool(note)
+    assert data["error"] == ""
+    assert [(mark["title"], mark["reason"], mark["score"]) for mark in data["marks"]] == [
+        (f"Znak {n}", f"Uwaga {n}.", scores[n]) for n in order]
+    assert ([mark["weak"] for mark in data["marks"]], [mark["aside"] for mark in data["marks"]]) == (weak, aside)
+    client.post(url)
+    design = fake_claude.requests[-2]["messages"][0]["content"][1]["text"]
+    assert "- Znak 3: Uwaga 3." in design  # następna runda zna uwagi jurora
+
+
+def test_one_weaker_trait_does_not_sink_a_good_logo():
+    good = {"number": 1, "brand": 80, "original": 80, "mature": 78, "craft": 75, "small": 60, "reason": "Dobre."}
+    assert Verdict(**good).score >= KEEP_SCORE > Verdict(**{**good, "original": 40}).score  # ogólnik nadal odpada
 
 
 def test_shaded_image_is_refused_instead_of_a_messy_vector(brand, connect, monkeypatch):
@@ -70,21 +118,20 @@ def test_shaded_image_is_refused_instead_of_a_messy_vector(brand, connect, monke
     client, url = connect("anthropic", "openai"), f"/api/brands/{brand['id']}/logo"
     client.post(url)
     data = client.get(url).json()
-    assert len(data["marks"]) == 3 and data["error"].startswith("Nie powstały 3 z 3 logo z modelu graficznego.")
+    assert len(data["marks"]) == 3 and data["error"].startswith("Nie powstały 3 z 3 pomysłów na logo.")
 
 
 @pytest.mark.parametrize("title", ["Znak 1", "Znak 3", "Postać wordmark", "Postać symbol"])
-def test_refined_logo_is_added_and_the_original_stays(brand, connect, monkeypatch, title):
+def test_refined_logo_is_added_and_the_original_stays(brand, connect, title):
     client, url = connect("anthropic", "openai"), f"/api/brands/{brand['id']}/logo"
-    monkeypatch.setattr(fake_claude, "scores", {2: 10, 5: 10})
     client.post(url)
     mark = next(mark for mark in client.get(url).json()["marks"] if mark["title"] == title)
     assert client.post(f"{url}/refine", json={"mark": mark["id"], "note": "  "}).status_code == 422
     client.post(f"{url}/refine", json={"mark": mark["id"], "note": "mniejsze słońce"})
     data = client.get(url).json()
     changed = data["marks"][0]
-    assert len(data["marks"]) == 5 and data["error"] == "" and changed["idea"] == "Poprawka: mniejsze słońce"
-    assert (changed["source"], changed["whole"]) == (mark["source"], mark["whole"])
+    assert len(data["marks"]) == 7 and data["error"] == "" and changed["idea"] == "Poprawka: mniejsze słońce"
+    assert (changed["source"], changed["whole"], changed["score"]) == (mark["source"], mark["whole"], None)
     assert mark["id"] in [item["id"] for item in data["marks"]]
 
 

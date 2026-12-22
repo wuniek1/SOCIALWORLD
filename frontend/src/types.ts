@@ -315,13 +315,17 @@ export type DesignProposal = {
 export type StyleOption = { key: string; label: string; description: string };
 export type LogoKind = "main" | "dark" | "icon";
 /** whole: logotyp, w którym cała nazwa jest znakiem, więc nie ma układu do wyboru. */
-export type LogoMark = { id: string; title: string; idea: string; source: string; whole: boolean };
+export type LogoMark = {
+  id: string; title: string; idea: string; source: string; whole: boolean;
+  /** Ocena jurora; weak: poniżej progu, aside: czeka w zwiniętej liście, past: z wcześniejszej rundy. Logo po poprawce nie ma oceny. */
+  score: number | null; reason: string; weak: boolean; aside: boolean; past: boolean;
+};
 /** Wybrany znak (pusty: sama nazwa) i jego ustawienie względem nazwy. */
 export type LogoChoice = { mark: string; layout: string };
 export type LogoProject = {
   status: "working" | "ready";
   error: string;
-  painter: boolean;
+  artist: "claude" | "openai" | "recraft";
   marks: LogoMark[];
   layouts: { key: string; name: string }[];
   round_usd: number;
