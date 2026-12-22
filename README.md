@@ -15,11 +15,13 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 
 ## Co działa w 0.42.0
 
-- **Kreator logo** w First Wave (krok przed Załogą) i w Brandingu istniejących marek. Claude rysuje trzy znaki jako SVG
-  i sam je ogląda przed pokazaniem, a po podłączeniu OpenAI dochodzą trzy bardziej ilustracyjne z ChatGPT, zamienione na wektor.
-  Znak z cieniami albo gradientem jest odrzucany, bo nie da się go czysto obrysować.
-- Nazwę zawsze składa Studio fontem marki, więc nie ma w niej błędów. Wybierasz układ, opisujesz poprawkę własnymi słowami
-  i widzisz logo na jasnym i ciemnym tle, na awatarze i grafice. Cena jest przy każdym przycisku.
+- **Kreator logo** w First Wave (krok przed Załogą) i w Brandingu istniejących marek. Najmocniejszy Claude zaczyna od jednej
+  prawdy o marce i projektuje różne rodzaje: logotyp z przerobioną literą, monogram, emblemat i symbol. Znak ma grubość liter
+  nazwy. Po podłączeniu OpenAI część logo maluje ChatGPT w wysokiej jakości, a Studio zamienia obraz na wektor z ostrymi rogami.
+- Juror ocenia każde logo: związek z marką, oryginalność, dojrzałość, wykonanie i czytelność na awatarze. Ogólniki, scenki
+  i sztampa odpadają, a na ekran trafiają najwyżej cztery najlepsze. W logotypie sprawdź pisownię nazwy przed zapisem.
+- Opisujesz poprawkę własnymi słowami i widzisz logo na jasnym i ciemnym tle, na awatarze i grafice. Cena jest przy każdym
+  przycisku. **Recraft** w Integracjach jest nieobowiązkowy: z kluczem rysuje emblemat i symbol od razu jako wektor.
 - Wybrane logo zapisuje trzy wersje: PNG z przezroczystym tłem i SVG do druku. Studio nie sprawdza podobieństwa do cudzych znaków.
 - Logo widać przy nazwie marki w menu, na ekranie powitania, w przycisku powrotu i w Sterze. Poziome logo wgrane z pliku
   zastępuje nazwę. Bez logo zostaje kropka w kolorze marki.

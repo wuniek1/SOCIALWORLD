@@ -1,8 +1,11 @@
+import io
+
 import pytest
+from PIL import Image
 
 from studio.catalog.fonts import font_file
 from studio.services import logo_art
-from studio.services.logo_art import LogoArtError
+from studio.services.logo_art import Design, LogoArtError
 
 COLORS = {"primary": "#1F4D3A", "secondary": "#FBF3E4", "accent": "#F2A33A"}
 FONT = font_file("Fraunces", "heading")
@@ -39,11 +42,39 @@ def test_unusable_drawing_is_refused(svg):
 @pytest.mark.parametrize("layout", logo_art.LAYOUTS)
 def test_lockup_fits_mark_and_name_with_polish_letters(layout):
     mark = logo_art.clean(CUP, COLORS)
-    logo = logo_art.lockup("Żółta Gęś", FONT, mark, layout)
+    logo = logo_art.lockup("Żółta Gęś", FONT, Design(mark), layout)
     picture = logo_art.picture(logo, logo_art.paints(COLORS)["main"], 900)
     left, top, right, bottom = picture.getchannel("A").getbbox()
     assert left <= 2 and top <= 2 and right >= picture.width - 2 and bottom >= picture.height - 2
     assert "<text" not in logo.svg() and logo_art.PRIMARY not in logo.svg(logo_art.paints(COLORS)["main"])
+
+
+def test_traced_image_keeps_sharp_corners():
+    drawn = logo_art.clean('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#1F4D3A" d="M10 10h80v80H10z"/>'
+                           '<path fill="#F2A33A" d="M40 40h20v20H40z"/></svg>', COLORS)
+    paint = logo_art.paints(COLORS)["main"]
+    image = Image.new("RGB", (1024, 1024), "white")
+    symbol = logo_art.mark_picture(drawn, paint, 800)
+    image.paste(symbol, (112, 112), symbol)
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    traced = logo_art.mark_picture(logo_art.trace(buffer.getvalue(), COLORS), paint, 800)
+    assert traced.getpixel((4, 4)) == traced.getpixel((795, 795)) == (0x1F, 0x4D, 0x3A, 255)
+    assert traced.getpixel((304, 304)) == (0xF2, 0xA3, 0x3A, 255) and traced.getpixel((292, 400)) == (0x1F, 0x4D, 0x3A, 255)
+
+
+def test_reworked_letter_replaces_the_original_and_stays_in_line():
+    letters, _ = logo_art.lettering("Dom", FONT)
+    added = logo_art.clean('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -900 900 900">'
+                           '<path fill="#1F4D3A" d="M0 -700h500v700H0z"/></svg>', COLORS)
+    name = logo_art.reworked("Dom", FONT, [1], added)
+    logo = logo_art.lockup("Dom", FONT, Design("", name), "above")
+    assert logo.shapes.count("<path") == 3 and "M0 -700h500v700H0z" in logo.shapes
+    assert logo.box[0] + logo.box[2] == pytest.approx(letters.box[0] + letters.box[2])  # reszta liter na swoich miejscach
+
+
+def test_stem_is_a_plausible_share_of_the_capital():
+    assert 0.1 < logo_art.stem(FONT) < 0.4
 
 
 def test_icon_is_square_and_survives_a_round_avatar():

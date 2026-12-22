@@ -24,7 +24,7 @@ PRIMARY, ACCENT, PAPER = "#ff0000", "#00ff00", "#0000ff"
 LAYOUTS = {"beside": "Znak obok nazwy", "above": "Znak nad nazwą"}
 MAX_SVG = 400_000  # znaków
 MARK_SIDE = 1000
-TRACE_SIDE = 1024
+TRACE_SIDE = 1536
 ENLARGE = 3
 EDGE = 5  # grubość krawędzi w pikselach
 MAX_MISS = 0.02  # tyle powierzchni znaku może odbiegać od płaskich kolorów
@@ -97,15 +97,28 @@ def trace(image: bytes, colors: dict[str, str]) -> str:
     # Same krawędzie nie liczą się jako błąd: po zwężeniu znika z nich wszystko, co ma parę pikseli grubości.
     if ImageStat.Stat(miss.filter(ImageFilter.MinFilter(EDGE))).sum[0] > MAX_MISS * ImageStat.Stat(ink).sum[0]:
         raise LogoArtError("Ten znak wyszedł z cieniami albo gradientem, więc nie da się go czysto zamienić na wektor.")
-    # Powiększone i wygładzone pola: obrys idzie po równej krawędzi, a nie po schodkach pikseli.
-    size = (mapped.width * ENLARGE, mapped.height * ENLARGE)
-    smooth = Image.new("RGBA", size, WHITE)
-    for index, role in ((1, PRIMARY), (2, ACCENT)):
-        area = mapped.point(lambda value, wanted=index: 255 * (value == wanted), "L").filter(ImageFilter.GaussianBlur(2.5))
-        smooth.paste(role, mask=area.resize(size, Image.Resampling.BICUBIC).point(lambda value: 255 * (value > 126)))
+    smooth = _areas(flat, mapped, roles)
     config = vtracer.Config(filter_speckle=8 * ENLARGE, corner_threshold=70, length_threshold=8.0, splice_threshold=60,
                             path_precision=0, simplify=1.0)
-    return clean(config.convert_pixels(smooth.tobytes(), *size), {"primary": PRIMARY, "accent": ACCENT})
+    return clean(config.convert_pixels(smooth.tobytes(), *smooth.size), {"primary": PRIMARY, "accent": ACCENT})
+
+
+def _areas(flat: Image.Image, mapped: Image.Image, colors: list[tuple[int, int, int]]) -> Image.Image:
+    """Pola ról powiększone przed podziałem na kolory: wygładzona krawędź obrazu mówi, gdzie dokładnie biegnie linia,
+    więc łuki są równe, a rogi zostają ostre. Piksel wybiera tylko spośród ról, które ma w pobliżu (bez obwódek)."""
+    size = (flat.width * ENLARGE, flat.height * ENLARGE)
+    large = flat.resize(size, Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(2))
+    distances = []
+    for index, color in enumerate(colors):
+        near = mapped.point(lambda value, wanted=index: 255 * (value == wanted), "L").filter(ImageFilter.MaxFilter(EDGE))
+        distance = ImageChops.difference(large, Image.new("RGB", size, color)).convert("L")
+        distances.append(ImageChops.lighter(distance, ImageChops.invert(near.resize(size, Image.Resampling.NEAREST))))
+    areas = Image.new("RGBA", size, WHITE)
+    paper, primary, accent = distances
+    for role, own, others in ((PRIMARY, primary, (paper, accent)), (ACCENT, accent, (paper, primary))):
+        closer = ImageChops.subtract(ImageChops.darker(*others), own).point(lambda value: 255 * (value > 0))
+        areas.paste(role, mask=closer)
+    return areas
 
 
 def _view_box(root: ElementTree.Element) -> tuple[float, float, float, float]:
@@ -168,9 +181,30 @@ def _trimmed(drawing: Drawing) -> Drawing:
 # --- złożenie z nazwą ----------------------------------------------------------------------------------------
 
 
-def _name(text: str, font_file: Path) -> tuple[str, tuple[float, float, float, float], float]:
-    """Nazwa jako krzywe (plik nie wymaga fontu), jej pole i wysokość wersalika."""
-    font = hb.Font(hb.Face(hb.Blob.from_file_path(str(font_file))))
+@dataclass(frozen=True)
+class Design:
+    """Logo z kreatora: znak i litery. Bez własnych liter nazwę składa font marki."""
+
+    mark: str = ""  # znak, a w logotypie jego litera na awatar
+    name: str = ""  # litery w innym kroju albo przerobione
+    capital: float = 0  # wysokość wersalika w name; 0 to logotyp, czyli całe logo bez znaku obok
+
+    @property
+    def whole(self) -> bool:
+        return bool(self.name) and not self.capital
+
+
+@dataclass(frozen=True)
+class Letter:
+    char: str
+    path: str
+    box: tuple[float, float, float, float]  # lewa, górna, prawa, dolna krawędź; linia pisma to y = 0
+
+
+def _letters(text: str, font_file: Path, tracking: float = 0) -> tuple[list[Letter], float]:
+    """Nazwa jako krzywe (plik nie wymaga fontu) i wysokość wersalika. tracking: odstęp w tysięcznych stopnia pisma."""
+    face = hb.Face(hb.Blob.from_file_path(str(font_file)))
+    font = hb.Font(face)
     buffer = hb.Buffer()
     buffer.add_str(text)
     buffer.guess_segment_properties()
@@ -187,21 +221,59 @@ def _name(text: str, font_file: Path) -> tuple[str, tuple[float, float, float, f
     draw.set_quadratic_to_func(lambda a, b, x, y, _: commands.append(f"Q{point(a, b)} {point(x, y)}"))
     draw.set_cubic_to_func(lambda a, b, c, d, x, y, _: commands.append(f"C{point(a, b)} {point(c, d)} {point(x, y)}"))
     draw.set_close_path_func(lambda _: commands.append("Z"))
-    edges = []
+    letters = []
     for info, position in zip(buffer.glyph_infos, buffer.glyph_positions, strict=True):
         font.draw_glyph(info.codepoint, draw)
         ink = font.get_glyph_extents(info.codepoint)
         if ink and ink.width:
             left = pen_x + ink.x_bearing
-            edges.append((left, -ink.y_bearing, left + ink.width, -ink.y_bearing - ink.height))
-        pen_x += position.x_advance
-    if not edges:
+            letters.append(Letter(text[info.cluster], "".join(commands),
+                                  (left, -ink.y_bearing, left + ink.width, -ink.y_bearing - ink.height)))
+        commands.clear()
+        pen_x += position.x_advance + tracking * face.upem / 1000
+    if not letters:
         raise LogoArtError("Font marki nie ma znaków tej nazwy.")
-    left, top = min(edge[0] for edge in edges), min(edge[1] for edge in edges)
-    right, bottom = max(edge[2] for edge in edges), max(edge[3] for edge in edges)
     capital = font.get_glyph_extents(font.get_nominal_glyph(ord("H")) or buffer.glyph_infos[0].codepoint)
-    return (f'<path d="{"".join(commands)}" fill="{PRIMARY}"/>', (left, top, right - left, bottom - top),
-            abs(capital.height) or bottom - top)
+    return letters, abs(capital.height) or letters[0].box[3] - letters[0].box[1]
+
+
+def _path(letter: Letter) -> str:
+    return f'<path d="{letter.path}" fill="{PRIMARY}"/>'
+
+
+def lettering(text: str, font_file: Path, tracking: float = 0) -> tuple[Drawing, float]:
+    """Nazwa złożona fontem i wysokość wersalika."""
+    letters, capital = _letters(text, font_file, tracking)
+    left, top, right, bottom = (pick(letter.box[side] for letter in letters)
+                                for side, pick in enumerate((min, min, max, max)))
+    return Drawing("".join(map(_path, letters)), (left, top, right - left, bottom - top)), capital
+
+
+def letter_sheet(text: str, font_file: Path) -> str:
+    """Litery nazwy dla projektanta: numer, pole i krzywe, w układzie, w którym dorysowuje zmiany."""
+    letters, _ = _letters(text, font_file)
+    return "\n".join(f"{number}. „{letter.char}” pole {' '.join(f'{edge:g}' for edge in letter.box)}: {letter.path}"
+                     for number, letter in enumerate(letters, 1))
+
+
+def reworked(text: str, font_file: Path, hidden: list[int], added: str) -> str:
+    """Logotyp: litery fontu bez tych, które zastępuje rysunek (added to wynik clean w układzie liter)."""
+    letters, _ = _letters(text, font_file)
+    kept = [letter for number, letter in enumerate(letters, 1) if number not in hidden]
+    extra = _parsed(added)
+    x, y, width, height = extra.box
+    boxes = [letter.box for letter in kept] + [(x, y, x + width, y + height)]
+    left, top, right, bottom = (pick(box[side] for box in boxes) for side, pick in enumerate((min, min, max, max)))
+    return Drawing("".join(map(_path, kept)) + extra.shapes, (left, top, right - left, bottom - top)).svg()
+
+
+def stem(font_file: Path) -> float:
+    """Grubość pionowej kreski litery względem wersalika, żeby znak miał tę samą wagę co nazwa."""
+    letters, capital = _letters("l", font_file)
+    left, top, right, bottom = letters[0].box
+    row = _coverage(Drawing(_path(letters[0]), (left, top, right - left, bottom - top)), 200).getchannel("A")
+    middle = row.crop((0, row.height // 2, row.width, row.height // 2 + 1))
+    return ImageStat.Stat(middle).mean[0] / 255 * (right - left) / capital
 
 
 def _placed(shapes: str, box: tuple[float, float, float, float], scale: float, x: float, y: float) -> str:
@@ -215,12 +287,16 @@ def _parsed(mark: str) -> Drawing:
     return Drawing(rest.removesuffix("</svg>"), (x, y, width, height))
 
 
-def lockup(name: str, font_file: Path, mark: str = "", layout: str = "beside") -> Drawing:
-    """Pełne logo: znak z nazwą. Bez znaku zostaje sama nazwa."""
-    text, text_box, capital = _name(name, font_file)
-    if not mark:
-        return Drawing(text, text_box)
-    symbol = _parsed(mark)
+def lockup(name: str, font_file: Path, design: Design, layout: str = "beside") -> Drawing:
+    """Pełne logo: znak z nazwą. Logotyp i sama nazwa nie mają znaku obok."""
+    if design.name:
+        letters, capital = _parsed(design.name), design.capital
+    else:
+        letters, capital = lettering(name, font_file)
+    if design.whole or not design.mark:
+        return letters
+    text, text_box = letters.shapes, letters.box
+    symbol = _parsed(design.mark)
     _, _, mark_width, mark_height = symbol.box
     if layout == "above":
         # Znak ma równoważyć nazwę: wysokość z wersalika, ale szeroki znak nie może być szerszy niż nazwa.
@@ -255,8 +331,7 @@ def icon(name: str, font_file: Path, mark: str = "") -> Drawing:
     if mark:
         symbol = _parsed(mark)
     else:
-        text, box, _ = _name(name[0].upper(), font_file)
-        symbol = Drawing(text, box)
+        symbol, _ = lettering(name[0].upper(), font_file)
     _, _, width, height = symbol.box
     side = math.hypot(width, height) / 0.8 if mark else height / 0.45
     return Drawing(symbol.shapes, (symbol.box[0] - (side - width) / 2, symbol.box[1] - (side - height) / 2, side, side))
@@ -287,12 +362,13 @@ class Version:
     svg: str
 
 
-def version(kind: str, name: str, font_file: Path, colors: dict[str, str], mark: str, layout: str, width: int) -> Version:
+def version(kind: str, name: str, font_file: Path, colors: dict[str, str], design: Design, layout: str,
+            width: int) -> Version:
     paint = paints(colors)[kind]
     if kind != "icon":
-        drawing = lockup(name, font_file, mark, layout)
+        drawing = lockup(name, font_file, design, layout)
         return Version(picture(drawing, paint, width), drawing.svg(paint))
-    drawing = icon(name, font_file, mark)
+    drawing = icon(name, font_file, design.mark)
     x, y, side, _ = drawing.box
     tile = f'<rect x="{x:g}" y="{y:g}" width="{side:g}" height="{side:g}" rx="{side * 0.22:g}" fill="{PRIMARY}"/>'
     # Sam kafelek jest osobną warstwą, bo znak ma na nim wycięcia w jego kolorze.

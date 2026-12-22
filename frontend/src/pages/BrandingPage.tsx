@@ -147,7 +147,7 @@ function LogoSection({ brandId, branding, onChange }: ChoiceProps) {
       </div>
       <div className="title-row logo-studio-title">
         <h2>Kreator logo</h2>
-        <Hint><p>Grafik projektuje znak, a Studio składa go z nazwą fontem marki. Pliki powyżej zmienią się dopiero po zapisaniu.</p></Hint>
+        <Hint><p>Grafik projektuje różne rodzaje logo: z przerobioną literą, monogram, emblemat i symbol. Pliki powyżej zmienią się dopiero po zapisaniu.</p></Hint>
       </div>
       <LogoStudio owner={`/api/brands/${brandId}`} choice={choice} onChange={setChoice} />
       {error && <ErrorNotice message={error} />}

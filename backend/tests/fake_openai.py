@@ -30,7 +30,7 @@ def _png(size: str, prompt: str) -> str:
     width, height = map(int, size.split("x"))
     buffer = io.BytesIO()
     image = Image.new("RGB", (width, height), (180, 140, 100))
-    if "logo mark" in prompt:
+    if "Flat vector artwork" in prompt:
         image.paste("white", (0, 0, width, height))
         shape = Image.linear_gradient("L").resize((400, 400)).convert("RGB") if logo_shaded else "#1F3A2E"
         image.paste(shape, (300, 300, 700, 700))

@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from tests import fake_claude, fake_openai
+from tests import fake_claude, fake_media, fake_openai
 from tests.test_first_wave import BRIEF, choice_of
 from tests.test_first_wave import URL as DRAFTS
 
@@ -13,17 +13,33 @@ def picture(response):
     return Image.open(io.BytesIO(response.content))
 
 
-def test_round_mixes_drawn_and_traced_marks_and_counts_cost(brand, connect):
+def test_round_offers_different_kinds_judged_as_finished_logos(brand, connect):
     client, url = connect("anthropic", "openai"), f"/api/brands/{brand['id']}/logo"
     assert client.get(url).json()["marks"] == []
     assert client.post(url).status_code == 202
     data = client.get(url).json()
-    assert (data["status"], data["error"]) == ("ready", "")
-    assert sorted(mark["source"] for mark in data["marks"]) == ["ChatGPT, obraz"] * 3 + ["Claude"] * 3
-    review = next(body for body in reversed(fake_claude.requests) if body["tools"][0]["name"] == "popraw_znaki")
-    assert [part["type"] for part in review["messages"][0]["content"]] == ["image"] * 3 + ["text"]  # Grafik ogląda swoje znaki
+    assert (data["status"], data["error"], len(data["marks"])) == ("ready", "", 4)  # najwyżej cztery z sześciu
+    design, review = fake_claude.requests[-2:]
+    assert "1. „K” pole" in design["messages"][0]["content"][1]["text"]  # litery nazwy do przerobienia
+    assert [part["type"] for part in review["messages"][0]["content"]] == ["image"] * 6 + ["text"]
+    assert (review["model"], review["output_config"]) == ("claude-opus-5-6", {"effort": "high"})
+    orders = fake_openai.image_calls[-4:]  # logotyp to dwa zlecenia: całość i litera na awatar
+    assert sorted(order["size"] for order in orders) == ["1024x1024"] * 3 + ["1536x1024"]
+    assert sum(order.get("references", 0) for order in orders) == 2
     purposes = [item["name"] for item in client.get("/api/costs").json()["purposes"]]
-    assert {"Logo: projekty znaków", "Logo: znaki z ChatGPT"} <= set(purposes)
+    assert {"Logo: projekty znaków", "Logo: obrazy znaków"} <= set(purposes)
+
+
+def test_recraft_draws_marks_as_vectors_and_charges_its_own_price(brand, connect, monkeypatch):
+    client, url = connect("anthropic", "recraft"), f"/api/brands/{brand['id']}/logo"
+    monkeypatch.setattr(fake_claude, "scores", {1: 10, 2: 10})
+    client.post(url)
+    marks = client.get(url).json()["marks"]
+    assert [mark["source"] for mark in marks] == ["Symbol · Claude", "Emblemat · Recraft", "Symbol · Recraft"]
+    assert fake_media.recraft_calls[-1]["controls"]["colors"] == [{"rgb": [0x1F, 0x3A, 0x2E]}, {"rgb": [0xE0, 0xA8, 0x4B]}]
+    assert {"key": "recraft", "name": "Recraft", "spent": 0.16} in client.get("/api/costs").json()["providers"]
+    client.post(f"{url}/refine", json={"mark": marks[1]["id"], "note": "grubsze linie"})
+    assert client.get(url).json()["marks"][0]["source"] == "Emblemat · Claude"  # bez OpenAI poprawia Claude
 
 
 def test_without_openai_claude_draws_alone(brand, connect):
@@ -31,7 +47,22 @@ def test_without_openai_claude_draws_alone(brand, connect):
     before = client.get(url).json()
     client.post(url)
     after = client.get(url).json()
-    assert before["painter"] is False and [mark["source"] for mark in after["marks"]] == ["Claude"] * 3
+    assert before["painter"] is False
+    assert [(mark["source"], mark["whole"]) for mark in after["marks"]] == [
+        ("Logotyp · Claude", True), ("Monogram · Claude", False), ("Symbol · Claude", False)]
+
+
+@pytest.mark.parametrize("scores, titles, note", [
+    ({1: 40, 2: 76, 3: 91}, ["Znak 3", "Znak 2"], ""),
+    ({1: 40, 2: 30, 3: 50}, ["Znak 3", "Znak 1"], "Żadne logo z tej rundy"),
+    ({1: 0, 2: 30, 3: 50}, ["Znak 3", "Znak 2"], "Żadne logo z tej rundy")])  # błąd w nazwie odpada zawsze
+def test_only_strong_logos_are_shown_from_the_best(brand, connect, monkeypatch, scores, titles, note):
+    client, url = connect("anthropic"), f"/api/brands/{brand['id']}/logo"
+    monkeypatch.setattr(fake_claude, "scores", scores)
+    client.post(url)
+    data = client.get(url).json()
+    assert [mark["title"] for mark in data["marks"]] == titles
+    assert data["error"].startswith(note) and bool(data["error"]) == bool(note)
 
 
 def test_shaded_image_is_refused_instead_of_a_messy_vector(brand, connect, monkeypatch):
@@ -39,19 +70,32 @@ def test_shaded_image_is_refused_instead_of_a_messy_vector(brand, connect, monke
     client, url = connect("anthropic", "openai"), f"/api/brands/{brand['id']}/logo"
     client.post(url)
     data = client.get(url).json()
-    assert len(data["marks"]) == 3 and data["error"].startswith("Nie powstały 3 z 3 znaków z ChatGPT.")
+    assert len(data["marks"]) == 3 and data["error"].startswith("Nie powstały 3 z 3 logo z modelu graficznego.")
 
 
-@pytest.mark.parametrize("source", ["Claude", "ChatGPT, obraz"])
-def test_refined_mark_is_added_and_the_original_stays(brand, connect, source):
+@pytest.mark.parametrize("title", ["Znak 1", "Znak 3", "Postać wordmark", "Postać symbol"])
+def test_refined_logo_is_added_and_the_original_stays(brand, connect, monkeypatch, title):
     client, url = connect("anthropic", "openai"), f"/api/brands/{brand['id']}/logo"
+    monkeypatch.setattr(fake_claude, "scores", {2: 10, 5: 10})
     client.post(url)
-    mark = next(mark for mark in client.get(url).json()["marks"] if mark["source"] == source)
+    mark = next(mark for mark in client.get(url).json()["marks"] if mark["title"] == title)
     assert client.post(f"{url}/refine", json={"mark": mark["id"], "note": "  "}).status_code == 422
     client.post(f"{url}/refine", json={"mark": mark["id"], "note": "mniejsze słońce"})
-    marks = client.get(url).json()["marks"]
-    assert len(marks) == 7 and marks[0]["idea"] == "Poprawka: mniejsze słońce" and marks[0]["source"] == source
-    assert mark["id"] in [item["id"] for item in marks]
+    data = client.get(url).json()
+    changed = data["marks"][0]
+    assert len(data["marks"]) == 5 and data["error"] == "" and changed["idea"] == "Poprawka: mniejsze słońce"
+    assert (changed["source"], changed["whole"]) == (mark["source"], mark["whole"])
+    assert mark["id"] in [item["id"] for item in data["marks"]]
+
+
+def test_lettering_drawn_for_another_name_is_not_used(brand, connect, brand_payload):
+    client, base = connect("anthropic"), f"/api/brands/{brand['id']}"
+    client.post(f"{base}/logo")
+    look = {"mark": client.get(f"{base}/logo").json()["marks"][0]["id"]}
+    before = picture(client.get(f"{base}/logo/preview/main", params=look))
+    client.put(base, json={**brand_payload, "name": "Inna Nazwa"})
+    after = picture(client.get(f"{base}/logo/preview/main", params=look))
+    assert before.size != after.size  # nowa nazwa wraca do fontu marki, ze znakiem obok
 
 
 def test_chosen_logo_replaces_branding_files_and_upload_removes_its_vector(brand, connect):

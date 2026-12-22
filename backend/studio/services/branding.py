@@ -88,12 +88,12 @@ def save_logo(data_dir: Path, brand_id: str, kind: str, content: bytes) -> None:
     _save_png(data_dir, brand_id, kind, picture)
 
 
-def make_logo(data_dir: Path, brand: Brand, kit: BrandKit, mark: str = "", layout: str = "beside") -> None:
-    """Trzy wersje logo: znak z nazwą złożoną fontem i kolorami marki. Bez znaku zostaje nazwa, a na sygnecie litera."""
+def make_logo(data_dir: Path, brand: Brand, kit: BrandKit, design: logo_art.Design, layout: str = "beside") -> None:
+    """Trzy wersje logo w kolorach marki. Bez znaku zostaje nazwa złożona fontem marki, a na sygnecie jej litera."""
     font = font_path(data_dir, kit, "heading") or font_file(FONTS[0], "heading")
     for kind in LOGOS:
         width = ICON_SIDE if kind == "icon" else MAX_LOGO_SIDE
-        version = logo_art.version(kind, brand.name, font, brand.colors, mark, layout, width)
+        version = logo_art.version(kind, brand.name, font, brand.colors, design, layout, width)
         _save_png(data_dir, brand.id, kind, version.picture)
         logo_file(data_dir, brand.id, kind, ".svg").write_text(version.svg, encoding="utf-8")
 

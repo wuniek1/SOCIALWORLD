@@ -17,7 +17,7 @@ class Provider:
 
 CATEGORIES = {
     "ai": "Modele AI",
-    "media": "Wideo, głos i muzyka",
+    "media": "Grafika, wideo, głos i muzyka",
     "data": "Dane i analityka",
 }
 
@@ -38,6 +38,10 @@ PROVIDERS: tuple[Provider, ...] = (
              "Polski lektor do rolek i muzyka z licencją komercyjną. Płatne za znaki i minuty muzyki.",
              "Klucz API z ustawień ElevenLabs (uprawnienia: Text to Speech, Voices, Music).",
              "https://elevenlabs.io/app/settings/api-keys"),
+    Provider("recraft", "Recraft", "media",
+             "Znaki w kreatorze logo rysowane od razu jako wektor. Nieobowiązkowe. Ok. 0,08 USD za znak, płatne z salda API.",
+             "Klucz API z profilu Recraft (API). Wymaga doładowania salda API, osobnego od planu Recraft Studio.",
+             "https://app.recraft.ai/profile/api"),
     Provider("youtube", "YouTube", "data",
              "Wyszukiwanie filmów i statystyki publicznych kanałów.",
              "Klucz YouTube Data API v3 z Google Cloud.",

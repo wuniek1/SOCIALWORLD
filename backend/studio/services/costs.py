@@ -30,7 +30,7 @@ PURPOSES = {
     "first_wave_names": f"{FIRST_WAVE}: nowe nazwy",
     "first_wave_crew": f"{FIRST_WAVE}: Załoga i skille",
     "logo_marks": "Logo: projekty znaków",
-    "logo_image": "Logo: znaki z ChatGPT",
+    "logo_image": "Logo: obrazy znaków",
     "logo_refine": "Logo: poprawki znaku",
     "design_proposal": "Branding: propozycja stylu",
     "publishing_insights": "Publikacja: wnioski z wyników",
@@ -46,7 +46,7 @@ PURPOSES = {
     "video_music": "Wideo: muzyka",
 }
 PROVIDERS = {"anthropic": "Claude", "openai": "OpenAI", "apify": "Apify", "youtube": "YouTube",
-             "higgsfield": "Higgsfield", "elevenlabs": "ElevenLabs"}
+             "higgsfield": "Higgsfield", "elevenlabs": "ElevenLabs", "recraft": "Recraft"}
 
 
 class BudgetExceeded(Exception):

@@ -314,7 +314,8 @@ export type DesignProposal = {
 };
 export type StyleOption = { key: string; label: string; description: string };
 export type LogoKind = "main" | "dark" | "icon";
-export type LogoMark = { id: string; title: string; idea: string; source: string };
+/** whole: logotyp, w którym cała nazwa jest znakiem, więc nie ma układu do wyboru. */
+export type LogoMark = { id: string; title: string; idea: string; source: string; whole: boolean };
 /** Wybrany znak (pusty: sama nazwa) i jego ustawienie względem nazwy. */
 export type LogoChoice = { mark: string; layout: string };
 export type LogoProject = {

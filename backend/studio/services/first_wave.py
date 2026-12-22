@@ -522,7 +522,7 @@ def create_brand(session: Session, data_dir: Path, draft: BrandDraft, choice: Ch
     if session.exec(select(Brand.id).where(Brand.name == choice.brand.name)).first():
         raise JobError(f"Masz już markę „{choice.brand.name}”. Zmień nazwę nowej marki.")
     logo.ensure_idle(session, draft)
-    mark = logo.mark_svg(logo.project_of(session, draft), choice.mark)
+    design = logo.design_of(logo.project_of(session, draft), choice.mark, choice.brand.name)
     draft.status = "created"  # razem z marką w jednej transakcji: drugie kliknięcie nie utworzy drugiej marki
     rows = costs.draft_usage(session, draft)
     draft.usage, draft.brief, draft.proposals, draft.choice, draft.crew, draft.research = [], {}, {}, {}, {}, ""
@@ -533,6 +533,6 @@ def create_brand(session: Session, data_dir: Path, draft: BrandDraft, choice: Ch
         session.add(Usage(**{**row.model_dump(exclude={"id"}), "brand_id": brand.id}))
     logo.adopt(session, draft, brand)
     session.commit()
-    branding.make_logo(data_dir, brand, branding.kit_of(session, brand.id), mark, choice.logo_layout)
+    branding.make_logo(data_dir, brand, branding.kit_of(session, brand.id), design, choice.logo_layout)
     session.refresh(brand)
     return brand

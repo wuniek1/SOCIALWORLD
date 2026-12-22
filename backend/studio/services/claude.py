@@ -13,7 +13,9 @@ from studio.services.ai import MAX_FORM_ATTEMPTS, AIError, Completion, Structure
 
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
+ART_MODEL = "claude-opus-5-6"  # projektowanie: logo, gdzie jakość jest ważniejsza niż cena
 LIGHT_MODEL = "claude-haiku-5-5"  # prosta praca bez twórczości: ok. 20 razy taniej niż Sonnet
+DEEP_TOKENS = 32_000  # limit odpowiedzi razem z myśleniem
 MAX_CONTINUATIONS = 3
 T = TypeVar("T")
 
@@ -85,10 +87,13 @@ class _Tally:
 
 
 class ClaudeClient:
-    def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL):
+    def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL, effort: str = ""):
+        """effort: ile model ma myśleć przed odpowiedzią; pusty to ustawienie domyślne modelu."""
         self._key = api_key
         self._http = http
         self._model = model
+        self._thinking = {"output_config": {"effort": effort}, "max_tokens": DEEP_TOKENS} if effort else {}
+        self._timeout = httpx.Timeout(600.0 if effort else 180.0)
 
     @property
     def model(self) -> str:
@@ -137,7 +142,7 @@ class ClaudeClient:
         problem = "Model nie wypełnił formularza."
         for _ in range(MAX_FORM_ATTEMPTS):
             body = self._send({"model": self._model, "max_tokens": 16000, "system": _cached(system),
-                               "messages": messages, "tools": tools})
+                               "messages": messages, "tools": tools, **self._thinking})
             tally.add(body.get("usage", {}), searches=False)
             content = body.get("content", [])
             raw.append(content)
@@ -168,7 +173,7 @@ class ClaudeClient:
 
     def _send(self, payload: dict) -> dict:
         try:
-            response = self._http.post(API, json=payload, timeout=httpx.Timeout(180.0),
+            response = self._http.post(API, json=payload, timeout=self._timeout,
                                        headers={"x-api-key": self._key, "anthropic-version": "2023-06-01"})
         except httpx.HTTPError as error:
             raise ClaudeError("Brak połączenia z Claude. Sprawdź internet.") from error

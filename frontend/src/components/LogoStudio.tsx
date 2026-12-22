@@ -84,21 +84,21 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
           </div>
           {data.marks.map(option)}
         </div>
-        {working && <p className="notice notice-info" role="status">Grafik projektuje znaki. Zwykle trwa to do trzech minut, a gotowe pojawiają się tutaj po kolei.</p>}
+        {working && <p className="notice notice-info" role="status">Grafik projektuje różne rodzaje logo, a potem juror odrzuca słabe. Trwa to kilka minut, a najlepsze pojawią się tutaj razem.</p>}
         {(error || (!working && data.error)) && <ErrorNotice message={error || data.error} />}
-        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj znaki.</strong> Dostaniesz kilka propozycji do wyboru obok nazwy.</p>}
-        {picked && <p className="muted small">Kliknij wybrany znak jeszcze raz, żeby cofnąć wybór.</p>}
+        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj logo.</strong> Powstaną różne rodzaje, od logotypu po symbol, a zobaczysz najwyżej cztery najlepsze.</p>}
+        {picked && <p className="muted small">Kliknij wybrane logo jeszcze raz, żeby cofnąć wybór.</p>}
         <div className="row">
           <Button type="button" variant={data.marks.length ? "secondary" : "primary"} disabled={working}
             onClick={() => run(() => api.proposeLogos(owner))}>
-            {working ? "Projektuję…" : data.marks.length ? "Pokaż inne znaki" : "Zaprojektuj znaki"}
+            {working ? "Projektuję…" : data.marks.length ? "Pokaż inne" : "Zaprojektuj logo"}
           </Button>
           <span className="muted small">Około {formatUsd(data.round_usd)} za rundę.</span>
         </div>
-        {!data.painter && <p className="muted small">Rysuje sam Claude. Po podłączeniu OpenAI w Integracjach dojdą znaki bardziej ilustracyjne.</p>}
+        {!data.painter && <p className="muted small">Rysuje sam Claude. Po podłączeniu OpenAI w Integracjach dojdą logotypy i znaki z modelu graficznego.</p>}
         {picked && (
           <section className="card logo-refine">
-            <h2>Popraw znak „{picked.title}”</h2>
+            <h2>Popraw logo „{picked.title}”</h2>
             <Field label="Co zmienić?" multiline value={note} onChange={setNote} maxLength={400}
               placeholder="np. Grubsze linie, mniejsze słońce, bez ucha po prawej" />
             <div className="row">
@@ -107,8 +107,8 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
                   const next = await api.refineLogo(owner, picked.id, note);
                   setNote("");
                   return next;
-                })}>Popraw znak</Button>
-              <span className="muted small">Około {formatUsd(data.refine_usd)}. Obecny znak zostaje na liście.</span>
+                })}>Popraw logo</Button>
+              <span className="muted small">Około {formatUsd(data.refine_usd)}. Obecne logo zostaje na liście.</span>
             </div>
           </section>
         )}
@@ -118,7 +118,7 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
       </div>
       <aside>
         {!shown && <p className="muted">{data.marks.length ? "Wybierz logo z listy, a zobaczysz je" : "Gdy wybierzesz logo, zobaczysz je tutaj"} na jasnym i ciemnym tle, na awatarze i grafice.</p>}
-        {choice && picked && (
+        {choice && picked && !picked.whole && (
           <div className="segmented" role="group" aria-label="Układ logo">
             {data.layouts.map(({ key, name }) => (
               <button key={key} type="button" aria-pressed={key === layout} onClick={() => onChange({ ...choice, layout: key })}>{name}</button>

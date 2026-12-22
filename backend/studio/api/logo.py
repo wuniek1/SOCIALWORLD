@@ -77,11 +77,11 @@ def _router(prefix: str, owner_dependency) -> APIRouter:
         data_dir = request.app.state.settings.data_dir
         try:
             subject = logo.subject_of(session, data_dir, owner)
-            mark = logo.mark_svg(logo.project_of(session, owner), look.mark)
+            design = logo.design_of(logo.project_of(session, owner), look.mark, subject.name)
 
             def png(version: str) -> bytes:
                 buffer = io.BytesIO()
-                logo_art.version(version, subject.name, subject.font, subject.colors, mark, look.layout,
+                logo_art.version(version, subject.name, subject.font, subject.colors, design, look.layout,
                                  PREVIEW_WIDTH).picture.save(buffer, "PNG")
                 return buffer.getvalue()
 
@@ -113,7 +113,8 @@ def apply(data: LogoIn, brand: BrandDep, session: SessionDep, request: Request) 
     """Zapis wybranego logo: trzy wersje PNG i SVG zastępują dotychczasowe pliki w Brandingu."""
     data_dir, kit = request.app.state.settings.data_dir, branding.kit_of(session, brand.id)
     try:
-        branding.make_logo(data_dir, brand, kit, logo.mark_svg(logo.project_of(session, brand), data.mark), data.layout)
+        design = logo.design_of(logo.project_of(session, brand), data.mark, brand.name)
+        branding.make_logo(data_dir, brand, kit, design, data.layout)
     except (JobError, LogoArtError) as error:
         raise HTTPException(409, str(error)) from error
     return branding.view(data_dir, brand, kit)
