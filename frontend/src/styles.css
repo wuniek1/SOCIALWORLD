@@ -246,23 +246,29 @@ input[type="checkbox"] { display: block; width: 17px; height: 17px; margin: 0; f
 p:is(.status-ok, .status-error) { margin: 0.25rem 0; }
 .loading { color: var(--muted); padding: 1.5rem 0; }
 
-/* Zakładki, sekcje, okienka i panel szczegółów */
-.tabs-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 0.85rem; }
-.tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; margin-bottom: -1px; }
-.tab { font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.4rem 0.7rem; min-height: var(--control); cursor: pointer; }
-.tab:hover { color: var(--ink); }
-.tab-active { color: var(--ink); font-weight: 700; border-bottom-color: var(--sun); }
-.tab-count { margin-left: 0.35rem; padding: 0 0.4rem; border-radius: 999px; background: var(--sand); color: var(--muted); font: 700 0.8rem "DM Sans", sans-serif; font-variant-numeric: tabular-nums; }
+/* Zakładki i sekcje to jedno podmenu: pas z poświatą, a wybrana część leży na nim jak biała karta z żółtą krawędzią. */
+.tabs-bar, .sections-nav { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; }
+.tab, .section-link { border: 0; border-radius: var(--radius-small); background: none; font: inherit; cursor: pointer; }
+:is(.tab, .section-link):hover { background: rgba(255, 255, 255, 0.6); }
+.tab-active, .section-link[aria-current] { --edge-line: inset 0 -3px 0 var(--sun); background: var(--surface); }
+:is(.tab-active, .section-link[aria-current]):hover { background: var(--surface); }
+:is(.tab-active, .section-link[aria-current]):not(:focus-visible) { box-shadow: var(--edge-line), 0 1px 4px rgba(27, 27, 24, 0.18); }
 
-.sections { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-.sections-nav { position: sticky; top: 1rem; display: grid; gap: 2px; }
-.section-link { display: grid; padding: 0.4rem 0.7rem; border: 0; border-radius: var(--radius-small); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.tabs-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 0.85rem; background: linear-gradient(90deg, var(--glow), var(--sand) 70%); }
+.tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.tab { color: var(--muted); padding: 0.4rem 0.8rem; min-height: var(--control); }
+.tab:hover { color: var(--ink); }
+.tab-active { color: var(--ink); font-weight: 700; }
+.tab-count { margin-left: 0.35rem; padding: 0 0.4rem; border-radius: 999px; background: rgba(27, 27, 24, 0.07); color: var(--muted); font: 700 0.8rem "DM Sans", sans-serif; font-variant-numeric: tabular-nums; }
+
+.sections { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.sections-nav { position: sticky; top: 1rem; display: grid; gap: 2px; background: linear-gradient(180deg, var(--glow), var(--sand) 70%); }
+.section-link { display: grid; padding: 0.4rem 0.8rem; color: var(--ink); text-align: left; }
+.section-link[aria-current] { --edge-line: inset 4px 0 0 var(--sun); }
 .section-link strong { font-weight: 600; }
 .section-link span { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.section-link:hover { background: var(--sand); }
-.section-link[aria-current] { background: var(--sun); }
-.section-link[aria-current] span { color: var(--ink); }
 
+/* Okienka i panel szczegółów */
 .popover { position: relative; display: inline-block; }
 .popover-panel {
   position: absolute; z-index: 20; top: calc(100% + 6px); width: min(320px, calc(100vw - 2rem)); padding: 0.9rem 1rem;
@@ -880,8 +886,9 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
   .sidebar-open .brand-switch { margin-top: 0.5rem; }
   .nav-link { min-height: 40px; }
   .sections { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
-  .sections-nav { position: static; display: flex; overflow-x: auto; padding-bottom: 0.25rem; }
+  .sections-nav { position: static; display: flex; overflow-x: auto; background: linear-gradient(90deg, var(--glow), var(--sand) 70%); }
   .section-link { flex: none; }
+  .section-link[aria-current] { --edge-line: inset 0 -3px 0 var(--sun); }
   .section-link span { display: none; }
   .dna { grid-template-columns: minmax(0, 1fr); }
   .dna-card { grid-column: auto; }
