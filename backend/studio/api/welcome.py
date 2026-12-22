@@ -10,7 +10,7 @@ from studio.api.deps import SessionDep
 from studio.models import Brand, ProductionItem, Profile, Publication
 from studio.services.branding import emblem
 from studio.services.overview import brand_overview, week_start
-from studio.services.publishing import place
+from studio.services.results import place
 
 router = APIRouter(prefix="/api", tags=["welcome"])
 LIMIT = 6

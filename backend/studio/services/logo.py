@@ -48,6 +48,7 @@ from studio.services.logo_art import Design, LogoArtError
 from studio.services.openai import OpenAIClient
 from studio.services.recraft import MODEL as RECRAFT_MODEL
 from studio.services.recraft import VECTOR_USD, RecraftClient, RecraftError
+from studio.services.visual_prompts import References
 
 T = TypeVar("T")
 AGENT = "graphic_designer"
@@ -522,7 +523,7 @@ litery nazwy). W wordmark: która litera się zmienia i jak. Bez kolorów i ogó
 
     def _painted(self, task: str, reference: Image.Image | None = None, size: tuple[int, int] = (1024, 1024)) -> bytes:
         image, completion = self.painter.image(f"{task}\n\n{PAINT_RULES.format(**self.palette)}", f"{size[0]}x{size[1]}",
-                                               IMAGE_QUALITY, [_jpeg(reference)] if reference else None, hint="")
+                                               IMAGE_QUALITY, References(base=[_jpeg(reference)] if reference else []))
         self.bills.append(usage.entry(self.brand_id, AGENT, "logo_image", completion))
         return image
 

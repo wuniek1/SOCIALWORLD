@@ -116,7 +116,7 @@ class MemoryIn(BaseModel):
 
 
 class MemoryUpdate(BaseModel):
-    status: str = Field(pattern="^(active|off)$")
+    status: str = Field(pattern="^(active|off|rejected)$")
 
 
 class CredentialIn(BaseModel):

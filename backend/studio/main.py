@@ -38,7 +38,7 @@ from studio.api import (
 from studio.config import Settings, load_settings
 from studio.db import make_engine, session_factory
 from studio.security import Guard
-from studio.services import delivery, refresh_jobs, topic_jobs
+from studio.services import delivery, lessons, refresh_jobs, topic_jobs
 from studio.services import publishing as publishing_service
 from studio.services.costs import BudgetExceeded
 from studio.services.jobs import JobContext, start_scheduler
@@ -58,8 +58,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
     app.state.jobs = JobContext(engine, app.state.secret_box, lambda: app.state.http(), settings.data_dir)
     if settings.scheduler:
-        start_scheduler(app.state.jobs, [topic_jobs.check_due, refresh_jobs.check_due, publishing_service.check_due,
-                                         delivery.check])
+        start_scheduler(app.state.jobs, [lessons.check_due, topic_jobs.check_due, refresh_jobs.check_due,
+                                         publishing_service.check_due, delivery.check])
     app.add_middleware(Guard, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 

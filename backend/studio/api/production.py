@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production, publishing, video, visual_review
+from studio.services import graphics, production, publishing, subjects, video, visual_review
 from studio.services.jobs import JobError
 from studio.services.prompts import agent_of, member_of
 
@@ -48,6 +48,10 @@ class FeedbackIn(BaseModel):
     feedback: str = Field(min_length=3, max_length=1000)
 
 
+class SubjectsIn(BaseModel):
+    asset_ids: list[int] = Field(max_length=30)
+
+
 class ApprovalIn(BaseModel):
     approval: str = Field(pattern="^(manual|auto)$")
 
@@ -59,6 +63,12 @@ class AnimateIn(BaseModel):
 
 class VisualIn(BaseModel):
     prompt: str = Field(default="", max_length=1200)
+
+
+class ImageAgainIn(BaseModel):
+    prompt: str = Field(default="", max_length=4000)
+    own: bool = False  # opis napisany przez człowieka: trafia do generatora bez stylu serii
+    quality: str = Field(default="medium", pattern="^(medium|high)$")
 
 
 class QualityIn(BaseModel):
@@ -74,7 +84,8 @@ def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
 
 def _with_images(session: SessionDep, item: ProductionItem) -> dict:
     author = agent_of(member_of(session, item.brand_id, item.author), item.author).name
-    return {**item.model_dump(), "author_name": author, "images": graphics.images_of(session, item.id),
+    return {**item.model_dump(), "author_name": author,
+            "subjects": [asset.id for asset in subjects.chosen(session, item)], "images": graphics.images_of(session, item.id),
             "video": video.view(video.video_of(session, item.id)),
             "reviews": {kind: visual_review.view(session, item, kind) for kind in visual_review.KINDS}}
 
@@ -131,6 +142,19 @@ def edit(item_id: int, data: production.Draft, brand: BrandDep, session: Session
     session.add(item)
     session.commit()
     graphics.recompose(session, request.app.state.settings.data_dir, item)
+    session.refresh(item)
+    return _with_images(session, item)
+
+
+@router.put("/{item_id}/subjects")
+def choose_subjects(item_id: int, data: SubjectsIn, brand: BrandDep, session: SessionDep) -> dict:
+    """Zdjęcia produktu, osoby albo miejsca, które grafiki i rolka mają zachować."""
+    item = _item(session, brand.id, item_id)
+    try:
+        subjects.choose(session, item, data.asset_ids)
+    except subjects.SubjectError as error:
+        session.rollback()
+        raise HTTPException(422, str(error)) from error
     session.refresh(item)
     return _with_images(session, item)
 
@@ -217,15 +241,16 @@ def recompose_images(item_id: int, brand: BrandDep, session: SessionDep, request
 
 @router.post("/{item_id}/images/{image_id}/again", status_code=status.HTTP_202_ACCEPTED)
 def make_image_again(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request,
-                     data: VisualIn | None = None) -> dict:
-    """Nowe tło grafiki; z opisem (np. z oceny wizualnej) bez nowego opisu od Grafika."""
+                     data: ImageAgainIn | None = None) -> dict:
+    """Nowe tło grafiki; z opisem (własnym albo z oceny wizualnej) bez nowego opisu od Grafika."""
+    data = data or ImageAgainIn()
     item = _item(session, brand.id, item_id)
     image = session.get(ProductionImage, image_id)
     if image is None or image.item_id != item.id:
         raise HTTPException(404, "Nie ma takiej grafiki.")
     try:
         graphics.start(request.app.state.jobs, item.id, only_missing=False, image_id=image.id,
-                       prompt=data.prompt if data else "")
+                       prompt=data.prompt.strip(), own=data.own, quality=data.quality)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
     session.expire_all()  # grafiki zmieniła praca w tle: świeży odczyt z bazy

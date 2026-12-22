@@ -7,9 +7,10 @@ from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
 from studio.catalog.agents import AGENTS_BY_KEY, COLLABORATION
-from studio.catalog.process import FORMATS, PLATFORM_NAMES
+from studio.catalog.process import FORMAT_NAMES, PLATFORM_NAMES
+from studio.catalog.prompt_examples import WRITING
 from studio.models import AudienceSegment, Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
-from studio.services import audiences, costs, diagnostics, graphics, llm, media, notifications, usage
+from studio.services import costs, diagnostics, direction, graphics, llm, media, notifications, people, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
@@ -19,7 +20,6 @@ from studio.services.openai import OpenAIClient
 from studio.services.prompts import member_of, system_prompt
 
 VIDEO = {"short_video", "long_video"}
-FORMAT_NAMES = {option.key: option.name for option in FORMATS}
 STATS_WINDOW = 20
 
 
@@ -77,7 +77,7 @@ class Review(Tolerant):
     @field_validator("issues", mode="before")
     @classmethod
     def _issues(cls, value) -> list[str]:
-        return _texts(value, 300, 10)
+        return _texts(value, 500, 10)
 
 
 DRAFT_SCHEMA = tool_schema(Draft)
@@ -190,28 +190,37 @@ def _assets(session: Session, brand_id: str) -> str:
 
 PACING = {
     "short_video": (
-        "Rytm krótkiego wideo: scena 1 to hak – najwyżej 1,5 s mówienia (do 8 słów): mocna teza, pytanie, liczba albo "
+        "Zwykły rytm krótkiego wideo, od którego pomysł może odejść: scena 1 to hak – najwyżej 1,5 s mówienia (do 8 słów): mocna teza, pytanie, liczba albo "
         "zaskoczenie, bez powitań i przedstawiania się; jej on_screen to skrót haka (do 6 słów). Kolejne sceny po 2–4 s "
         "(do 12 słów lektora), każda z on_screen (2–6 słów: hasło sceny, nie powtórzenie lektora). Całość 20–45 s, "
         "ostatnia scena z CTA."),
     "long_video": (
-        "Rytm długiego wideo: pierwsze 5 s to hak (obietnica wartości filmu albo pytanie), bez długich powitań; "
+        "Zwykły rytm długiego wideo, od którego pomysł może odejść: pierwsze 5 s to hak (obietnica wartości filmu albo pytanie), bez długich powitań; "
         "on_screen tylko przy ważnych momentach (2–6 słów)."),
 }
 
 
 def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None = None) -> str:
     video = item.format in VIDEO
-    shape = ("script: sceny po kolei (czas, co widać, co mówi lektor albo osoba w kadrze, tekst na ekranie); "
+    shape = ("script: sceny po kolei (czas; co widać, czyli czynność i miejsce, a nie nastrój; co mówi lektor; "
+             "tekst na ekranie). voice i on_screen mogą być puste, także w całej rolce, gdy pomysł obywa się bez słów; "
              f"slides zostaw puste. {PACING[item.format]}" if video else
-             "slides: slajdy karuzeli albo jeden slajd grafiki (nagłówek i krótki tekst); script zostaw puste.")
+             "slides: slajdy karuzeli albo jeden slajd grafiki, tyle, ile potrzebuje pomysł. headline to większy tekst na "
+             "obrazie (do 8 słów), body mniejszy; każdy z nich może być pusty. script zostaw puste.")
     lines = [
         f"Przygotuj tekst materiału: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.",
         f"Temat: {item.title}",
         f"Brief: {item.brief or 'brak dodatkowych wskazówek'}",
+        *_facts(session, item),
         *_audience(session, item),
-        f"Wypełnij: hook (pierwsze zdanie albo kadr), {shape} caption (opis posta), hashtags, cta, notes "
-        "(wskazówki realizacyjne dla nagrania albo grafiki).",
+        direction.text(item),
+        "Wykonaj ten pomysł do końca, zamiast go streszczać albo tłumaczyć. Forma, długość i rytm wynikają z niego. Szczegółów "
+        "użyj tylko tam, gdzie pracują.",
+        WRITING,
+        f"Wypełnij: hook (pierwsze zdanie albo, gdy nikt nie mówi, opis pierwszego kadru), {shape} caption (opis posta: dopowiada to, czego nie "
+        "ma w materiale, zamiast go streszczać; pierwsze zdanie działa samo, bo resztę serwis zwija), hashtags, cta (jedna "
+        "konkretna czynność, która wynika z treści; puste, gdy psułoby pomysł), notes (jak to nagrać albo zaprojektować: miejsce, światło, plan, "
+        "rekwizyt).",
         "materials: id materiałów z biblioteki marki, które warto wykorzystać (tylko z listy poniżej).",
         f"Materiały marki:\n{_assets(session, item.brand_id)}",
     ]
@@ -224,13 +233,23 @@ def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None
     return "\n".join([*lines, *(extra or [])])
 
 
+def _facts(session: Session, item: ProductionItem) -> list[str]:
+    """Źródła tematu z Amber Finder: autor opiera na nich fakty, zamiast je zgadywać."""
+    topic = session.get(Topic, item.topic_id) if item.topic_id else None
+    if topic is None or not topic.sources:
+        return []
+    listing = "; ".join(f"{source['publisher']}, „{source['title']}” ({source['date']})" for source in topic.sources)
+    return [f"Źródła tematu: {listing}. Weryfikacja: {topic.verification}. {topic.verification_note}".strip(),
+            "Faktów spoza briefu i weryfikacji nie dopisuj."]
+
+
 def _audience(session: Session, item: ProductionItem) -> list[str]:
     """Persona, dla której powstaje materiał: agent pisze jej językiem i o jej problemach."""
     segment = session.get(AudienceSegment, item.segment_id) if item.segment_id else None
     if segment is None:
         return []
     return ["Piszesz dla tego segmentu odbiorców (dobierz hak, przykłady i język do tej osoby):",
-            audiences.describe(segment)]
+            people.describe(segment)]
 
 
 def _draft_text(content: dict) -> str:
@@ -244,8 +263,11 @@ def _draft_text(content: dict) -> str:
 
 
 CHECKS = {
-    "brand_guardian": "Oceń zgodność z Brand DNA, tonem i pamięcią marki, jasność haka i CTA oraz to, czy materiał "
-                      "brzmi jak ta marka.",
+    "brand_guardian": "Oceń, czy materiał jest w charakterze marki i nie łamie jej zakazów, i czy "
+                      "wykonuje swój pomysł do końca, zamiast wrócić do schematu: haczyk, wyjaśnienie, puenta. Pierwsza "
+                      "sekunda albo zdanie ma zatrzymać, a reszta nie zawieść. Test podmiany: czy bez logo poznasz, że to "
+                      "ta marka, a nie jej konkurent? Zacytuj zdania, które brzmią jak szablon, i zaproponuj własne. "
+                      "Nietypowej formy, braku wyjaśnienia albo CTA nie zgłaszaj jako błędu, jeśli wynikają z pomysłu.",
     "quality_control": "Oceń ryzyka i wymogi: prawa do muzyki, zdjęć i wizerunku (szczególnie dzieci), oznaczenie "
                        "treści AI i współpracy reklamowej, twierdzenia i liczby bez źródła, długość i budowę "
                        "zgodne z formatem i serwisem.",
@@ -268,7 +290,10 @@ def review_prompt(item: ProductionItem, draft: Draft, scope: str) -> str:
     return f"""Sprawdź materiał przed publikacją: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
 {scope}
 passed=true tylko wtedy, gdy w Twoim zakresie materiał można opublikować bez zmian.
-issues: konkretne poprawki w Twoim zakresie (puste, gdy nie ma uwag). score: 0–100.
+issues: konkretne poprawki w Twoim zakresie, każda z cytatem miejsca i gotową lepszą wersją (puste, gdy nie ma uwag).
+score: 0–100 według skali ze standardu. summary: najpierw to, co najbardziej obniża ocenę.
+
+{direction.text(item)}
 
 Materiał:
 {_draft_text(draft.model_dump())}"""
@@ -292,6 +317,7 @@ def generate(context: JobContext, item_id: int) -> None:
         try:
             mode = _collaboration(session, brand.id, item.author)
             writer, author_model = llm.brain_for(session, context.box, http, brand.id, item.author)
+            direction.of(session, brand, item, item.author, writer)
             draft = _write(session, brand, item, writer)
             if mode == "author_reviewer":
                 editor, editor_model = _editor(session, context, http, brand.id, item.author)
@@ -353,7 +379,7 @@ class Critique(Tolerant):
     @field_validator("notes", mode="before")
     @classmethod
     def _notes(cls, value) -> list[str]:
-        return _texts(value, 300, 8)
+        return _texts(value, 500, 8)
 
 
 CRITIQUE_SCHEMA = tool_schema(Critique)
@@ -362,9 +388,12 @@ CRITIQUE_SCHEMA = tool_schema(Critique)
 def _critique(session: Session, brand: Brand, item: ProductionItem, draft: Draft, editor: Brain) -> list[str]:
     system = system_prompt(session, brand, item.author)
     prompt = f"""Jesteś redaktorem prowadzącym. Przeczytaj szkic i wypisz najważniejsze konkretne poprawki (najwyżej 6):
-siła haka w pierwszych sekundach, rytm i długość, jasność przekazu, ton marki, CTA, wymogi formatu
+czy szkic wykonuje swój pomysł do końca, pierwsze sekundy, zdania-szablony i ogólniki, rytm i długość, głos marki, wymogi formatu
 {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
-Każda poprawka: co zmienić i jak, jednym zdaniem. Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi.
+Każda poprawka: zacytowane miejsce, co w nim nie działa i gotowa nowa wersja, najwyżej dwa zdania.
+Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi. Nie poprawiaj go w stronę typowego posta.
+
+{direction.text(item)}
 
 Szkic:
 {_draft_text(draft.model_dump())}"""

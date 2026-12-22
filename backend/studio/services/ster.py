@@ -8,17 +8,16 @@ from datetime import datetime
 from pydantic import Field
 from sqlmodel import Session, select
 
-from studio.catalog.process import FORMATS, PLATFORM_NAMES
+from studio.catalog.process import FORMAT_NAMES, PLATFORM_NAMES
 from studio.models import Brand, Report
 from studio.services import costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
-from studio.services.audiences import segments_of
 from studio.services.llm import Brain
+from studio.services.people import segments_of
 from studio.services.production import VIDEO, author_for, checkers
 from studio.services.prompts import agent_of, member_of, system_prompt
 
 WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
-FORMAT_NAMES = {option.key: option.name for option in FORMATS}
 
 
 class PlanForm(Tolerant):
@@ -82,7 +81,8 @@ Dziś jest {WEEKDAYS[moment.weekday()]}, {moment:%Y-%m-%d %H:%M}.
 Polecenie: „{text}”
 Ostatni raport marki (tylko gdy polecenie mówi o raporcie): {_last_report(session, brand)}
 
-Wypełnij: title (roboczy tytuł materiału), brief (2–4 zdania dla autora: o czym, dla kogo, jaki efekt, co pokazać),
+Wypełnij: title (roboczy tytuł materiału), brief (2–4 zdania dla autora: jedna teza materiału, dla
+kogo i w jakiej sytuacji, co odbiorca ma zrobić po obejrzeniu, co konkretnie pokazać),
 format (jeden klucz z: {formats}), platform (jeden klucz z: {platforms}),
 segment (nazwa jednego z segmentów: {", ".join(s.name for s in segments) or "brak – zostaw puste"}),
 publish_at (termin publikacji RRRR-MM-DDTGG:MM, jeśli polecenie go podaje lub sugeruje dzień; bez godziny przyjmij 18:00;

@@ -98,6 +98,11 @@ def prompt(brand: Brand, note: str) -> str:
     return f"""Zaproponuj styl wizualny materiałów marki „{brand.name}” tak, żeby pasował do jej Brand DNA, tonu,
 odbiorców i serwisów ({', '.join(brand.platforms) or 'brak'}). Kolory: {colors}. Opis stylu: {note or 'brak'}.
 
+Zacznij od ludzi, do których marka mówi: w jakiej chwili trafią na jej post i co mają poczuć w pierwszej
+sekundzie. Potem zapisz to jako charakter marki, parą z granicą („odważna, ale bez krzyku”), i sprawdź każdy styl z listy
+pod tym kątem: czy go wyraża, czy nie przekracza granicy, czy odróżnia markę od typowych profili w jej kategorii i czy tekst
+da się przeczytać na telefonie w ruchu. Układ, napisy i animacja mają mówić jednym głosem.
+
 {style_options()}
 
 Dostrojenie (tuning), tylko gdy różni się od domyślnego 1.0 / auto:
@@ -105,7 +110,7 @@ Dostrojenie (tuning), tylko gdy różni się od domyślnego 1.0 / auto:
 - shade 0.5–1.4: siła przyciemnienia tła i krycia pola z tekstem;
 - caption_scale 0.8–1.3: wielkość napisów w rolkach; caption_case: auto | upper | normal;
 - motion_speed 0.6–1.6: tempo animacji grafik.
-reason: 2–4 zdania po polsku, dlaczego ten zestaw pasuje do tej marki."""
+reason: 2–4 zdania po polsku: uczucie i para charakteru, z czego w marce wynika każdy wybór i co ten zestaw poświęca."""
 
 
 def propose(session: Session, brand: Brand, designer: Brain, model: str) -> dict:

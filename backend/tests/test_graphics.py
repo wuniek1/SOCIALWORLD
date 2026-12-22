@@ -13,6 +13,8 @@ from tests import fake_claude, fake_media, fake_openai
 SLIDES = [{"headline": "Błąd 1: mielenie", "body": "Za grubo zmielona kawa."},
           {"headline": "Błąd 2: temperatura", "body": "Woda poniżej 90°C."}]
 
+STYLE = "35mm photograph, low side window light, fine grain"
+
 
 @pytest.fixture
 def url(brand):
@@ -48,7 +50,7 @@ def test_carousel_images_are_composed_in_brand_size(ready, url):
     assert [(i["index"], i["status"]) for i in images] == [(0, "done"), (1, "done")]
     assert [call["size"] for call in fake_openai.image_calls] == ["1024x1536", "1024x1536"]
     assert fake_openai.image_calls[0]["model"] == "gpt-image-2.5-flare"
-    assert images[0]["prompt"] == "Warm coffee scene 1, no text"
+    assert images[0]["prompt"] == f"Warm coffee scene 1, no text\nStyle: {STYLE}"
     assert picture(client, f"{url}/{item['id']}/images/{images[0]['id']}").size == (1080, 1350)
 
     assert "references" not in fake_openai.image_calls[0]  # bez wzorców stylu: zwykłe generowanie
@@ -121,7 +123,7 @@ def test_brand_style_references_guide_backgrounds(ready, url, brand):
                     files={"file": ("wzor.png", fake_media.photo(), "image/png")})
     client.post(f"{url}/{item['id']}/images")
     assert [call["references"] for call in fake_openai.image_calls] == [4, 4]  # najwyżej 4 wzorce na obraz
-    assert fake_openai.image_calls[0]["prompt"].startswith("The attached images are brand style references only.")
+    assert fake_openai.image_calls[0]["prompt"].startswith("Images 1-4: brand style references only.")
 
 
 
@@ -136,8 +138,9 @@ def test_visual_review_of_graphics_and_fix_with_new_prompt(ready, url):
     asked = len(fake_claude.requests)
     fixed = client.post(f"{url}/{item['id']}/images/{images[1]['id']}/again",
                         json={"prompt": review["issues"][0]["prompt"]}).json()
-    assert fixed["images"][1]["prompt"] == "Dark moody espresso bar, low key light, empty lower third"
-    assert fake_openai.image_calls[-1]["prompt"] == "Dark moody espresso bar, low key light, empty lower third"
+    fix = f"Dark moody espresso bar, low key light, empty lower third\nStyle: {STYLE}"
+    assert fixed["images"][1]["prompt"] == fix  # poprawka zachowuje styl serii
+    assert fix in fake_openai.image_calls[-1]["prompt"] and "No text" in fake_openai.image_calls[-1]["prompt"]
     assert len(fake_claude.requests) == asked  # bez nowego opisu od Grafika
     assert fixed["reviews"]["graphics"]["outdated"] is True
 
@@ -179,8 +182,9 @@ def test_every_layout_fits_every_size():
         for key in LAYOUTS:
             result = graphics.compose(buffer.getvalue(), size, long, brand, {}, {}, key)
             assert Image.open(io.BytesIO(result)).size == size
-    assert "górnej połowy kadru" in graphics.art_prompt(
-        type("Item", (), {"title": "T", "content": {}})(), [long], brand, "split")
+    item = type("Item", (), {"title": "T", "content": {}, "direction": {}})()
+    prompt = graphics.art_prompt(item, [long], brand, "split", "ink sketch")
+    assert "center of the upper half" in prompt and "przepisz go bez zmian: ink sketch" in prompt
 
 
 def test_free_animation_and_paid_live_background(ready, url, brand, monkeypatch):

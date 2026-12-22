@@ -130,10 +130,11 @@ export type TeamMember = {
 
 export type MemoryEntry = {
   id: number;
-  kind: "rule" | "example" | "insight";
+  kind: "rule" | "example" | "insight" | "way";
   text: string;
   source: string;
-  status: "active" | "off";
+  status: "active" | "off" | "proposed" | "rejected";
+  evidence: number | null;
 };
 
 export type IntegrationStatus = {
@@ -416,7 +417,7 @@ export type AppNotification = {
   id: number;
   brand_id: string;
   brand: string;
-  kind: "report" | "topics" | "refresh" | "production" | "publishing";
+  kind: "report" | "topics" | "refresh" | "production" | "publishing" | "lessons";
   tone: "ok" | "error";
   title: string;
   body: string;
@@ -515,6 +516,8 @@ export type ProductionItem = {
   review: DraftReview;
   alternative: { content?: Draft; review?: DraftReview } | null;
   feedback: string[];
+  direction: { idea?: string; form?: string };
+  subjects: number[];
   edited: boolean;
   auto_approved: boolean;
   updated_at: string;
@@ -522,6 +525,7 @@ export type ProductionItem = {
   video: ProductionVideo | null;
   reviews: Record<ReviewKind, VisualReview | null>;
 };
+export type ImageQuality = "medium" | "high";
 export type ReviewKind = "graphics" | "video";
 export type VisualReview = {
   status: "generating" | "done" | "failed";

@@ -80,6 +80,17 @@ def test_same_answers_reuse_research_and_changed_ones_do_not(client, draft):
     assert searches() == 2
 
 
+def test_crew_is_set_up_with_what_the_owner_said(connect):
+    client = connect("anthropic")
+    created = client.post(URL, json={**BRIEF, "edge": "Proporcje na każdej paczce"}).json()
+    assert "Słabość:" in fake_claude.requests[-1]["messages"][0]["content"]
+    draft = client.get(f"{URL}/{created['id']}").json()
+    client.put(f"{URL}/{draft['id']}/choice", json={"choice": choice_of(draft)})
+    client.post(f"{URL}/{draft['id']}/crew", json=choice_of(draft))
+    prompt = fake_claude.requests[-1]["messages"][0]["content"]
+    assert "Co wyróżnia: Proporcje na każdej paczce" in prompt and "Charakter: Bliska, Odważna" in prompt
+
+
 def _usage(client, draft_id):
     with Session(client.app.state.engine) as session:
         return session.get(BrandDraft, draft_id).usage

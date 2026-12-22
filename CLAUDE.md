@@ -43,7 +43,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 
 **Backend** (`backend/studio`, FastAPI + SQLModel + SQLite):
 - `main.py` – składanie aplikacji, middleware (`TrustedHost`, `security.Guard`), harmonogram zadań
-  (`topic_jobs`, `refresh_jobs`, `publishing.check_due`).
+  (`topic_jobs`, `refresh_jobs`, `lessons`, `publishing.check_due`).
 - `models.py` – tabele; `migrations.py` – kroki jednorazowe i automatyczne dodawanie brakujących kolumn.
 - `api/` – endpointy (jeden plik na obszar). `services/` – logika.
 - `catalog/` – dane stałe: proces (5 kroków i nazwy modułów), agenci, skille, ceny, układy, style, głosy.
@@ -51,16 +51,29 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   na zadania w toku; długie połączenia muszą kończyć się po `app.state.stopping`).
 - Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
+- Prompty: `catalog/standards.py` (standard pracy na rodzaj zadania, dołącza go `prompts.system_prompt`),
+  `services/visual_prompts.py` (budowa promptów obrazu i wideo; zakaz napisów i miejsce na tekst dopisuje kod). Nowy prompt:
+  materiał, wynik, kryteria i przykład, bez powtarzania standardu.
+  Najpierw pomysł, potem prompt: `services/direction.py` (raz na projekt) wymyśla pomysły o różnej budowie, odrzuca wymienne
+  i powtórzone, a wybrany decyduje o formie tekstu, obrazu i ruchu. Nie dodawaj do poleceń stałych układów (hak, kroki, puenta,
+  zbliżenie). Sposób opowiadania marki: `services/storytelling.py` (raz na markę, w Pamięci). Potem `services/prompt_check.py`
+  przepisuje słabe prompty przed płatnym generowaniem. Żaden prompt ani przykład (`catalog/prompt_examples.py`) nie może
+  narzucać estetyki jednej marki. Opis marki to pomoc w zrozumieniu, obowiązują tylko zakazy i zasady z pamięci marki.
+  Role bez własnego wywołania modelu doradzają wykonawcom (`ADVISORS` w `catalog/agents.py`).
 - First Wave (kreator nowej marki, krok przed falą, nie szósty moduł): `services/first_wave.py` + `api/first_wave.py` na szkicu
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
 - Logo: `services/logo.py` (projekt, model graficzny, ocena jurora i poprawki, wspólne dla marki i szkicu; polecenia na górze pliku)
   i `services/logo_art.py` (SVG w rolach główny/akcent/tło, obrys obrazu, litery nazwy, złożenie `Design`, trzy wersje).
   Z kluczem Recraft (`services/recraft.py`) Claude pisze tylko brief (`VECTOR_CRAFT`), a znaki rysuje Recraft w wybranym stylu, bez jurora. Rodzaje, próg oceny i ceny: `catalog/logo.py`.
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
+- Zdjęcia do zachowania (`services/subjects.py`, `ProductionItem.subjects`): prawdziwy produkt, osoba albo miejsce. Rolę każdego
+  obrazu wysłanego do generatora nazywa `visual_prompts.References`; wzorce stylu z Brandingu niosą tylko smak.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Publikacja: `services/publishing.py` (plan, pakiet, wyniki) i `services/delivery.py` (zgoda, wysyłka i stan przez Zernio;
   klient w `zernio.py`, łączenie kont w `api/connect.py`). Jeden klucz obsługuje wiele marek: konta każdej leżą w jej
   profilu Zernio i serwer sprawdza ten profil przed każdą publikacją. Adres powrotu z logowania: `STUDIO_PUBLIC_URL`.
+- Pętla uczenia: `services/results.py` (wyniki publikacji i ich siła), `services/lessons.py` (cotygodniowe propozycje wniosków).
+  Do agentów trafia tylko wniosek zatwierdzony (`MemoryEntry.status`), a liczbę dowodów liczy kod, nie model.
 - Koszty: `services/usage.py` + `services/costs.py` (cele w `PURPOSES`, budżet marki).
 - Przypływ i Ster: `services/overview.py` (fala, praca w tle, decyzje, błędy, kalendarz), `api/overview.py` (SSE
   `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).

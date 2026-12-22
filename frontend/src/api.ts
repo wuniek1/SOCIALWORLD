@@ -1,6 +1,6 @@
 import type {
   AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
-  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -125,7 +125,7 @@ export const api = {
   memory: (id: string) => request<MemoryEntry[]>(`/api/brands/${id}/memory`),
   addMemory: (id: string, kind: string, text: string) =>
     request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text })),
-  setMemory: (id: string, entry: number, status: "active" | "off") =>
+  setMemory: (id: string, entry: number, status: MemoryEntry["status"]) =>
     request<MemoryEntry>(`/api/brands/${id}/memory/${entry}`, json("PATCH", { status })),
   deleteMemory: (id: string, entry: number) =>
     request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
@@ -234,6 +234,8 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production`, json("POST", data)),
   editProject: (id: string, item: number, content: Draft) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/content`, json("PUT", content)),
+  chooseSubjects: (id: string, item: number, assets: number[]) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/subjects`, json("PUT", { asset_ids: assets })),
   reviseProject: (id: string, item: number, feedback: string) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/revise`, json("POST", { feedback })),
   approveProject: (id: string, item: number) =>
@@ -242,6 +244,8 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images`, json("POST")),
   makeImageAgain: (id: string, item: number, image: number, prompt = "") =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt })),
+  makeOwnImage: (id: string, item: number, image: number, prompt: string, quality: ImageQuality) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt, quality, own: true })),
   reviewVisually: (id: string, item: number, kind: ReviewKind) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/review/${kind}`, json("POST")),
   imageUrl: (id: string, item: number, image: number, version: string) =>
@@ -325,8 +329,9 @@ export const api = {
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/results`),
   saveMetrics: (id: string, publication: number, metrics: PublicationMetrics) =>
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/${publication}/metrics`, json("PUT", metrics)),
+  proposedInsights: (id: string) => request<{ insights: MemoryEntry[] }>(`/api/brands/${id}/publishing/insights`),
   publicationInsights: (id: string) =>
-    request<{ insights: string[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
+    request<{ insights: MemoryEntry[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
   chooseAlternative: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/alternative`, json("POST")),
   recomposeImages: (id: string, item: number) =>

@@ -11,10 +11,10 @@ from datetime import timedelta
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
-from studio.models import Brand, Topic, TopicRun, TopicSettings, now
-from studio.services import usage
+from studio.models import Brand, Report, Topic, TopicRun, TopicSettings, now
+from studio.services import results, usage
 from studio.services.ai import AIError, StructuredError, first_json, rating, text, tool_schema
 from studio.services.llm import Brain
 from studio.services.openai import OpenAIClient
@@ -23,6 +23,7 @@ from studio.services.prompts import system_prompt
 WEIGHTS = {"momentum": 0.35, "fit": 0.30, "reach": 0.20, "freshness": 0.15}
 VERIFICATION_FACTOR = {"potwierdzony": 1.0, "częściowo": 0.85, "niepotwierdzony": 0.5, "brak weryfikacji": 1.0}
 REPEAT_WINDOW = timedelta(days=14)
+REPORT_WINDOW = timedelta(days=30)
 RESEARCH_SEARCHES = 5  # więcej wyszukiwań dokłada głównie koszt (wyniki trafiają do zapytania), nie tematy
 MAX_VERIFIED = 6  # GPT sprawdza źródła tylko najmocniejszych tematów: te i tak trafiają do produkcji
 WORD = re.compile(r"\w+")
@@ -160,10 +161,25 @@ def score(scores: Scores, verification: str) -> int:
     return round(base * VERIFICATION_FACTOR.get(verification, 1.0))
 
 
-def research_prompt(brand: Brand, focus: str) -> str:
+def experience(session: Session, brand: Brand) -> str:
+    """Co marka już wie: wyniki własnych publikacji i luki konkurencji z ostatniego raportu."""
+    parts = []
+    if facts := results.facts(session, brand.id):
+        parts.append(f"{facts}\nWiększość tematów niech rozwija to, co zadziałało, a co najmniej dwa niech sprawdzą coś, "
+                     "czego marka jeszcze nie próbowała.")
+    report = session.exec(select(Report).where(Report.brand_id == brand.id, Report.status == "done",
+                                               Report.created_at >= now() - REPORT_WINDOW)
+                          .order_by(col(Report.created_at).desc())).first()
+    if report and (gaps := (report.content or {}).get("gaps")):
+        parts.append("Czego według ostatniego raportu szukają odbiorcy, a konkurencja nie daje: " + " | ".join(gaps))
+    return "\n\n".join(parts)
+
+
+def research_prompt(brand: Brand, focus: str, known: str = "") -> str:
     return f"""Zrób przegląd gorących tematów i rynku dla marki „{brand.name}”.
 Szczególnie interesuje nas: {focus or brand.niche}
 Rynek: {brand.market}.
+{known}
 
 Przeszukaj sieć: newsy, serwisy społecznościowe (YouTube, Instagram, TikTok, Facebook, LinkedIn), podcasty,
 blogi, raporty i badania. Skup się na ostatnich 7 dniach. Najpierw rynek marki, potem świat.
@@ -171,7 +187,14 @@ Zanotuj:
 1. Wydarzenia i tematy, o których teraz się mówi w niszy marki, z liczbami.
 2. Trendy w treściach: formaty, haki i style, które teraz rosną.
 3. Badania i dane rynkowe: nastroje odbiorców, zmiany zachowań, ruchy konkurencji.
-Przy każdym punkcie: źródło, pełny link https i data. Podawaj tylko to, co znalazłeś."""
+Przy każdym punkcie: źródło, pełny link https i data. Podawaj tylko to, co znalazłeś.
+
+Na koniec wybierz 6–10 najlepszych tematów i do każdego dopisz:
+- dlaczego teraz: co się zmieniło w ostatnich dniach;
+- kąt marki: co ta marka może powiedzieć, a konkurencja nie powie;
+- człowiek i uczucie: kogo ten temat dotyka, w jakiej chwili dnia i co ma po nim poczuć;
+- pomysł: format, serwis i gotowe pierwsze zdanie materiału, konkretne i zrozumiałe bez kontekstu.
+Temat, w którym marka nie ma nic własnego do powiedzenia, pomiń, nawet gdy jest głośny."""
 
 
 def form_prompt(notes: str) -> str:
@@ -183,8 +206,10 @@ Notatki:
 Zasady:
 - Podsumowanie rynku: 3–4 zdania, co dzieje się teraz w niszy marki.
 - Tematy: 6–10, każdy z 1–4 źródłami z notatek (link https, data). Nie wymyślaj linków.
-- Oceny 0–100: tempo wzrostu, zasięg, dopasowanie do marki, świeżość. Oceniaj surowo i uczciwie.
-- Pomysł: konkretny format, serwis i pierwsze zdanie materiału.
+- Oceny 0–100: tempo wzrostu, zasięg, dopasowanie do marki, świeżość. 80+ tylko z dowodem w notatkach (liczba, data);
+  bez dowodu najwyżej 60.
+- summary: co się stało i co z tego wynika dla marki (kąt marki, człowiek i uczucie z notatek). why_now: co się zmieniło.
+- Pomysł: format, serwis i pierwsze zdanie przepisz z notatek dosłownie.
 - Przy trudnych tematach pomysł musi być odpowiedzialny: numery pomocowe, bez opisów metod, ostrożny język."""
 
 
@@ -235,7 +260,8 @@ def run(session: Session, brand: Brand, run_row: TopicRun, brain: Brain, gpt: Op
     """clerk: tańszy model, który przepisuje gotowy research na formularz tematów (bez nowego researchu)."""
     settings = settings_for(session, brand)
     system = system_prompt(session, brand, "trend_analyst")
-    research = brain.complete(system, research_prompt(brand, settings.focus), max_searches=RESEARCH_SEARCHES,
+    research = brain.complete(system, research_prompt(brand, settings.focus, experience(session, brand)),
+                               max_searches=RESEARCH_SEARCHES,
                                country="PL" if brand.market.lower() == "polska" else "")
     usage.record(session, brand.id, "trend_analyst", "topics_research", research)
     try:

@@ -56,6 +56,11 @@ def _describe(payload: dict, response: httpx.Response) -> str:
     ])
 
 
+def _picture(image: bytes) -> dict:
+    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                        "data": base64.b64encode(image).decode()}}
+
+
 def _cached(system: str) -> list[dict]:
     """Instrukcje agenta (Brand DNA, skille, pamięć marki) z oznaczeniem do pamięci podręcznej: kolejne
     wywołania z tą samą instrukcją w ciągu kilku minut (formularz po researchu, poprawki) płacą za nią ułamek."""
@@ -101,7 +106,7 @@ class ClaudeClient:
 
     def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion:
         """Zadanie dla agenta, opcjonalnie z wyszukiwaniem w sieci. Zwraca tekst i zużycie."""
-        payload = {"model": self._model, "max_tokens": 8000, "system": _cached(system),
+        payload = {"model": self._model, "max_tokens": 16000, "system": _cached(system),
                    "messages": [{"role": "user", "content": prompt}]}
         if max_searches:
             tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": max_searches}
@@ -125,17 +130,15 @@ class ClaudeClient:
         """Odpowiedź jako wypełniony formularz (narzędzie ze schematem JSON), sprawdzona funkcją parse.
 
         Claude wypełnia formularz bez wyszukiwania w sieci (web_search dotyczy GPT); research robi complete().
-        images: obrazy JPEG do obejrzenia, w podanej kolejności.
+        Z images Claude ogląda obrazy JPEG w podanej kolejności.
 
         Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
         tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.
         """
         instruction = (f"Odpowiedz wyłącznie jednym wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu. "
                        "Nie dziel danych na kilka wywołań.")
-        pictures = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                                 "data": base64.b64encode(image).decode()}} for image in images or []]
         text = f"{prompt}\n\n{instruction}"
-        messages = [{"role": "user", "content": [*pictures, {"type": "text", "text": text}] if pictures else text}]
+        messages = [{"role": "user", "content": [*map(_picture, images), {"type": "text", "text": text}] if images else text}]
         tools = [{"name": tool_name, "description": description, "input_schema": schema}]
         tally = _Tally()
         raw = []

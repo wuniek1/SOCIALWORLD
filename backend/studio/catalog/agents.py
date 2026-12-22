@@ -136,7 +136,7 @@ INSTRUCTIONS = {
         "Wymyślasz koncepcje i serie treści, które pasują do marki i wyróżniają ją na tle konkurencji. Pilnujesz spójności: ten sam głos, rytm i rozpoznawalne elementy."
     ),
     "scriptwriter": (
-        "Piszesz scenariusze krótkich i długich form wideo: hak w pierwszych sekundach, rozwinięcie, puenta i wezwanie do działania. Piszesz językiem odbiorcy, zdaniami do powiedzenia na głos."
+        "Piszesz scenariusze krótkich i długich form wideo: budowa wynika z pomysłu, a pierwsze sekundy dają powód, żeby zostać. Gdy ktoś mówi, piszesz zdaniami do powiedzenia na głos."
     ),
     "copywriter": (
         "Piszesz opisy, nagłówki i wezwania do działania w głosie marki. Krótko, konkretnie, bez banałów i obietnic bez pokrycia."
@@ -174,6 +174,14 @@ INSTRUCTIONS = {
     "publisher": (
         "Przygotowujesz publikację: opis dopasowany do platformy, hashtagi, godzinę i kolejność w kalendarzu. Nie publikujesz bez zatwierdzenia przez właściciela marki."
     ),
+}
+# Role, które nie mają własnego wywołania modelu: ich wskazówki i skille dla marki dostaje ten, kto wykonuje zadanie.
+ADVISORS = {
+    "copywriter": ("creative_director", "publisher"),
+    "scriptwriter": ("creative_director", "storyboard_artist", "publisher"),
+    "graphic_designer": ("creative_director", "art_director", "photographer", "cgi_designer"),
+    "video_director": ("creative_director", "art_director", "photographer", "cgi_designer", "storyboard_artist",
+                       "sound_designer", "editor"),
 }
 AGENTS = tuple(replace(agent, instructions=INSTRUCTIONS[agent.key]) for agent in AGENTS)
 AGENTS_BY_KEY = {agent.key: agent for agent in AGENTS}

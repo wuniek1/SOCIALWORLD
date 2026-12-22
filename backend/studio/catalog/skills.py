@@ -21,7 +21,7 @@ SKILLS: tuple[Skill, ...] = (
           "Zakończ jednym jasnym wezwaniem do działania dopasowanym do celu: zapisz, udostępnij, skomentuj albo wejdź w link."),
     Skill("carousel_edu", "Karuzela edukacyjna", "Wiedza podana w 5–8 slajdach z puentą na końcu.",
           ("graphic_designer", "copywriter"),
-          "Ułóż wiedzę w 5–8 slajdów: okładka z obietnicą, po jednym kroku na slajd, puenta i wezwanie do zapisania."),
+          "Gdy materiał uczy i pomysł nie narzuca innej budowy, ułóż wiedzę w 5–8 slajdów: okładka z obietnicą, po jednym kroku na slajd, puenta i wezwanie do zapisania."),
     Skill("viral_score", "Ocena potencjału viralowego", "Wynik 0–100 z uzasadnieniem dla każdego tematu.",
           ("trend_analyst",),
           "Oceń potencjał każdego tematu w skali 0–100: tempo wzrostu w niszy, zaangażowanie, obecność w kilku serwisach i dopasowanie do marki. Podaj uzasadnienie w jednym zdaniu."),

@@ -1,4 +1,4 @@
-# DËNËGA 0.42.0
+# DËNËGA 0.46.1
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,64 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.42.0
+## Co działa w 0.46.1
+
+- **Opis obrazu.** Pod każdą grafiką widać opis, z którego powstała. Możesz go poprawić albo wkleić własny: Studio go nie
+  przepisuje, dodaje tylko kadrowanie, zasady (bez napisów, naturalni ludzie) i rolę dołączonych zdjęć.
+- Przy takim obrazie wybierasz jakość: średnią albo wysoką.
+
+## Co działało w 0.46.0
+
+- **Zdjęcia do zachowania.** W projekcie wybierasz do 4 zdjęć z Materiałów: produkt, osobę albo miejsce, które mają wyglądać
+  jak naprawdę. To co innego niż wzorce stylu z Brandingu. Może to być sam trudny detal, a resztę zbuduje opis.
+- **Jedna sesja zamiast przypadkowych kadrów.** Przy takich zdjęciach kolejne grafiki i kadry rolki powstają w tym samym
+  miejscu i świetle, a ocena wizualna porównuje wynik ze zdjęciami.
+- Rolka ze zdjęciami do zachowania wymaga podłączonego OpenAI, bo to ono rysuje pierwszy kadr.
+
+## Co działało w 0.45.0
+
+- **Najpierw pomysł, potem prompt.** Do każdego materiału powstaje kilka pomysłów o różnej budowie. Studio odrzuca te, które po
+  wymianie rekwizytów podpisałaby inna marka, i te, które powtarzają budowę ostatnich materiałów. Wybrany pomysł decyduje
+  o formie tekstu, obrazu i ruchu. Widać go w projekcie w „Pomysł”.
+- **Każda marka opowiada po swojemu.** Przy pierwszym materiale Załoga znajduje sposób opowiadania, który wynika z jej pracy.
+  Zobaczysz go w Pamięci marki, w „Jak opowiadamy”, i możesz go wyłączyć.
+- Polecenia dla autora, Grafika i Reżysera nie narzucają już haka, kroków, puenty ani zbliżeń przedmiotów. Kontrola nie
+  poprawia nietypowej formy w stronę zwykłego posta.
+- **Rolka bez słów:** gdy pomysł obywa się bez lektora, powstaje sam obraz z muzyką.
+
+## Co działało w 0.44.0
+
+- **Wyniki uczą kolejną falę.** Raz w tygodniu Analityk wyników sam proponuje, co powtórzyć, a czego unikać. Działa, gdy włączony
+  jest cotygodniowy przegląd tematów, a przerwę w pracy Studia nadrabia po starcie. Nie rusza, gdy nie ma nowych wyników.
+- **Ty decydujesz.** Propozycje czekają w Przypływie i High Tide. Do pamięci marki trafiają dopiero zatwierdzone, a nowy
+  wniosek może zastąpić nieaktualny. Odrzucone nie wracają.
+- **Mała próba to nie reguła.** Wniosek z mniej niż 3 publikacji ma znak „Do sprawdzenia” i tak widzą go agenci. Publikacje
+  młodsze niż 3 dni i bez punktu odniesienia niczego nie potwierdzają.
+- **Prawdziwe wyniki trafiają do przeglądu tematów i do kierunku materiału,** czyli do tekstu, obrazu i ruchu. Przegląd tematów
+  dostaje też luki konkurencji z ostatniego raportu.
+- Przypływ przypomina o publikacjach bez wyników.
+
+## Co działało w 0.43.0
+
+- **Kierunek materiału:** zanim powstanie szkic, Studio ustala dla kogo on jest, w jakiej chwili trafia do odbiorcy, co ma
+  on poczuć i jak ma wyglądać ten jeden materiał. Ten sam kierunek dostają autor, Strażnik marki, Grafik i Reżyser wideo.
+  Uczy się na Twoich uwagach i hakach przyjętych bez poprawek, a wyglądu ostatnich materiałów nie powtarza.
+- **Kontrola promptów przed płatnym generowaniem:** słabe opisy obrazów i ujęć są pisane od nowa, zanim za nie zapłacisz.
+- **Opis marki pomaga ją zrozumieć, a nie narzuca wzoru.** Zawsze obowiązują prawda, zakazy, zasady z pamięci marki, jej nazwa
+  i logo. Zalecenia głosu, styl obrazów i kolory to punkt wyjścia.
+- **Cała Załoga ma wpływ na wynik:** wskazówki i własne skille Dyrektora kreatywnego, Fotografa, Storyboard Artist
+  i pozostałych doradców trafiają do tego, kto wykonuje zadanie. Wcześniej nie działały.
+- **Standardy promptów według zadania:** strategia i nazwy, teksty, analiza, ocena, obraz i wideo. Każdy agent dostaje
+  standard swojej pracy, także własny agent marki. Są w `backend/studio/catalog/standards.py`.
+- **Nazwy w First Wave** przechodzą przez sześć kryteriów, a przy każdej widać też jej słabą stronę. Załoga dostaje opis
+  właściciela: wyróżnik, odbiorców i charakter marki.
+- **Grafiki:** jeden styl na całą serię. Nowe tło pojedynczego slajdu pasuje do pozostałych.
+- **Wideo:** osobny opis wyglądu kadru i osobny opis ruchu dla Kling. Postacie są opisane tak samo w każdej scenie, a muzyka
+  ma tempo, tonację i przebieg.
+- **Autor szkicu** zna źródła tematu i ich weryfikację, a bez wybranego segmentu pisze do jednego z głównych odbiorców marki.
+- Oceny mają opisaną skalę: od 85 do publikacji, 70–84 drobne poprawki, poniżej 70 wymaga pracy.
+
+## Co działało w 0.42.0
 
 - **Kreator logo** w First Wave (krok przed Załogą) i w Brandingu istniejących marek. Najmocniejszy Claude zaczyna od jednej
   prawdy o marce i projektuje różne rodzaje: logotyp z przerobioną literą, monogram, emblemat i symbol. Znak ma grubość liter

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { Icon } from "../components/Icon";
 import type { BrandContext } from "../components/Layout";
 import { Button, ConfirmButton, ErrorNotice, Field, Loading, PageHeader, Popover, Toggle } from "../components/ui";
+import { isSolid } from "../memory";
 import type { MemoryEntry } from "../types";
 import { useLoad } from "../useLoad";
 
@@ -15,16 +16,18 @@ const SOURCES: Record<string, string> = {
   control: "Kontrola jakości",
   import: "Przeniesione z marką",
   first_wave: "Z kreatora marki",
+  way: "Zaproponowane przez Załogę",
 };
 
 const SHOWN = 10;
 const YES = "Tak: ";
 const NO = "Unikaj: ";
 
-type Mark = "yes" | "no" | "own" | "insight";
+type Mark = "yes" | "no" | "own" | "insight" | "way";
 const GROUPS: { mark: Mark; symbol: string; title: string; has: (entry: MemoryEntry) => boolean }[] = [
   { mark: "yes", symbol: "✓", title: "Tak mówimy", has: (entry) => entry.text.startsWith(YES) },
   { mark: "no", symbol: "✕", title: "Tego unikamy", has: (entry) => entry.text.startsWith(NO) },
+  { mark: "way", symbol: "~", title: "Jak opowiadamy", has: (entry) => entry.kind === "way" },
   { mark: "insight", symbol: "↗", title: "Co działa", has: (entry) => entry.kind === "insight" },
   { mark: "own", symbol: "+", title: "Dodane zasady", has: () => true },
 ];
@@ -111,6 +114,7 @@ function Group({ brandId, act, mark, symbol, title, entries }: {
               <summary>
                 <span className="memory-mark" aria-hidden>{symbol}</span>
                 <span>{wording(entry.text)}</span>
+                {!isSolid(entry) && <span className="muted small">Do sprawdzenia</span>}
                 {entry.status === "off" && <span className="muted small">Wyłączona</span>}
               </summary>
               <div className="memory-details">

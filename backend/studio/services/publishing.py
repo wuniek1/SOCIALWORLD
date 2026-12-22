@@ -1,4 +1,4 @@
-"""Publikacja: kalendarz gotowych materiałów, pakiet do publikacji i wyniki po publikacji.
+"""Publikacja: kalendarz gotowych materiałów, pakiet do publikacji i wpisywanie wyników (ich odczyt: results.py).
 
 Na połączone konto Studio wysyła materiał samo, po Twojej zgodzie (delivery.py). Na pozostałe publikujesz sam: Studio
 przypomina o terminie, daje pakiet (pliki i opis) i po wklejeniu adresu posta łączy go z danymi konta z Analizy.
@@ -9,16 +9,13 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import Field
 from sqlmodel import Session, col, select
 
 from studio.catalog.process import OTHER_PLATFORM, PLATFORM_NAMES
-from studio.models import Brand, Channel, ProductionItem, Publication, Video, now
-from studio.services import channels, costs, graphics, notifications, usage, video
-from studio.services.ai import StructuredError, Tolerant, tool_schema
+from studio.models import Channel, ProductionItem, Publication, now
+from studio.services import channels, graphics, notifications, video
 from studio.services.jobs import JobContext, aware
-from studio.services.llm import Brain
-from studio.services.prompts import system_prompt
+from studio.services.results import place
 
 IN_DELIVERY = ("sending", "waiting")  # materiał jest wysyłany albo czeka na termin w Zernio
 AI_LABEL = ("Materiał powstał z pomocą AI: jeśli serwis ma oznaczenie treści wygenerowanej przez AI "
@@ -36,15 +33,6 @@ def publications_of(session: Session, brand_id: str) -> list[Publication]:
 
 def own_accounts(session: Session, brand_id: str, platform: str) -> list[Channel]:
     return [c for c in channels.channels_of(session, brand_id, platform) if c.role == "own"]
-
-
-def place(session: Session, publication: Publication) -> str:
-    """Gdzie idzie materiał: serwis, a gdy wybrano konto, także jego nazwa."""
-    account = session.get(Channel, publication.channel_id) if publication.channel_id else None
-    name = PLATFORM_NAMES.get(publication.platform, publication.platform)
-    if account is None:
-        return name
-    return account.title if account.platform == OTHER_PLATFORM else f"{name}, {account.title or account.handle}"
 
 
 def schedule(session: Session, brand_id: str, item: ProductionItem, platform: str, scheduled_at: datetime,
@@ -140,81 +128,6 @@ def package(data_dir: Path, session: Session, item: ProductionItem) -> bytes:
                 if name and (base / name).is_file():
                     archive.write(base / name, target, compress_type=zipfile.ZIP_STORED)
     return buffer.getvalue()
-
-
-# --- wyniki -------------------------------------------------------------------------------------------------
-
-
-def _matched(session: Session, publication: Publication) -> tuple[Channel, Video] | None:
-    """Post z danych konta marki (Analiza → odświeżanie kont), którego adres pasuje do wklejonego."""
-    url = publication.post_url.rstrip("/")
-    if not url:
-        return None
-    accounts = [c for c in channels.channels_of(session, publication.brand_id, publication.platform)
-                if c.role == "own"]
-    for account in accounts:
-        for row in session.exec(select(Video).where(Video.channel_id == account.id)).all():
-            if (row.url and row.url.rstrip("/") == url) or (row.external_id and row.external_id in url):
-                return account, row
-    return None
-
-
-def results(session: Session, brand_id: str) -> list[dict]:
-    """Opublikowane materiały z wynikami: z danych konta (z porównaniem do mediany konta), z Zernio albo wpisane ręcznie."""
-    rows = []
-    for publication in publications_of(session, brand_id):
-        if publication.status != "published":
-            continue
-        item = session.get(ProductionItem, publication.item_id)
-        match = _matched(session, publication)
-        stats = None
-        if match:
-            account, post = match
-            stats = next((row for row in channels.video_rows(session, account) if row["id"] == post.external_id), None)
-        metrics = {key: stats[key] for key in ("views", "likes", "comments", "shares")} if stats else \
-            dict(publication.metrics)
-        rows.append({
-            "id": publication.id, "item_id": item.id, "title": item.title, "format": item.format,
-            "platform": publication.platform, "place": place(session, publication), "post_url": publication.post_url,
-            "published_at": publication.published_at, "source": "account" if stats else "zernio" if publication.metrics_at and publication.metrics else "manual",
-            "metrics": metrics, "vs_median": stats["vs_median"] if stats else None,
-            "engagement": stats["engagement"] if stats else None, "hook": item.content.get("hook", ""),
-        })
-    return rows
-
-
-class Insight(Tolerant):
-    text: str = Field(min_length=10, max_length=300)
-
-
-class InsightsForm(Tolerant):
-    insights: list[Insight] = Field(default_factory=list, max_length=6)
-
-
-INSIGHTS_SCHEMA = tool_schema(InsightsForm)
-
-
-def insights(session: Session, brand: Brand, analyst: Brain) -> list[str]:
-    """Analityk wyników czyta opublikowane materiały i ich wyniki i wypisuje wnioski do pamięci marki."""
-    data = results(session, brand.id)
-    if len(data) < 2:
-        raise PublishingError("Wnioski mają sens od 2 opublikowanych materiałów z wynikami.")
-    costs.ensure_budget(session, brand.id)
-    lines = [f"- {row['title']} ({row['format']}, {row['place']}): "
-             f"hak „{row['hook']}”; wyniki {row['metrics']}; względem mediany konta {row['vs_median'] or 'brak'}"
-             for row in data]
-    prompt = ("Przeanalizuj wyniki opublikowanych materiałów marki i wypisz 3–5 konkretnych wniosków dla zespołu "
-              "(co działa, czego unikać: formaty, haki, tematy, serwisy). Każdy wniosek jednym zdaniem po polsku, "
-              "z odniesieniem do liczb. Bez wniosków z jednego przypadku podanych jako reguła.\n\n" + "\n".join(lines))
-    try:
-        form, completion = analyst.structured(system_prompt(session, brand, "performance_analyst"), prompt,
-                                              "zapisz_wnioski", "Zapisuje wnioski z wyników publikacji.",
-                                              INSIGHTS_SCHEMA, InsightsForm.model_validate)
-    except StructuredError as error:
-        usage.record(session, brand.id, "performance_analyst", "publishing_insights", error.completion)
-        raise
-    usage.record(session, brand.id, "performance_analyst", "publishing_insights", completion)
-    return [insight.text for insight in form.insights]
 
 
 def view(session: Session, publication: Publication) -> dict:

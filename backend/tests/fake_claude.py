@@ -47,6 +47,25 @@ broken_report = False
 review_passed = False
 quality_passed = True
 video_material = None
+prompt_fixes: list[dict] = []
+IDEAS = {
+    "obvious": ["Barista w ciepłym świetle", "Trzy błędy przy espresso"],
+    "ideas": [{"idea": f"Pomysł {number}: młynek prowadzi dziennik swoich pomyłek.", "form": "Wpisy z numerem ząbka, bez wniosku.",
+               "truth": "Palarnia sama psuła, zanim nauczyła innych."} for number in range(1, 5)],
+}
+DIRECTION = {
+    "verdicts": [{"number": 1, "skeleton": "narzędzie zapisuje swoje pomyłki", "other_brand": ""},
+                 {"number": 2, "skeleton": "ekspert wylicza trzy błędy", "other_brand": "każda szkoła gotowania"}],
+    "chosen": 1,
+    "idea": "Młynek prowadzi dziennik pomyłek i w ostatnim wpisie milczy, bo wreszcie nie ma się czego czepiać.",
+    "form": "Pięć krótkich wpisów z numerem ząbka, ostatni pusty.",
+    "skeleton": "narzędzie zapisuje pomyłki, a ostatni wpis zostaje pusty",
+    "truth": "Sami palimy i sami psuliśmy.",
+    "voice": "Zrzędliwy młynek: „Ząbek 14. Znowu piasek”.",
+    "look": "Skan zeszytu warsztatowego, granat i bursztyn, bez zdjęć kawy.",
+    "details": ["młynek z pękniętą pokrywką"], "avoid": "Rady dla początkujących na końcu.",
+}
+WAYS = {"ways": ["Głos zabierają u nich narzędzia, nie barista.", "Pomyłki pokazują z numerem partii."]}
 requests: list[dict] = []
 CACHE = {"read": 0}  # tokeny z pamięci podręcznej w odpowiedziach atrapy
 
@@ -143,6 +162,14 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_sposob_opowiadania":
+            report = WAYS
+        elif tool == "zapisz_pomysly":
+            report = IDEAS
+        elif tool == "zapisz_kierunek":
+            report = DIRECTION
+        elif tool == "zapisz_poprawki_promptow":
+            report = {"fixes": prompt_fixes}
         elif tool == "zapisz_dopasowanie":
             report = {"score": "82%", "reason": "Ton i odbiorcy zbliżeni do marki.", "segment_ids": ["1", 99],
                       "ideas": ["Wspólna rolka o porannej kawie", "Recenzja młynka"]}
@@ -179,8 +206,10 @@ def handler(request: httpx.Request) -> httpx.Response:
                       "format": "short_video", "platform": "myspace", "segment": "nie ma takiego",
                       "publish_at": PLAN_DATE}
         elif tool == "zapisz_wnioski":
-            report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta."},
-                                   {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie."}]}
+            report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta.",
+                                    "supports": [1, 2, 3, 99]},
+                                   {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie.",
+                                    "supports": [1], "against": [2], "replaces": 1}]}
         elif tool == "zapisz_uwagi":
             report = {"notes": ["Hak jest za długi: skróć do 6 słów.", "CTA na końcu jest za słabe."]}
         elif tool == "zapisz_styl_marki":
@@ -188,11 +217,13 @@ def handler(request: httpx.Request) -> httpx.Response:
                       "tuning": {"text_scale": 2.5, "caption_case": "upper", "shade": "mocno"},
                       "reason": "Marka mówi odważnie do młodych miłośników kawy, więc mocne nagłówki i szybkie tempo."}
         elif tool == "zapisz_plan_wideo":
-            report = {"shots": [{"visual": "Close-up of sour espresso face, warm light", "material_id": None},
+            report = {"style": "35mm photograph, low side window light, deep green and amber, fine grain",
+                      "shots": [{"visual": "Close-up of sour espresso face, warm light", "motion": "He winces. Slow push-in.",
+                                 "material_id": None},
                                 {"visual": "Grinder and espresso machine, slow dolly", "material_id": video_material}],
                       "music": "Warm lo-fi beat, soft piano, 85 bpm"}
         elif tool == "zapisz_obrazy":
-            report = {"images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
+            report = {"style": "35mm photograph, low side window light, fine grain", "images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
         elif tool == "zapisz_ocene" and "„Kontrola jakości”" in system_text(body):
             report = ({"passed": True, "score": 88, "summary": "Bez ryzyk.", "issues": []} if quality_passed
                       else {"passed": False, "score": 60, "summary": "Brak oznaczenia.",
