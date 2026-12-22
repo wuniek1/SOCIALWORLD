@@ -19,6 +19,7 @@ CATEGORIES = {
     "ai": "Modele AI",
     "media": "Wideo, głos i muzyka",
     "data": "Dane i analityka",
+    "publishing": "Publikacja",
 }
 
 PROVIDERS: tuple[Provider, ...] = (
@@ -46,6 +47,11 @@ PROVIDERS: tuple[Provider, ...] = (
              "Dane kont z Instagrama, TikToka i Facebooka: obserwujący, posty i reakcje. Płatne w Apify za wynik.",
              "Token API z ustawień konta Apify.",
              "https://console.apify.com/settings/integrations"),
+    Provider("zernio", "Zernio", "publishing",
+             "Publikacja z High Tide na Twoje konta: Instagram, TikTok, YouTube, Facebook i LinkedIn. "
+             "Dwa konta są bezpłatne, kolejne kosztują w Zernio do 6 USD miesięcznie.",
+             "Klucz API z zernio.com, zaczynający się od sk_. Konta połączysz potem w Moich kontach.",
+             "https://zernio.com/dashboard/api-keys"),
     Provider("vidiq", "vidIQ", "data",
              "Słowa kluczowe i trendy YouTube przez MCP.",
              "Adres serwera MCP i token vidIQ.",

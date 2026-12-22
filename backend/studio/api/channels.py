@@ -102,16 +102,22 @@ def videos(channel_id: int, brand: BrandDep, session: SessionDep) -> list[dict]:
     return service.video_rows(session, _channel(session, brand.id, channel_id))
 
 
+def _remove(session: SessionDep, channels: list[Channel]) -> None:
+    if any(channel.zernio_id for channel in channels):
+        raise HTTPException(409, "To konto jest połączone do publikacji. Najpierw je odłącz.")
+    for channel in channels:
+        service.remove_channel(session, channel)
+
+
 @router.delete("/{channel_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove(channel_id: int, brand: BrandDep, session: SessionDep) -> None:
-    service.remove_channel(session, _channel(session, brand.id, channel_id))
+    _remove(session, [_channel(session, brand.id, channel_id)])
     session.commit()
 
 
 @router.post("/remove", status_code=status.HTTP_204_NO_CONTENT)
 def remove_many(chosen: ChannelIds, brand: BrandDep, session: SessionDep) -> None:
-    for channel in [_channel(session, brand.id, channel_id) for channel_id in set(chosen.ids)]:
-        service.remove_channel(session, channel)
+    _remove(session, [_channel(session, brand.id, channel_id) for channel_id in set(chosen.ids)])
     session.commit()
 
 

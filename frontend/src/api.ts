@@ -1,5 +1,5 @@
 import type {
-  AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
+  AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
   TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -121,6 +121,17 @@ export const api = {
   removeChannels: (id: string, ids: number[]) => request<void>(`/api/brands/${id}/channels/remove`, json("POST", { ids })),
   syncChannel: (id: string, channel: number) =>
     request<Channel>(`/api/brands/${id}/channels/${channel}/sync`, json("POST")),
+  remoteAccounts: (id: string, channel: number) => request<RemoteAccount[]>(`/api/brands/${id}/channels/${channel}/connection`),
+  linkAccount: (id: string, channel: number, account: string) =>
+    request<Channel>(`/api/brands/${id}/channels/${channel}/connection`, json("PUT", { account_id: account })),
+  disconnectAccount: (id: string, channel: number) =>
+    request<Channel>(`/api/brands/${id}/channels/${channel}/connection`, json("DELETE")),
+  startLogin: (id: string, channel: number) =>
+    request<{ id: string; url: string }>(`/api/brands/${id}/channels/${channel}/connection/login`, json("POST")),
+  loginState: (id: string, channel: number, login: string) =>
+    request<LoginState>(`/api/brands/${id}/channels/${channel}/connection/login/${login}`),
+  chooseLoginOption: (id: string, channel: number, login: string, option: string) =>
+    request<LoginState>(`/api/brands/${id}/channels/${channel}/connection/login/${login}`, json("POST", { option_id: option })),
   videos: (id: string, channel: number) => request<VideoRow[]>(`/api/brands/${id}/channels/${channel}/videos`),
 
   discovery: (id: string) => request<DiscoveryProfile>(`/api/brands/${id}/discovery`),
@@ -276,6 +287,12 @@ export const api = {
     request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/published`, json("POST", { post_url: postUrl })),
   deletePublication: (id: string, publication: number) =>
     request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}`, json("DELETE")),
+  deliveryPreview: (id: string, publication: number) =>
+    request<DeliveryPreview>(`/api/brands/${id}/publishing/${publication}/delivery`),
+  deliver: (id: string, publication: number, consent: DeliveryConsent) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/delivery`, json("POST", consent)),
+  withdrawDelivery: (id: string, publication: number) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/delivery`, json("DELETE")),
   packageUrl: (id: string, item: number) => `/api/brands/${id}/publishing/package/${item}`,
   publicationResults: (id: string) =>
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/results`),

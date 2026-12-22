@@ -1,4 +1,4 @@
-# DËNËGA 0.38.4
+# DËNËGA 0.39.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,18 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.38.4
+## Co działa w 0.39.0
+
+- **Łączenie własnych kont** (Moje konta → konto → „Połącz konto”): Instagram, TikTok, YouTube, Facebook i LinkedIn.
+  Logujesz się na stronie serwisu, a Studio nie widzi hasła. Potrzebny jest klucz Zernio w Integracjach.
+- **Publikacja z High Tide:** podgląd materiału, opisu i konta, wybór „od razu” albo „w terminie”, oznaczenie treści AI
+  i ustawienia wymagane przez serwis. Bez Twojego kliknięcia nic nie wychodzi, a zlecenie można wycofać przed terminem.
+- Ponowienie po błędzie albo zerwanym połączeniu najpierw sprawdza, czy post już powstał, więc nie publikuje go dwa razy.
+- Grafiki oznaczone jako AI trafiają na TikToka jako szkic: TikTok pozwala je opublikować tylko w swojej aplikacji.
+- Adres posta i wyniki z Zernio wracają same do High Tide. Publikacja z pakietu (ZIP) działa jak dotąd.
+- Sprawdzone na atrapie Zernio, jeszcze nie na prawdziwym kluczu i kontach.
+
+## Co działało w 0.38.4
 
 - **Ctrl+C zamyka Studio od razu**, także przy otwartej karcie przeglądarki. Gdy Załoga pracuje, Studio najpierw kończy
   zlecone zadania (często już opłacone) i samo się zamyka. Drugie Ctrl+C przerywa je natychmiast.

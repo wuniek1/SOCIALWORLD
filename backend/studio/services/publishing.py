@@ -1,7 +1,7 @@
 """Publikacja: kalendarz gotowych materiałów, pakiet do publikacji i wyniki po publikacji.
 
-Dopóki serwisy nie są połączone przez OAuth, publikujesz sam: Studio przypomina o terminie, daje pakiet (pliki
-i opis) i po wklejeniu adresu posta łączy go z danymi konta z Analizy, żeby pokazać wyniki.
+Na połączone konto Studio wysyła materiał samo, po Twojej zgodzie (delivery.py). Na pozostałe publikujesz sam: Studio
+przypomina o terminie, daje pakiet (pliki i opis) i po wklejeniu adresu posta łączy go z danymi konta z Analizy.
 """
 
 import io
@@ -20,6 +20,7 @@ from studio.services.jobs import JobContext, aware
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
 
+IN_DELIVERY = ("sending", "waiting")  # materiał jest wysyłany albo czeka na termin w Zernio
 AI_LABEL = ("Materiał powstał z pomocą AI: jeśli serwis ma oznaczenie treści wygenerowanej przez AI "
             "albo współpracy reklamowej, włącz je przy publikacji.")
 
@@ -64,14 +65,21 @@ def schedule(session: Session, brand_id: str, item: ProductionItem, platform: st
     return publication
 
 
+def ensure_not_sent(publication: Publication) -> None:
+    if publication.delivery in IN_DELIVERY:
+        raise PublishingError("Ten materiał jest już zlecony do publikacji. Najpierw wycofaj go w High Tide.")
+
+
 def reschedule(session: Session, publication: Publication, scheduled_at: datetime) -> None:
+    ensure_not_sent(publication)
     publication.scheduled_at, publication.reminded = scheduled_at, False
     session.add(publication)
     session.commit()
 
 
 def mark_published(session: Session, publication: Publication, post_url: str) -> None:
-    publication.status, publication.post_url = "published", post_url.strip()
+    ensure_not_sent(publication)
+    publication.status, publication.delivery, publication.post_url = "published", "", post_url.strip()
     publication.published_at = publication.published_at or now()
     session.add(publication)
     session.commit()
@@ -90,7 +98,8 @@ def check_due(context: JobContext, moment: datetime) -> None:
     """Powiadomienie, gdy minie termin zaplanowanej publikacji (raz na publikację)."""
     with Session(context.engine) as session:
         due = session.exec(select(Publication).where(Publication.status == "planned",
-                                                     Publication.reminded == False)).all()  # noqa: E712
+                                                     Publication.reminded == False,  # noqa: E712
+                                                     col(Publication.delivery).not_in(IN_DELIVERY))).all()
         for publication in due:
             if aware(publication.scheduled_at) > moment:
                 continue
@@ -151,7 +160,7 @@ def _matched(session: Session, publication: Publication) -> tuple[Channel, Video
 
 
 def results(session: Session, brand_id: str) -> list[dict]:
-    """Opublikowane materiały z wynikami: z danych konta (z porównaniem do mediany konta) albo wpisanymi ręcznie."""
+    """Opublikowane materiały z wynikami: z danych konta (z porównaniem do mediany konta), z Zernio albo wpisane ręcznie."""
     rows = []
     for publication in publications_of(session, brand_id):
         if publication.status != "published":
@@ -167,7 +176,7 @@ def results(session: Session, brand_id: str) -> list[dict]:
         rows.append({
             "id": publication.id, "item_id": item.id, "title": item.title, "format": item.format,
             "platform": publication.platform, "place": place(session, publication), "post_url": publication.post_url,
-            "published_at": publication.published_at, "source": "account" if stats else "manual",
+            "published_at": publication.published_at, "source": "account" if stats else "zernio" if publication.metrics_at and publication.metrics else "manual",
             "metrics": metrics, "vs_median": stats["vs_median"] if stats else None,
             "engagement": stats["engagement"] if stats else None, "hook": item.content.get("hook", ""),
         })
@@ -210,10 +219,17 @@ def insights(session: Session, brand: Brand, analyst: Brain) -> list[str]:
 
 def view(session: Session, publication: Publication) -> dict:
     item = session.get(ProductionItem, publication.item_id)
-    overdue = publication.status == "planned" and aware(publication.scheduled_at) <= now()
-    return {**publication.model_dump(), "title": item.title, "format": item.format, "overdue": overdue,
-            "place": place(session, publication),
+    overdue = (publication.status == "planned" and publication.delivery not in IN_DELIVERY
+               and aware(publication.scheduled_at) <= now())
+    shown = publication.model_dump(exclude={"delivery_options", "remote_key", "remote_id"})
+    return {**shown, "title": item.title, "format": item.format, "overdue": overdue,
+            "place": place(session, publication), "delivery_when": (publication.delivery_options or {}).get("when"),
             "caption": caption_text(item)}
+
+
+def in_delivery(session: Session, item: ProductionItem) -> bool:
+    return session.exec(select(Publication.id).where(Publication.item_id == item.id,
+                                                     col(Publication.delivery).in_(IN_DELIVERY))).first() is not None
 
 
 def remove_all(session: Session, item: ProductionItem) -> None:

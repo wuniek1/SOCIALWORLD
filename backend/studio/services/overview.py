@@ -8,7 +8,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from studio.catalog.process import STEPS
 from studio.models import (
@@ -27,7 +27,7 @@ from studio.models import (
 )
 from studio.services.jobs import aware
 from studio.services.progress import brand_progress
-from studio.services.publishing import place
+from studio.services.publishing import IN_DELIVERY, place
 
 PATHS = {"brand": "marka", "analysis": "analiza", "topics": "tematy", "production": "produkcja",
          "publishing": "publikacja"}
@@ -116,7 +116,8 @@ def _waiting(session: Session, brand: Brand, board: Board, moment: datetime) -> 
                                    _project(brand, item.id), item.updated_at))
     for publication, title in session.exec(
         select(Publication, ProductionItem.title).join(ProductionItem, ProductionItem.id == Publication.item_id)
-        .where(Publication.brand_id == brand.id, Publication.status == "planned")
+        .where(Publication.brand_id == brand.id, Publication.status == "planned",
+               col(Publication.delivery).not_in(IN_DELIVERY))
     ).all():
         if aware(publication.scheduled_at) <= moment:
             board.waiting.append(Entry("publishing", f"Opublikuj: {title}", "Termin minął – oznacz publikację",
@@ -156,6 +157,10 @@ def _errors(session: Session, brand: Brand, board: Board) -> None:
                                                                 ProductionVideo.status == "failed")).all():
             board.errors.append(Entry("production", f"Wideo: {titles[video.item_id]}", video.error,
                                       _project(brand, video.item_id), video.updated_at))
+    for publication in session.exec(select(Publication).where(Publication.brand_id == brand.id,
+                                                              Publication.delivery == "failed")).all():
+        board.errors.append(Entry("publishing", f"Nie opublikowano: {titles[publication.item_id]}",
+                                  publication.delivery_error, _link(brand, "publishing"), publication.sent_at))
 
 
 def _calendar(session: Session, brand: Brand, board: Board, monday: date) -> list[Event]:
@@ -173,7 +178,8 @@ def _calendar(session: Session, brand: Brand, board: Board, monday: date) -> lis
         if inside(moment):
             done = " · opublikowano" if publication.status == "published" else ""
             events.append(Event("publish", title, aware(moment), 30, f"{place(session, publication)}{done}",
-                                _link(brand, "publishing"), None if done else publication.id))
+                                _link(brand, "publishing"),
+                                None if done or publication.delivery in IN_DELIVERY else publication.id))
 
     def daily(when: str, weekday: int, title: str, minutes: int, link: str) -> None:
         hour, minute = map(int, when.split(":"))

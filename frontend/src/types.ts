@@ -113,6 +113,17 @@ export type Channel = {
   video_count: number;
   synced_at: string | null;
   error: string;
+  /** Konto połączone do publikacji przez Zernio; puste, gdy publikujesz sam. */
+  zernio_id: string;
+  zernio_name: string;
+};
+
+/** Konto do wyboru: połączone wcześniej w Zernio. */
+export type RemoteAccount = { id: string; name: string; username: string };
+export type LoginState = {
+  status: "awaiting_authorization" | "awaiting_selection" | "connected" | "failed" | "expired";
+  error: string;
+  options: { id: string; name: string; kind: string }[];
 };
 
 /** Przebieg liczby obserwujących (90 dni), zmiana w procentach (30 dni) i liczba materiałów (30 dni). */
@@ -534,6 +545,32 @@ export type Publication = {
   post_url: string;
   published_at: string | null;
   caption: string;
+  /** Wysyłka przez Zernio: pusta, gdy publikujesz sam. */
+  delivery: "" | "sending" | "waiting" | "draft" | "failed";
+  delivery_error: string;
+  delivery_when: "now" | "scheduled" | null;
+  /** Jest połączone konto, na które Studio może opublikować ten materiał. */
+  connected: boolean;
+};
+export type DeliveryPreview = {
+  account: string;
+  username: string;
+  caption: string;
+  kind: "photo" | "video";
+  media: string[];
+  tiktok_privacy: Option[];
+  can_schedule: boolean;
+};
+export type DeliveryConsent = {
+  when: "now" | "scheduled";
+  ai_label: boolean;
+  visibility: "public" | "unlisted" | "private";
+  made_for_kids: boolean;
+  privacy: string;
+  comments: boolean;
+  duet: boolean;
+  stitch: boolean;
+  commercial: "none" | "brand_organic" | "brand_content";
 };
 export type PublishingOverview = {
   items: Publication[];
@@ -551,7 +588,7 @@ export type PublicationResult = {
   place: string;
   post_url: string;
   published_at: string | null;
-  source: "account" | "manual";
+  source: "account" | "zernio" | "manual";
   metrics: PublicationMetrics;
   vs_median: number | null;
   engagement: number | null;
