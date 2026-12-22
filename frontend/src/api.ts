@@ -1,5 +1,5 @@
 import type {
-  AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
+  AccountInput, BrandChoice, BrandDraft, BrandGuide, Brief, GuideChoice, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
   TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Recording, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -62,11 +62,11 @@ const json = (method: string, data?: unknown): RequestInit => ({
 });
 
 /** Wgrywanie z postępem (fetch nie podaje postępu wysyłania). */
-function sendWithProgress<T>(path: string, file: File, onProgress: (share: number) => void): Promise<T> {
+function sendWithProgress<T>(path: string, field: string, files: File[], onProgress: (share: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const form = new FormData();
-    form.append("file", file);
+    files.forEach((file) => form.append(field, file));
     xhr.open("POST", path);
     xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
     xhr.onerror = () => reject(new ApiError("Brak połączenia ze Studio. Sprawdź, czy okno programu jest otwarte."));
@@ -194,7 +194,7 @@ export const api = {
   media: (id: string, kind: MediaKind | "", query: string) =>
     request<MediaLibrary>(`/api/brands/${id}/media?kind=${kind}&q=${encodeURIComponent(query)}`),
   uploadMedia: (id: string, file: File, onProgress: (share: number) => void) =>
-    sendWithProgress<MediaAsset>(`/api/brands/${id}/media`, file, onProgress),
+    sendWithProgress<MediaAsset>(`/api/brands/${id}/media`, "file", [file], onProgress),
   /** Adres zdjęcia u dostawcy służy tylko jako wersja: nowe zdjęcie omija pamięć przeglądarki. */
   avatarUrl: (id: string, kind: "channel" | "candidate" | "partner", account: number, source: string) =>
     `/api/brands/${id}/avatars/${kind}/${account}?v=${encodeURIComponent(source.split("?")[0])}`,
@@ -206,7 +206,17 @@ export const api = {
   mediaThumbUrl: (id: string, asset: number) => `/api/brands/${id}/media/${asset}/thumb`,
   exportUrl: (id: string, withMedia: boolean) => `/api/brands/${id}/export?media=${withMedia}`,
   importBrand: (file: File, onProgress: (share: number) => void) =>
-    sendWithProgress<ImportResult>("/api/import", file, onProgress),
+    sendWithProgress<ImportResult>("/api/import", "file", [file], onProgress),
+  guides: () => request<DraftEntry[]>("/api/brand-guides"),
+  addGuide: (files: File[], onProgress: (share: number) => void) =>
+    sendWithProgress<BrandGuide>("/api/brand-guides", "files", files, onProgress),
+  guide: (id: string) => request<BrandGuide>(`/api/brand-guides/${id}`),
+  readGuide: (id: string) => request<BrandGuide>(`/api/brand-guides/${id}/read`, json("POST")),
+  keepGuideChoice: (id: string, choice: GuideChoice) => request<void>(`/api/brand-guides/${id}/choice`, json("PUT", { choice })),
+  createFromGuide: (id: string, choice: GuideChoice) => request<ImportResult>(`/api/brand-guides/${id}/create`, json("POST", choice)),
+  discardGuide: (id: string) => request<void>(`/api/brand-guides/${id}`, json("DELETE")),
+  guidePageUrl: (id: string, file: number, page: number) => `/api/brand-guides/${id}/files/${file}/${page}`,
+  guideLogoUrl: (id: string, logo: number) => `/api/brand-guides/${id}/logos/${logo}`,
   transferPrompt: () => request<{ prompt: string }>("/api/transfer/prompt"),
   previewTransfer: (text: string) => request<TransferPreview>("/api/transfer/preview", json("POST", { text })),
   transfer: (text: string) => request<ImportResult>("/api/transfer", json("POST", { text })),

@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useState, type DragEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import { Button, ErrorNotice, Field, PageHeader } from "../components/ui";
@@ -14,6 +14,7 @@ export function TransferPage() {
     <>
       <PageHeader title="Przenieś markę"
         lead="Masz już markę w innym miejscu? Przenieś ją, zamiast zakładać od nowa. Studio zawsze tworzy nową markę i niczego nie nadpisuje." />
+      <FromMaterials />
       <FromOtherAi onCreated={setResult} />
       <FromFile onCreated={setResult} />
     </>
@@ -31,6 +32,52 @@ function Done({ result }: { result: ImportResult }) {
         </>
       ) : <p>Wszystko przeniesione.</p>}
       <Link to={`/marka/${result.brand_id}/przyplyw`} className="button button-primary">Otwórz markę</Link>
+    </section>
+  );
+}
+
+const MATERIALS = ".zip,.pdf,.ai,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff,.svg,.ttf,.otf,.txt,.md,.docx,.pptx";
+
+function FromMaterials() {
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  const [share, setShare] = useState<number | null>(null);
+  const [over, setOver] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send(list: FileList | null) {
+    const files = [...(list ?? [])];
+    if (!files.length || share !== null) return;
+    setError("");
+    setShare(0);
+    try {
+      const guide = await api.addGuide(files, setShare);
+      navigate(`/nowa-marka/materialy/${guide.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setShare(null);
+    }
+  }
+
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    setOver(false);
+    send(event.dataTransfer.files);
+  }
+
+  return (
+    <section className={`card upload-zone${over ? " upload-over" : ""}`}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
+      <h2>Z brand guide'u i innych materiałów</h2>
+      <p>Przeciągnij tu paczkę ZIP albo kilka plików naraz: księgę marki, logo, fonty, zdjęcia i opisy. Odczytamy kolory, fonty,
+        logo, głos i zakazy, a Ty zatwierdzisz każdą rzecz ze wskazaną stroną. Najpierw zobaczysz koszt.</p>
+      <p className="muted">PDF, AI, PNG, JPG, SVG, TTF, OTF, DOCX, PPTX i TXT. Do 300 plików i 1 GB po rozpakowaniu.</p>
+      <input ref={input} type="file" multiple hidden accept={MATERIALS} aria-label="Materiały marki"
+        onChange={(e) => { send(e.target.files); e.target.value = ""; }} />
+      <Button disabled={share !== null} onClick={() => input.current?.click()}>
+        {share === null ? "Wybierz materiały" : share < 1 ? `Wgrywam… ${Math.round(share * 100)}%` : "Rozpakowuję…"}
+      </Button>
+      {error && <ErrorNotice message={error} />}
     </section>
   );
 }

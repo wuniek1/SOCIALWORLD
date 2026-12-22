@@ -16,6 +16,7 @@ const SOURCES: Record<string, string> = {
   control: "Kontrola jakości",
   import: "Przeniesione z marką",
   first_wave: "Z kreatora marki",
+  brand_guide: "Z materiałów marki",
   way: "Zaproponowane przez Załogę",
 };
 

@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from studio.catalog.first_wave import NAME as FIRST_WAVE
 from studio.catalog.prices import PER_UNIT, PRICES, PRICES_BY_KEY
-from studio.models import Brand, BrandBudget, BrandDraft, LogoProject, PriceOverride, Usage
+from studio.models import Brand, BrandBudget, BrandDraft, BrandGuide, LogoProject, PriceOverride, Usage
 
 WARN_AT = 0.8
 PURPOSES = {
@@ -32,6 +32,7 @@ PURPOSES = {
     "first_wave_directions": f"{FIRST_WAVE}: kierunki i nazwy",
     "first_wave_names": f"{FIRST_WAVE}: nowe nazwy",
     "first_wave_crew": f"{FIRST_WAVE}: Załoga i skille",
+    "guide_read": "Materiały marki: odczyt",
     "logo_marks": "Logo: projekty znaków",
     "logo_image": "Logo: obrazy znaków",
     "logo_refine": "Logo: poprawki znaku",
@@ -95,7 +96,8 @@ def _usage(session: Session, month: str, brand_id: str | None = None) -> list[Us
 
 def _drafts(session: Session) -> list[Usage]:
     """Zużycie szkiców marek, które jeszcze nie powstały (albo zostały porzucone): koszt był, marki nie ma."""
-    return [row for draft in session.exec(select(BrandDraft)).all() for row in draft_usage(session, draft)]
+    guides = [Usage.model_validate(row) for guide in session.exec(select(BrandGuide)).all() for row in guide.usage]
+    return guides + [row for draft in session.exec(select(BrandDraft)).all() for row in draft_usage(session, draft)]
 
 
 def draft_usage(session: Session, draft: BrandDraft) -> list[Usage]:

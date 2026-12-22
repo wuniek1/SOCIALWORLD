@@ -99,7 +99,36 @@ export type BrandDraft = {
   researched: boolean;
   cost_usd: number;
 };
-export type DraftEntry = { id: string; status: BrandDraft["status"]; title: string; updated_at: string };
+/** Skąd pochodzi znalezisko i czy Studio potwierdziło je w pliku: text (cytat), image (sam obraz), none (nie potwierdzone). */
+export type GuideSource = { file: number | null; page: number; quote: string; proof: "text" | "image" | "none" };
+export type GuideText = GuideSource & { value: string };
+export type GuideColor = GuideSource & { hex: string; name: string; role: string; use: string };
+export type GuideLogo = {
+  id: number; kind: LogoKind; label: string; file: number; page: number; cut: boolean; transparent: boolean; light: boolean;
+};
+export type GuideFile = {
+  id: number; name: string; kind: "pdf" | "image" | "svg" | "font" | "text"; size: number;
+  pages?: number; look?: boolean; family?: string; style?: string;
+};
+export type GuideTextKey = "name" | "tagline" | "niche" | "audience" | "market" | "voice_do" | "voice_avoid" | "rules" | "style";
+export type GuideFindings = Record<GuideTextKey, GuideText[]> & {
+  colors: GuideColor[]; fonts: (GuideSource & { name: string; role: string; use: string })[]; logos: GuideLogo[];
+  conflicts: { topic: string; note: string }[]; language: string; tone: string; style_images: number[];
+};
+export type FontChoice = { name: string; file: number | null };
+export type GuideChoice = {
+  brand: BrandInput; tagline: string; style_note: string; heading: FontChoice; body: FontChoice;
+  logos: Partial<Record<LogoKind, number>>; rules: { text: string; source: string }[]; style_images: number[];
+  extra_colors: { hex: string; name: string; use: string }[];
+};
+export type BrandGuide = {
+  id: string; status: "working" | "new" | "ready" | "failed"; stage: "check" | "read"; error: string;
+  files: GuideFile[]; notes: string[]; findings: GuideFindings | null; choice: GuideChoice | null; cost_usd: number;
+  estimate: {
+    low_usd: number; high_usd: number; pages: number; seen: number; pictures: number; all_pictures: number; cut_text: boolean;
+  } | null;
+};
+export type DraftEntry = { id: string; status: BrandDraft["status"] | "new"; title: string; updated_at: string };
 
 export type AccountInput = { platform: string; address: string };
 

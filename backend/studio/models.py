@@ -49,6 +49,22 @@ class BrandDraft(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now)
 
 
+class BrandGuide(SQLModel, table=True):
+    """Materiały nowej marki (brand guide, logo, fonty): wgrane pliki, to, co z nich odczytaliśmy, i wybór użytkownika."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    status: str = "working"  # working | new | ready | failed | created | discarded
+    stage: str = "check"  # check: darmowe sprawdzenie plików, read: płatny odczyt
+    error: str = ""
+    files: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    notes: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    findings: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    choice: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    usage: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # przechodzi na markę
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
 class LogoProject(SQLModel, table=True):
     """Kreator logo marki albo szkicu marki: propozycje znaków (SVG w rolach z logo_art) i stan pracy Grafika."""
 

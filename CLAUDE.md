@@ -64,6 +64,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   Role bez własnego wywołania modelu doradzają wykonawcom (`ADVISORS` w `catalog/agents.py`).
 - First Wave (kreator nowej marki, krok przed falą, nie szósty moduł): `services/first_wave.py` + `api/first_wave.py` na szkicu
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
+- Marka z materiałów (część „Przenoszę markę”): `services/guide_intake.py` (przyjęcie plików i ZIP, limity), `guide_pages.py`
+  (PDF, SVG, kolory i wycinanie logo na tym komputerze; PDFium tylko pod `PDF_LOCK`), `brand_guide.py` (odczyt przez Claude na
+  `BrandGuide`, sprawdzenie każdego znaleziska w pliku, propozycja). Ekran: `pages/GuidePage.tsx` i `components/GuideParts.tsx`.
 - Logo: `services/logo.py` (projekt, model graficzny, ocena jurora i poprawki, wspólne dla marki i szkicu; polecenia na górze pliku)
   i `services/logo_art.py` (SVG w rolach główny/akcent/tło, obrys obrazu, litery nazwy, złożenie `Design`, trzy wersje).
   Z kluczem Recraft (`services/recraft.py`) Claude pisze tylko brief (`VECTOR_CRAFT`), a znaki rysuje Recraft w wybranym stylu, bez jurora. Rodzaje, próg oceny i ceny: `catalog/logo.py`.

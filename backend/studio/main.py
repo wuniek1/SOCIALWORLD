@@ -12,6 +12,7 @@ from studio import __version__
 from studio.api import (
     audience,
     avatars,
+    brand_guide,
     branding,
     brands,
     catalog,
@@ -63,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(Guard, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (audience, avatars, catalog, brands, branding, team, memory, integrations, channels, connect, discovery, first_wave, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome, logo)
+    routers = (audience, avatars, brand_guide, catalog, brands, branding, team, memory, integrations, channels, connect, discovery, first_wave, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome, logo)
     for module in routers:
         app.include_router(module.router)
 

@@ -1,4 +1,4 @@
-# DËNËGA 0.50.0
+# DËNËGA 0.51.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,16 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.50.0
+## Co działa w 0.51.0
+
+- **Marka z brand guide'u.** W „Przenoszę markę” wgrasz paczkę ZIP albo kilka plików naraz: PDF, obrazy, SVG, fonty i dokumenty.
+  Studio sprawdza je bez kosztów i podaje cenę odczytu. Po Twojej zgodzie Claude wypisuje nazwę, opis, głos, zakazy, kolory,
+  fonty i wersje logo, także wycięte ze stron PDF.
+- **Każda rzecz ma źródło.** Klikasz plik i stronę, żeby zobaczyć, skąd pochodzi. Studio sprawdza cytaty i kody kolorów w pliku:
+  niepotwierdzone czekają na Twoją decyzję, sprzeczne pokazuje obok siebie, a czego nie ma w materiałach, zostaje puste.
+- Przy pierwszym uruchomieniu `START.cmd` doinstaluje bibliotekę do PDF (pypdfium2), więc potrzebny jest internet.
+
+## Co działało w 0.50.0
 
 - **Własne nagranie w rolce.** Do każdej sceny możesz wstawić film z Materiałów, od wybranej do wybranej sekundy, z oryginalnym
   dźwiękiem albo pod lektorem. Wybrane przed zleceniem oszczędza klip AI, a w gotowej rolce nic nie kosztuje. Napisy powstają

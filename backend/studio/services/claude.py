@@ -56,7 +56,10 @@ def _describe(payload: dict, response: httpx.Response) -> str:
     ])
 
 
-def _picture(image: bytes) -> dict:
+def _picture(image: bytes | str) -> dict:
+    """Obraz JPEG albo podpis (tekst), który stoi przed obrazem i mówi, co to za plik i strona."""
+    if isinstance(image, str):
+        return {"type": "text", "text": image}
     return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                         "data": base64.b64encode(image).decode()}}
 
@@ -126,11 +129,11 @@ class ClaudeClient:
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
                    parse: Callable[[dict], T], web_search: bool = False,
-                   images: list[bytes] | None = None) -> tuple[T, Completion]:
+                   images: list[bytes | str] | None = None) -> tuple[T, Completion]:
         """Odpowiedź jako wypełniony formularz (narzędzie ze schematem JSON), sprawdzona funkcją parse.
 
         Claude wypełnia formularz bez wyszukiwania w sieci (web_search dotyczy GPT); research robi complete().
-        Z images Claude ogląda obrazy JPEG w podanej kolejności.
+        Z images Claude ogląda obrazy JPEG w podanej kolejności, z podpisami między nimi.
 
         Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
         tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.

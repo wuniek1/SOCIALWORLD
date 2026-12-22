@@ -28,7 +28,7 @@ class Brain(Protocol):
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
                    parse: Callable[[dict], T], web_search: bool = False,
-                   images: list[bytes] | None = None) -> tuple[T, Completion]: ...
+                   images: list[bytes | str] | None = None) -> tuple[T, Completion]: ...
 
 
 def provider_for(session: Session, box: SecretBox, brand_id: str, agent_key: str) -> str:
@@ -54,10 +54,11 @@ def missing(session: Session, box: SecretBox, brand_id: str, agent_keys: list[st
 
 
 def brain_for(session: Session, box: SecretBox, http: httpx.Client, brand_id: str, agent_key: str,
-              light: bool = False, art: bool = False) -> tuple[Brain, str]:
+              light: bool = False, art: bool = False, long: bool = False) -> tuple[Brain, str]:
     """Klient modelu dla agenta i nazwa modelu do pokazania na ekranie. light: prosta praca bez twórczości
     (np. przepisanie gotowego researchu na formularz) idzie do tańszego modelu Claude.
-    art: projektowanie, w którym liczy się jakość (logo), idzie do najmocniejszego i dłużej myśli."""
+    art: projektowanie, w którym liczy się jakość (logo), idzie do najmocniejszego i dłużej myśli.
+    long: długa lektura z dużym formularzem (materiały marki) dostaje więcej czasu i miejsca na odpowiedź."""
     provider = provider_for(session, box, brand_id, agent_key)
     secret = connected_secret(session, box, provider)
     if secret is None:
@@ -66,6 +67,8 @@ def brain_for(session: Session, box: SecretBox, http: httpx.Client, brand_id: st
         client = OpenAIClient(secret, http)
     elif art:
         client = ClaudeClient(secret, http, ART_MODEL, effort="high")
+    elif long:
+        client = ClaudeClient(secret, http, effort="medium")
     else:
         client = ClaudeClient(secret, http, LIGHT_MODEL if light else CLAUDE_MODEL)
     return client, NAMES[provider]

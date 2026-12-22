@@ -48,6 +48,7 @@ review_passed = False
 quality_passed = True
 video_material = None
 prompt_fixes: list[dict] = []
+guide: dict = {}  # odczyt materiałów marki
 IDEAS = {
     "ideas": [{"idea": f"Pomysł {number}: młynek prowadzi dziennik swoich pomyłek.", "form": "Wpisy z numerem ząbka, bez wniosku.",
                "truth": "Palarnia sama psuła, zanim nauczyła innych."} for number in range(1, 5)],
@@ -185,6 +186,8 @@ def handler(request: httpx.Request) -> httpx.Response:
                       "platforms": ["Instagram", "tiktok"], "channels_why": "Kawa żyje w obrazie i krótkim filmie.",
                       "trends": [{"text": "Rosną rolki z parzeniem w domu.", "url": "https://www.instagram.com/kawa.mistrz/"},
                                  {"text": "Zmyślone źródło.", "url": "https://example.com/zmyslone"}]}
+        elif tool == "zapisz_materialy_marki":
+            report = guide
         elif tool == "zapisz_nazwy":
             report = {"names": [{"name": name, "why": "Krótko i konkretnie."} for name in ("Zaparz", "Ziarnik", "Kubek", "Cicha Para")]}
         elif tool == "zapisz_zaloge":

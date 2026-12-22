@@ -49,6 +49,13 @@ def _cached_tokens(usage: dict) -> int:
     return (usage.get("input_tokens_details") or {}).get("cached_tokens", 0) or 0
 
 
+def _picture(image: bytes | str) -> dict:
+    """Obraz JPEG albo podpis (tekst), który stoi przed obrazem."""
+    if isinstance(image, str):
+        return {"type": "input_text", "text": image}
+    return {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"}
+
+
 class OpenAIClient:
     def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL):
         self._key = api_key
@@ -93,7 +100,7 @@ class OpenAIClient:
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
                    parse: Callable[[dict], T], web_search: bool = False,
-                   images: list[bytes] | None = None) -> tuple[T, Completion]:
+                   images: list[bytes | str] | None = None) -> tuple[T, Completion]:
         """Formularz jako odpowiedź w schemacie JSON (Responses API). Błędny formularz wraca do GPT z opisem
         błędu, najwyżej MAX_FORM_ATTEMPTS razy, tak jak u Claude. Z web_search GPT sprawdza fakty w sieci,
         a z images ogląda obrazy JPEG (np. gotowe grafiki i klatki rolki) w podanej kolejności."""
@@ -103,9 +110,7 @@ class OpenAIClient:
             extra["tools"] = [{"type": "web_search"}]
         content: str | list[dict] = prompt
         if images:
-            content = [{"type": "input_text", "text": prompt}, *(
-                {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"}
-                for image in images)]
+            content = [{"type": "input_text", "text": prompt}, *map(_picture, images)]
         messages = [{"role": "user", "content": content}]
         input_tokens = output_tokens = searches = cached = 0
         raw = []
