@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../api";
+import { Icon } from "../components/Icon";
 import type { BrandContext } from "../components/Layout";
-import { Badge, Button, ErrorNotice, Field, Loading, PageHeader, Toggle } from "../components/ui";
+import { Button, ConfirmButton, ErrorNotice, Field, Loading, PageHeader, Popover, Toggle } from "../components/ui";
+import type { MemoryEntry } from "../types";
 import { useLoad } from "../useLoad";
 
 const SOURCES: Record<string, string> = {
@@ -11,68 +13,120 @@ const SOURCES: Record<string, string> = {
   decision: "Twoje decyzje",
   results: "Wyniki publikacji",
   control: "Kontrola jakości",
+  import: "Przeniesione z marką",
 };
 
+const SHOWN = 10;
+const YES = "Tak: ";
+const NO = "Unikaj: ";
+
+type Mark = "yes" | "no" | "own" | "insight";
+const GROUPS: { mark: Mark; symbol: string; title: string; has: (entry: MemoryEntry) => boolean }[] = [
+  { mark: "yes", symbol: "✓", title: "Tak mówimy", has: (entry) => entry.text.startsWith(YES) },
+  { mark: "no", symbol: "✕", title: "Tego unikamy", has: (entry) => entry.text.startsWith(NO) },
+  { mark: "insight", symbol: "↗", title: "Co działa", has: (entry) => entry.kind === "insight" },
+  { mark: "own", symbol: "+", title: "Dodane zasady", has: () => true },
+];
+
+/** Treść bez „Tak:” i „Unikaj:”, bo mówi to nagłówek grupy, i zawsze od wielkiej litery. */
+function wording(text: string): string {
+  const bare = text.startsWith(YES) ? text.slice(YES.length) : text.startsWith(NO) ? text.slice(NO.length) : text;
+  return bare.charAt(0).toLocaleUpperCase("pl") + bare.slice(1);
+}
+
+type Act = (action: () => Promise<unknown>) => Promise<boolean>;
+
+/** Pamięć marki w grupach: krótka lista zasad, a źródło, przełącznik i usuwanie dopiero po kliknięciu zasady. */
 export function MemoryPage() {
   const { brand } = useOutletContext<BrandContext>();
   const { data: entries, error, reload } = useLoad(() => api.memory(brand.id), [brand.id]);
-  const [text, setText] = useState("");
   const [actionError, setActionError] = useState("");
 
-  async function act(action: () => Promise<unknown>) {
+  const act: Act = async (action) => {
     setActionError("");
     try {
       await action();
       await reload();
+      return true;
     } catch (e) {
       setActionError((e as Error).message);
+      return false;
     }
-  }
-
-  async function add(event: FormEvent) {
-    event.preventDefault();
-    if (text.trim().length < 3) return setActionError("Wpisz zasadę, co najmniej 3 znaki.");
-    await act(() => api.addMemory(brand.id, "rule", text));
-    setText("");
-  }
+  };
 
   if (error) return <ErrorNotice message={error} />;
   if (!entries) return <Loading />;
 
+  const groups = GROUPS.map((group) => ({ ...group, entries: entries.filter((entry) => GROUPS.find(({ has }) => has(entry)) === group) }))
+    .filter((group) => group.entries.length > 0);
+
   return (
     <>
-      <PageHeader title="Pamięć marki"
-        lead="Zasady i wnioski, które każdy agent dostaje przy pracy." />
+      <PageHeader title="Pamięć marki" lead="Zasady i wnioski, które każdy agent dostaje przy pracy."
+        action={
+          <Popover align="right" className="button button-primary" label={<><Icon name="plus" size={16} /> Dodaj zasadę</>}>
+            {(close) => <NewRule onAdd={async (text) => { if (await act(() => api.addMemory(brand.id, "rule", text))) close(); }} />}
+          </Popover>
+        } />
       {actionError && <ErrorNotice message={actionError} />}
-
-      <form className="card inline-form" onSubmit={add}>
-        <Field label="Nowa zasada" value={text} onChange={setText} maxLength={600}
-          placeholder="np. Zawsze kończ opis pytaniem do odbiorców" />
-        <Button type="submit">Dodaj</Button>
-      </form>
-
-      <section className="card">
-        <h2>Czego nauczył się system</h2>
-        {entries.length === 0 ? (
-          <p className="empty">Pamięć jest pusta. Dodaj zasady powyżej albo w Brand DNA.</p>
-        ) : (
-          <ul className="memory-list">
-            {entries.map((entry) => (
-              <li key={entry.id} className={entry.status === "off" ? "agent-off" : ""}>
-                <div className="agent-main">
-                  <strong>{entry.text}</strong>
-                  <span><Badge>{SOURCES[entry.source] ?? entry.source}</Badge></span>
-                </div>
-                <Toggle label="Zasada aktywna" checked={entry.status === "active"}
-                  onChange={(on) => act(() => api.setMemory(brand.id, entry.id, on ? "active" : "off"))} />
-                {entry.source !== "brand_dna" && (
-                  <Button variant="quiet" onClick={() => act(() => api.deleteMemory(brand.id, entry.id))}>Usuń</Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {groups.length === 0 && <p className="empty">Pamięć jest pusta. Dodaj pierwszą zasadę albo uzupełnij głos marki w Brand Compass.</p>}
+      <div className="memory-grid">
+        {groups.map((group) => <Group key={group.mark} brandId={brand.id} act={act} {...group} />)}
+      </div>
     </>
+  );
+}
+
+function NewRule({ onAdd }: { onAdd: (text: string) => Promise<void> }) {
+  const [text, setText] = useState("");
+
+  function add(event: FormEvent) {
+    event.preventDefault();
+    onAdd(text.trim());
+  }
+
+  return (
+    <form onSubmit={add}>
+      <Field label="Nowa zasada" multiline value={text} onChange={setText} maxLength={600} autoFocus
+        placeholder="np. Zawsze kończ opis pytaniem do odbiorców" />
+      <Button type="submit" disabled={text.trim().length < 3}>Dodaj</Button>
+    </form>
+  );
+}
+
+function Group({ brandId, act, mark, symbol, title, entries }: {
+  brandId: string; act: Act; mark: Mark; symbol: string; title: string; entries: MemoryEntry[];
+}) {
+  const [all, setAll] = useState(false);
+  const off = entries.filter((entry) => entry.status === "off").length;
+
+  return (
+    <section className={`card memory-group memory-${mark}`}>
+      <h2>{title} <span className="muted small">{entries.length}{off > 0 && ` · wyłączone: ${off}`}</span></h2>
+      <ul>
+        {entries.slice(0, all ? undefined : SHOWN).map((entry) => (
+          <li key={entry.id}>
+            <details className={entry.status === "off" ? "memory-off" : ""} name="zasada">
+              <summary>
+                <span className="memory-mark" aria-hidden>{symbol}</span>
+                <span>{wording(entry.text)}</span>
+                {entry.status === "off" && <span className="muted small">Wyłączona</span>}
+              </summary>
+              <div className="memory-details">
+                <span className="muted small">{SOURCES[entry.source] ?? entry.source}</span>
+                <Toggle label="Zasada aktywna" checked={entry.status === "active"}
+                  onChange={(on) => act(() => api.setMemory(brandId, entry.id, on ? "active" : "off"))} />
+                {entry.source === "brand_dna"
+                  ? <Link to="../marka">Zmień w Brand Compass</Link>
+                  : <ConfirmButton label="Usuń" question="Usunąć zasadę?" onConfirm={() => act(() => api.deleteMemory(brandId, entry.id))} />}
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+      {entries.length > SHOWN && (
+        <Button variant="quiet" onClick={() => setAll(!all)}>{all ? "Pokaż mniej" : `Pokaż wszystkie (${entries.length})`}</Button>
+      )}
+    </section>
   );
 }

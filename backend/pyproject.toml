@@ -1,6 +1,6 @@
 [project]
 name = "ai-brand-studio"
-version = "0.38.0"
+version = "0.38.1"
 description = "DËNËGA – studio kreatywne AI: od marki do gotowego kontentu"
 requires-python = ">=3.11"
 dependencies = [
