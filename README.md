@@ -1,4 +1,4 @@
-# DËNËGA 0.39.0
+# DËNËGA 0.41.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,7 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.39.0
+## Co działa w 0.41.0
 
 - **Łączenie własnych kont** (Moje konta → konto → „Połącz konto”): Instagram, TikTok, YouTube, Facebook i LinkedIn.
   Logujesz się na stronie serwisu, a Studio nie widzi hasła. Potrzebny jest klucz Zernio w Integracjach.
@@ -23,6 +23,16 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Grafiki oznaczone jako AI trafiają na TikToka jako szkic: TikTok pozwala je opublikować tylko w swojej aplikacji.
 - Adres posta i wyniki z Zernio wracają same do High Tide. Publikacja z pakietu (ZIP) działa jak dotąd.
 - Sprawdzone na atrapie Zernio, jeszcze nie na prawdziwym kluczu i kontach.
+
+## Co działało w 0.40.0
+
+- **First Wave: nowa marka z pomocą DËNËGA.** „Dodaj markę” ma trzy drogi: tworzysz z nami, wpisujesz własną albo przenosisz.
+  Opisujesz pomysł, a Strateg sprawdza rynek i proponuje trzy kierunki (opis, głos, kolory, fonty, układ grafik) oraz nazwy.
+  Wybierasz i poprawiasz, a Załoga dostaje wskazówki, skille, zasady i segmenty odbiorców. Marka powstaje po zatwierdzeniu.
+- Praca trwa w tle, a do rozpoczętej marki można wrócić. Koszt widać w kreatorze i w Kosztach, także dla porzuconych szkiców.
+- Logo na start to nazwa złożona fontem marki, bez kosztów. Studio nie sprawdza, czy nazwa, domena i znak towarowy są wolne.
+- **Font wybrany z listy w Brandingu trafia do grafik i napisów w rolkach.** Wcześniej działał tylko wgrany plik, a font z listy
+  zastępował DM Sans. Lista ma 19 krojów na licencji OFL z polskimi znakami, a ich pliki są w programie.
 
 ## Co działało w 0.38.4
 

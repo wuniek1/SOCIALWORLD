@@ -14,6 +14,7 @@ const SOURCES: Record<string, string> = {
   results: "Wyniki publikacji",
   control: "Kontrola jakości",
   import: "Przeniesione z marką",
+  first_wave: "Z kreatora marki",
 };
 
 const SHOWN = 10;

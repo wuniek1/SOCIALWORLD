@@ -62,6 +62,34 @@ DRAFT = {
     "materials": [999, "1"],
     "notes": "Nagraj w naturalnym świetle.",
 }
+NAMES = [{"name": name, "why": "Łatwo zapamiętać."} for name in ("Ziarnik", "Poranna Para", "Mielone", "Druga Kawa")]
+CREW = {
+    "agents": [
+        {"agent": "copywriter", "note": "Każdy opis zaczynaj od jednej czynności przy ekspresie.", "skills": ["hashtags", "hook_3s"]},
+        {"agent": "scriptwriter", "note": "Pokazuj dłonie i kubek, a nie logo.", "skills": ["storytelling"]},
+        {"agent": "brand_guardian", "note": "Odrzucaj obietnice zdrowotne o kawie.", "skills": []},
+        {"agent": "cgi_designer", "note": "Tej roli nie ma w składzie marki.", "skills": []}],
+    "skills": [{"name": "Kawa w minutę", "summary": "Stała seria.", "instructions": "Jedna czynność, trzy ujęcia, efekt w kubku.",
+                "agents": ["scriptwriter", "nieznany"]},
+               {"name": "Karta ziarna", "summary": "Opis ziarna.", "instructions": "Pochodzenie, smak, do czego pasuje.",
+                "agents": ["copywriter"]}],
+    "rules": ["Nie obiecujemy, że kawa leczy.", "Zawsze podajemy proporcje."],
+    "segments": [{"name": "Domowi bariści", "persona": "Parzą codziennie.", "age_min": 45, "age_max": 25, "priority": 1},
+                 {"name": "Początkujący", "persona": "Kupili pierwszy młynek."}],
+    "focus": "Parzenie kawy w domu bez drogiego sprzętu.",
+}
+
+
+def direction(number: int) -> dict:
+    return {"title": f"Kierunek {number}", "idea": "Kawa bez zadęcia, krok po kroku.", "why": "Nikt nie mówi prosto o parzeniu.",
+            "tagline": "Lepsza kawa jutro rano", "headline": "Twoje espresso jest kwaśne? Zmień jedną rzecz",
+            "niche": "Palarnia, która uczy parzyć kawę w domu prostym językiem.", "audience": "Osoby 25–45 z ekspresem w domu.",
+            "tone": "Bezpośredni", "voice_do": ["Mówimy na Ty", "Jedna rada na raz"], "voice_avoid": ["Żargon", "Obietnice"],
+            "primary": "#e07a3f", "secondary": "#FFF7EC", "accent": "#2f6f6a", "heading_font": "fraunces", "body_font": "Inter",
+            "graphic_layout": "Editorial", "caption_style": "highlight", "motion_style": "calm",
+            "style_note": "Poranne światło z okna, zbliżenia dłoni, bez stockowych uśmiechów."}
+
+
 PLAN_DATE = "2099-01-02T18:00"
 TOPICS = {
     "market_summary": "Rynek kawy speciality rośnie, a w sieci dominują krótkie porady i świąteczne prezenty.",
@@ -109,6 +137,15 @@ def handler(request: httpx.Request) -> httpx.Response:
                  "angles": ["szybkie triki"], "exclusions": ["osoby poniżej 18 lat"], "priority": 1},
                 {"name": "Kawowi pasjonaci", "persona": "Lubi testować sprzęt.", "interests": ["espresso"],
                  "priority": 2}]}
+        elif tool == "zapisz_kierunki":
+            report = {"directions": [direction(n) for n in range(1, 5)], "names": NAMES, "formats": ["Grafiki i karuzele", "short_video"],
+                      "platforms": ["Instagram", "tiktok"], "channels_why": "Kawa żyje w obrazie i krótkim filmie.",
+                      "trends": [{"text": "Rosną rolki z parzeniem w domu.", "url": "https://www.instagram.com/kawa.mistrz/"},
+                                 {"text": "Zmyślone źródło.", "url": "https://example.com/zmyslone"}]}
+        elif tool == "zapisz_nazwy":
+            report = {"names": [{"name": name, "why": "Krótko i konkretnie."} for name in ("Zaparz", "Ziarnik", "Kubek", "Cicha Para")]}
+        elif tool == "zapisz_zaloge":
+            report = CREW
         elif tool == "zapisz_plan":
             report = {"title": "Pierwsza kawa z młynka ręcznego", "brief": "Pokaż krok po kroku mielenie i parzenie.",
                       "format": "short_video", "platform": "myspace", "segment": "nie ma takiego",

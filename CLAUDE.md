@@ -51,6 +51,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   na zadania w toku; długie połączenia muszą kończyć się po `app.state.stopping`).
 - Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
+- First Wave (kreator nowej marki, krok przed falą, nie szósty moduł): `services/first_wave.py` + `api/first_wave.py` na szkicu
+  `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
+- Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Publikacja: `services/publishing.py` (plan, pakiet, wyniki) i `services/delivery.py` (zgoda, wysyłka i stan przez Zernio;
   klient w `zernio.py`, łączenie kont w `api/connect.py`). Jeden klucz obsługuje wiele marek: konta każdej leżą w jej
@@ -61,7 +64,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 
 **Frontend** (`frontend/src`, React 18 + React Router 7 + Vite 8, bez biblioteki UI):
 - `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek (Koszty, Integracje i Przenieś markę działają w marce i poza nią, więc w marce linkuj względnie: `../ustawienia`); `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
-- Ekrany: `pages/Home.tsx` (powitanie), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
+- Ekrany: `pages/Home.tsx` (powitanie), `pages/NewBrandPage.tsx` (trzy drogi do marki), `pages/FirstWavePage.tsx` (kreator), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
 - Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`,
   `charts.tsx` (`Sparkline`, `Bar`, `ScoreRing`), `ui.tsx` (przyciski, pola i układ ekranu).
 - Układ ekranu: `PageHeader` (małe ustawienia modułu w `meta`), `Tabs`, `Sections` (ustawienia zamiast przewijania),

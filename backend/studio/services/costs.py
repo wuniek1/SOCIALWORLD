@@ -5,8 +5,9 @@ from datetime import datetime
 
 from sqlmodel import Session, select
 
+from studio.catalog.first_wave import NAME as FIRST_WAVE
 from studio.catalog.prices import PER_UNIT, PRICES, PRICES_BY_KEY
-from studio.models import Brand, BrandBudget, PriceOverride, Usage
+from studio.models import Brand, BrandBudget, BrandDraft, PriceOverride, Usage
 
 WARN_AT = 0.8
 PURPOSES = {
@@ -24,6 +25,10 @@ PURPOSES = {
     "production_art": "Grafiki: opisy obrazów",
     "production_image": "Grafiki: obrazy",
     "image_motion": "Grafiki: żywe tło",
+    "first_wave_research": f"{FIRST_WAVE}: research",
+    "first_wave_directions": f"{FIRST_WAVE}: kierunki i nazwy",
+    "first_wave_names": f"{FIRST_WAVE}: nowe nazwy",
+    "first_wave_crew": f"{FIRST_WAVE}: Załoga i skille",
     "design_proposal": "Branding: propozycja stylu",
     "publishing_insights": "Publikacja: wnioski z wyników",
     "audience_proposal": "Odbiorcy: propozycje segmentów",
@@ -78,7 +83,17 @@ def _usage(session: Session, month: str, brand_id: str | None = None) -> list[Us
     query = select(Usage).where(Usage.created_at >= start, Usage.created_at < end)
     if brand_id:
         query = query.where(Usage.brand_id == brand_id)
-    return list(session.exec(query).all())
+    rows = list(session.exec(query).all())
+    return rows if brand_id else rows + [row for row in _drafts(session) if start <= row.created_at < end]
+
+
+def _drafts(session: Session) -> list[Usage]:
+    """Zużycie szkiców marek, które jeszcze nie powstały (albo zostały porzucone): koszt był, marki nie ma."""
+    return [row for draft in session.exec(select(BrandDraft)).all() for row in draft_usage(draft)]
+
+
+def draft_usage(draft: BrandDraft) -> list[Usage]:
+    return [Usage.model_validate(row) for row in draft.usage]
 
 
 def spent(session: Session, brand_id: str, month: str | None = None) -> float:

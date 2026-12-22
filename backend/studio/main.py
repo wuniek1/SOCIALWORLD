@@ -19,6 +19,7 @@ from studio.api import (
     connect,
     costs,
     discovery,
+    first_wave,
     integrations,
     media,
     memory,
@@ -61,7 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(Guard, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (audience, avatars, catalog, brands, branding, team, memory, integrations, channels, connect, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
+    routers = (audience, avatars, catalog, brands, branding, team, memory, integrations, channels, connect, discovery, first_wave, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
     for module in routers:
         app.include_router(module.router)
 

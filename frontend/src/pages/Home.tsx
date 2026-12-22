@@ -20,7 +20,7 @@ function decisions(count: number): string {
 }
 
 function summary(data: Welcome): string {
-  if (data.brands.length === 0) return "Zbudujmy Twoją pierwszą markę. Opiszesz ją w kilku krokach, a Studio dobierze Załogę.";
+  if (data.brands.length === 0) return "Zbudujmy Twoją pierwszą markę. Wystarczy pomysł: podpowiemy nazwę, opis, wygląd i Załogę.";
   const next = data.upcoming[0];
   const parts = [data.waiting.length ? decisions(data.waiting.length) : "Nic nie czeka na Twoją decyzję"];
   parts.push(next ? `najbliższa publikacja: ${when.format(new Date(next.start))}` : "żadna publikacja nie jest zaplanowana");

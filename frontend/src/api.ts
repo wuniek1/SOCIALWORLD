@@ -1,5 +1,5 @@
 import type {
-  AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
+  AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
   TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -90,6 +90,22 @@ export const api = {
   brand: (id: string) => request<Brand>(`/api/brands/${id}`),
   createBrand: (data: BrandInput, accounts: AccountInput[]) =>
     request<Brand>("/api/brands", json("POST", { ...data, accounts })),
+  brandDrafts: () => request<DraftEntry[]>("/api/first-wave"),
+  brandDraft: (id: string) => request<BrandDraft>(`/api/first-wave/${id}`),
+  startBrandDraft: (brief: Brief) => request<BrandDraft>("/api/first-wave", json("POST", brief)),
+  keepChoice: (id: string, choice: BrandChoice) =>
+    request<BrandDraft>(`/api/first-wave/${id}/choice`, json("PUT", { choice })),
+  proposeDirections: (id: string, brief: Brief) =>
+    request<BrandDraft>(`/api/first-wave/${id}/directions`, json("POST", brief)),
+  proposeNames: (id: string) => request<BrandDraft>(`/api/first-wave/${id}/names`, json("POST")),
+  proposeCrew: (id: string, choice: BrandChoice) => request<BrandDraft>(`/api/first-wave/${id}/crew`, json("POST", choice)),
+  createFromDraft: (id: string, choice: BrandChoice, crew: Crew | null) =>
+    request<{ brand_id: string }>(`/api/first-wave/${id}/create`, json("POST", crew ? { choice, crew } : { choice })),
+  discardDraft: (id: string) => request<void>(`/api/first-wave/${id}`, json("DELETE")),
+  lookPreviewUrl: (look: { primary: string; secondary: string; accent: string; font: string; layout: string; headline: string }) =>
+    `/api/first-wave/preview?${new URLSearchParams(look)}`,
+  fontUrl: (name: string, role: FontRole) => `/api/catalog/fonts/${encodeURIComponent(name)}/${role}`,
+
   updateBrand: (id: string, data: BrandInput) => request<Brand>(`/api/brands/${id}`, json("PUT", data)),
 
   team: (id: string) => request<TeamMember[]>(`/api/brands/${id}/team`),

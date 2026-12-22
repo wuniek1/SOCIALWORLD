@@ -410,7 +410,7 @@ def _entry(archive: zipfile.ZipFile | None, name: str, limit: int):
 
 
 def create_brand(session: Session, data_dir: Path, manifest: Manifest,
-                 archive: zipfile.ZipFile | None = None) -> tuple[Brand, list[str]]:
+                 archive: zipfile.ZipFile | None = None, source: str = "import") -> tuple[Brand, list[str]]:
     """Zawsze nowa marka: import niczego nie nadpisuje."""
     notes: list[str] = []
     names = set(session.exec(select(Brand.name)).all())
@@ -433,12 +433,12 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
                 enabled=agent.enabled, model=agent.model,
                 collaboration=agent.collaboration,
                 skills=agent.skills if agent.skills is not None else list(defaults),
-                instructions=agent.instructions, origin="import"))
+                instructions=agent.instructions, origin=source))
     else:
         create_starter_team(session, brand)
     sync_brand_dna(session, brand)
     for entry in manifest.memory:
-        session.add(MemoryEntry(brand_id=brand.id, kind=entry.kind, text=entry.text, source="import",
+        session.add(MemoryEntry(brand_id=brand.id, kind=entry.kind, text=entry.text, source=source,
                                 status=entry.status))
     for channel in manifest.channels:
         try:
@@ -452,7 +452,7 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
     if manifest.budget_usd is not None:
         session.add(BrandBudget(brand_id=brand.id, monthly_usd=manifest.budget_usd))
     for segment in manifest.segments:
-        session.add(AudienceSegment(brand_id=brand.id, source="import", **segment.model_dump()))
+        session.add(AudienceSegment(brand_id=brand.id, source=source, **segment.model_dump()))
     kit = BrandKit(brand_id=brand.id, heading_font=manifest.fonts.heading, body_font=manifest.fonts.body,
                    style_note=manifest.style_note,
                    caption_style=manifest.caption_style if manifest.caption_style in CAPTION_STYLES else "highlight",

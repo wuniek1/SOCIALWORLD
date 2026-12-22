@@ -32,6 +32,23 @@ class Brand(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now)
 
 
+class BrandDraft(SQLModel, table=True):
+    """Marka w przygotowaniu (First Wave): odpowiedzi, propozycje Załogi, wybór użytkownika i zużycie modeli."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    status: str = "working"  # working | ready | failed | created | discarded
+    stage: str = ""  # nad czym pracuje Załoga: klucz z first_wave.STAGES
+    error: str = ""
+    brief: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    research: str = ""
+    proposals: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    choice: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    crew: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    usage: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # przechodzi na markę
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
 class TeamMember(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("brand_id", "agent_key"),)
 
