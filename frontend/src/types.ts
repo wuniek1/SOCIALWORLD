@@ -561,6 +561,41 @@ export type ProductionVideo = {
   ready: boolean;
   updated_at: string;
   music_note: string;
+  edited: boolean;
+  edit_ready: boolean;
+};
+/** Montaż rolki: czasy w sekundach, miejsca i rozmiary w ułamkach kadru. Opis pól: `services/editing.py`. */
+export type EditClip = {
+  id: string; source: string; start: number; length: number; zoom: number; x: number; y: number;
+  effect: string; motion: string; transition: string; volume: number;
+};
+export type EditSpeech = { id: string; clip: string; at: number; start: number; end: number; text: string };
+export type EditLayer = {
+  id: string; kind: "text" | "image" | "video"; clip: string; at: number; length: number | null; x: number; y: number;
+  width: number; opacity: number; enter: string; source: string; start: number; frame: string; effect: string;
+  volume: number; text: string; look: string; size: number; color: string;
+};
+export type VideoEdit = {
+  clips: EditClip[]; voice: EditSpeech[]; layers: EditLayer[]; captions: { on: boolean; style: string };
+  voice_volume: number; music: { source: string; volume: number };
+};
+export type EditCaption = { start: number; end: number; text: string; active: number | null };
+export type EditOption = { key: string; name: string };
+export type EditPresets = {
+  effects: (EditOption & { matrix: number[] })[];
+  frames: (EditOption & { border: number; radius: number; square: boolean })[];
+  motions: EditOption[]; transitions: EditOption[]; entrances: EditOption[]; looks: EditOption[]; colors: EditOption[];
+  caption_styles: EditOption[];
+  timing: { transition: number; entrance: number; slide: number; drift: number; cut_after: number; cut_every: number; punch_in: number };
+};
+export type OpenedEdit = {
+  title: string; size: [number, number]; caption_top: number; edit: VideoEdit; edited: boolean; ready: boolean;
+  captions: EditCaption[]; words: { text: string; start: number; end: number }[]; presets: EditPresets; music: boolean; logo: boolean;
+  scenes: number;
+};
+export type EditSource = {
+  source: string; kind: "image" | "video" | "audio"; duration: number | null; sound: boolean; gain: number; ready: boolean;
+  ratio: number | null;
 };
 export type VideoQuality = "std" | "pro";
 export type VideoQuote = {

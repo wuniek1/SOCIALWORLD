@@ -1,4 +1,5 @@
 import type {
+  EditCaption, EditSource, OpenedEdit, VideoEdit,
   AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
   TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Recording, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
@@ -55,6 +56,8 @@ const upload = (file: File): RequestInit => {
   form.append("file", file);
   return { method: "PUT", body: form, headers: {} };
 };
+
+const editUrl = (brand: string, item: number) => `/api/brands/${brand}/production/${item}/video/edit`;
 
 const json = (method: string, data?: unknown): RequestInit => ({
   method,
@@ -265,6 +268,15 @@ export const api = {
     `/api/brands/${id}/production/${item}/video/scenes/${scene}/frame?v=${encodeURIComponent(version)}`,
   videoUrl: (id: string, item: number, version: string, download = false) =>
     `/api/brands/${id}/production/${item}/video/file?v=${encodeURIComponent(version)}${download ? "&download=true" : ""}`,
+  openEdit: (id: string, item: number) => request<OpenedEdit>(editUrl(id, item)),
+  saveEdit: (id: string, item: number, edit: VideoEdit) => request<{ captions: EditCaption[] }>(editUrl(id, item), json("PUT", edit)),
+  dropEdit: (id: string, item: number) => request<void>(editUrl(id, item), json("DELETE")),
+  renderEdit: (id: string, item: number) => request<void>(`${editUrl(id, item)}/render`, json("POST")),
+  editPicture: (id: string, item: number, body: string) =>
+    requestBlobUrl(`${editUrl(id, item)}/picture`, { method: "POST", body }),
+  editSource: (id: string, item: number, source: string) => request<EditSource>(`${editUrl(id, item)}/sources/${source}`),
+  editFileUrl: (id: string, item: number, source: string) => `${editUrl(id, item)}/sources/${source}/file`,
+  editThumbUrl: (id: string, item: number, source: string) => `${editUrl(id, item)}/sources/${source}/thumb`,
   setVideoQuality: (id: string, quality: VideoQuality) =>
     request<ProductionOverview>(`/api/brands/${id}/production/settings/video-quality`,
       json("PUT", { video_quality: quality })),

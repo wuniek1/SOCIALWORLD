@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
@@ -691,7 +691,7 @@ function Video({ brandId, item, act, quality, onQuality }: {
       {video?.ready && !busy && (
         <div className="video-player">
           <video controls preload="metadata" src={api.videoUrl(brandId, item.id, video.updated_at)} />
-          <p className="muted">Długość: {video.duration.toFixed(1).replace(".", ",")} s</p>
+          <p className="muted">Długość: {video.duration.toFixed(1).replace(".", ",")} s{video.edited && video.edit_ready && " · Twój montaż"}</p>
         </div>
       )}
 
@@ -702,13 +702,16 @@ function Video({ brandId, item, act, quality, onQuality }: {
               {pricing ? "Wyceniam…" : video ? "Dokończ wideo" : "Przygotuj wideo"}
             </Button>
           )}
+          {video?.ready && <Link className="button button-primary" to={`${item.id}/montaz`}>Otwórz w edytorze</Link>}
           {video?.ready && (
             <a className="button button-secondary" href={api.videoUrl(brandId, item.id, video.updated_at, true)}>Pobierz MP4</a>
           )}
           {video && video.scenes.length > 0 && (
             <>
-              <Button variant="quiet" disabled={pricing}
-                onClick={() => price("Nowy lektor", "/voice/again", "voice")}>Nowy lektor (po zmianie tekstu)</Button>
+              {!video.edited && (
+                <Button variant="quiet" disabled={pricing}
+                  onClick={() => price("Nowy lektor", "/voice/again", "voice")}>Nowy lektor (po zmianie tekstu)</Button>
+              )}
               {video.ready && video.music_note && (
                 <Button variant="quiet" disabled={pricing} onClick={() => price("Muzyka", "/music", "music")}>Dodaj muzykę</Button>
               )}
@@ -718,7 +721,14 @@ function Video({ brandId, item, act, quality, onQuality }: {
         </div>
       )}
 
-      {!busy && !offer && <OwnRecordings brandId={brandId} item={item} act={act} />}
+      {video?.edited && !busy && (
+        <p className="notice notice-info">
+          {!video.edit_ready && "Masz zmiany w edytorze, których nie ma jeszcze w tym pliku. Zapisz w edytorze nową wersję. "}
+          Rolka ma Twój montaż. Nagrania i cięcia zmieniasz w edytorze, a nowego lektora zamówisz po powrocie do wersji Załogi.
+        </p>
+      )}
+
+      {!busy && !offer && !video?.edited && <OwnRecordings brandId={brandId} item={item} act={act} />}
 
       {video && video.scenes.length > 0 && (
         <ol className="video-scenes">

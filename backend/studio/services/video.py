@@ -6,13 +6,14 @@ więc nowe ujęcie albo ponowny montaż nie powtarzają płatnej pracy innych et
 
 import math
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
-from studio.catalog.design import uppercase
 from studio.catalog.prompt_examples import MOTION, PICTURE
 from studio.models import Brand, ProductionItem, ProductionVideo, now
 from studio.services import (
@@ -20,6 +21,7 @@ from studio.services import (
     costs,
     diagnostics,
     direction,
+    editing,
     graphics,
     llm,
     media,
@@ -48,7 +50,6 @@ SUBJECT_TOKENS = 1600  # do wyceny: jedno zdjęcie do zachowania na wejściu
 MIN_SCENE, MAX_CLIP = 1.5, 15
 SILENT_SCENE = 4.0  # długość sceny w rolce bez lektora
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
-END_PAUSE = 0.6
 CAPTION_SPACE = "the top quarter and the middle of the lower half stay free of key details"
 NO_MUSIC_PLAN = ("Rolka bez muzyki: muzyka przez API ElevenLabs wymaga płatnego planu. Po zmianie planu kliknij "
                  "„Dodaj muzykę”.")
@@ -104,7 +105,8 @@ def view(video: ProductionVideo | None) -> dict | None:
               for scene in video.plan.get("scenes", [])]
     return {"id": video.id, "status": video.status, "stage": video.stage, "error": video.error, "scenes": scenes,
             "duration": video.duration, "ready": bool(video.video_file), "updated_at": video.updated_at,
-        "music_note": video.plan.get("music_note", "")}
+            "edited": bool(video.plan.get("edit")), "edit_ready": bool(video.plan.get("edit_ready")),
+            "music_note": video.plan.get("music_note", "")}
 
 
 # --- uruchamianie --------------------------------------------------------------------------------------------
@@ -120,6 +122,8 @@ def start(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         video = video_of(session, item_id)
         costs.ensure_budget(session, item.brand_id)
         video = video or ProductionVideo(item_id=item_id)
+        if reset == "voice" and video.plan.get("edit"):
+            raise JobError("Ta rolka ma Twój montaż, a nowy lektor zmieni czasy zdań. Najpierw wróć w edytorze do wersji Załogi.")
         _reset(video, reset, scene, visual)
         if reset == "clip":
             recordings.forget(session, item, scene)  # klip AI zamiast własnego nagrania
@@ -218,6 +222,8 @@ def set_recording(context: JobContext, item_id: int, scene: int, chosen: dict | 
         video = video_of(session, item_id)
         if video and video.status == "generating":
             raise JobError("Wideo właśnie powstaje. Poczekaj na wynik.")
+        if video and video.plan.get("edit"):
+            raise JobError("Ta rolka ma Twój montaż. Zmień nagranie w edytorze.")
         ready = bool(video and video.video_file)
         if ready:
             costs.ensure_budget(session, item.brand_id)  # bez tego gotowa rolka zostałaby bez nowego montażu
@@ -236,6 +242,7 @@ def set_recording(context: JobContext, item_id: int, scene: int, chosen: dict | 
             else:  # wraca to, co było w scenie przed nagraniem, albo klip AI do zlecenia
                 fields = {**before, "before": None, "recording": None, "status": "done" if before["clip_file"] else "pending"}
             video.video_file = ""
+            video.plan = {**video.plan, "crew_file": ""}
             _update_scene(session, video, scene, error="", **fields)
         session.commit()
         ready = ready and all(s["clip_file"] for s in video.plan["scenes"])
@@ -251,7 +258,7 @@ def _speech_durations(scenes: list[dict]) -> list[float]:
     if not _narration(scenes):
         return [SILENT_SCENE] * len(scenes)
     durations = [max(len(s["voice"]) / SPEECH_CHARS_PER_SECOND, MIN_SCENE) for s in scenes]
-    durations[-1] += END_PAUSE
+    durations[-1] += editing.END_PAUSE
     return durations
 
 
@@ -281,7 +288,37 @@ def _reset(video: ProductionVideo, reset: str, scene: int | None, visual: str = 
         plan.pop("music_note", None)
     if reset in {"voice", "clip", "montage", "music"}:
         video.video_file = ""
+        plan.pop("crew_file", None)  # stara wersja Załogi nie pasuje już do ujęć albo dźwięku
     video.plan = plan
+
+
+@contextmanager
+def _reported(context: JobContext, session: Session, video: ProductionVideo) -> Iterator[None]:
+    """Wynik zadania na ekranie i w powiadomieniu: gotowa rolka albo powód, dla którego nie powstała."""
+    item = session.get(ProductionItem, video.item_id)
+    link = f"/marka/{item.brand_id}/produkcja?widok=projekty&projekt={item.id}"
+    try:
+        yield
+    except (AIError, costs.BudgetExceeded, montage.MontageError) as error:
+        details = getattr(error, "diagnostics", "")
+        if details:
+            diagnostics.save(context.log_dir, "wideo", details)
+        video.status, video.stage = "failed", ""
+        video.error = str(error) + (" Szczegóły zapisano w folderze data/logs." if details else "")
+        notifications.notify(session, item.brand_id, "production", f"Wideo nie powstało: {item.title}", video.error, link, "error")
+    else:
+        video.status, video.stage = "done", ""
+        notifications.notify(session, item.brand_id, "production", f"Wideo gotowe: {item.title}",
+                             f"Rolka {video.duration:.0f} s jest gotowa do obejrzenia.", link)
+    _save(session, video)
+
+
+def assemble(context: JobContext, video_id: int) -> None:
+    """Sam montaż z gotowych plików."""
+    with Session(context.engine) as session:
+        video = session.get(ProductionVideo, video_id)
+        with _reported(context, session, video):
+            _montage(session, context.data_dir, video)
 
 
 def produce(context: JobContext, video_id: int) -> None:
@@ -291,8 +328,7 @@ def produce(context: JobContext, video_id: int) -> None:
         brand = session.get(Brand, item.brand_id)
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
-        link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
-        try:
+        with _reported(context, session, video):
             if not video.plan.get("scenes"):
                 _stage(session, video, "Reżyser wideo planuje ujęcia")
                 director, _ = llm.brain_for(session, context.box, http, brand.id, "video_director")
@@ -318,20 +354,7 @@ def produce(context: JobContext, video_id: int) -> None:
                 _stage(session, video, "Muzyka")
                 _music(session, brand, video, voices, base)
             _stage(session, video, "Montaż")
-            _montage(session, context.data_dir, brand, video, base)
-        except (AIError, costs.BudgetExceeded, montage.MontageError) as error:
-            details = getattr(error, "diagnostics", "")
-            if details:
-                diagnostics.save(context.log_dir, "wideo", details)
-            video.status, video.stage = "failed", ""
-            video.error = str(error) + (" Szczegóły zapisano w folderze data/logs." if details else "")
-            notifications.notify(session, brand.id, "production", f"Wideo nie powstało: {item.title}", video.error,
-                                 link, "error")
-        else:
-            video.status, video.stage = "done", ""
-            notifications.notify(session, brand.id, "production", f"Wideo gotowe: {item.title}",
-                                 f"Rolka {video.duration:.0f} s jest gotowa do obejrzenia.", link)
-        _save(session, video)
+            _montage(session, context.data_dir, video)
 
 
 def _stage(session: Session, video: ProductionVideo, text: str) -> None:
@@ -515,7 +538,7 @@ def timeline(scenes: list[dict], alignment: dict) -> tuple[list[float], list[dic
     boundaries[0] = 0.0
     durations = []
     for index in range(len(scenes)):
-        end = boundaries[index + 1] if index + 1 < len(scenes) else speech_end + END_PAUSE
+        end = boundaries[index + 1] if index + 1 < len(scenes) else speech_end + editing.END_PAUSE
         durations.append(round(max(end - boundaries[index], MIN_SCENE), 3))
 
     return durations, words
@@ -612,86 +635,106 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
         _update_scene(session, video, index, source="ai", status="failed", error=str(error))
 
 
-def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVideo, base: Path) -> None:
-    item = session.get(ProductionItem, video.item_id)
-    assets = {a.id: a for a in media.assets_of(session, brand.id)}
-    shots = []
-    for scene in video.plan["scenes"]:
-        clip = scene["clip_file"]
-        if clip.startswith("material:"):
-            asset = assets.get(int(clip.split(":")[1]))
-            if asset is None:
-                raise AIError(f"Materiał ujęcia {scene['index'] + 1} usunięto z biblioteki. Zrób nowe ujęcie.")
-            chosen = scene.get("recording") or {}
-            shots.append(montage.Shot(media.path_of(data_dir, asset), asset.kind == "image", recordings.length(scene),
-                                      chosen.get("start", 0.0), steady=recordings.speaks(scene)))
-        else:
-            shots.append(montage.Shot(base / clip, False, scene["duration"]))
-    kit = branding.kit_of(session, brand.id)
-    tuning = branding.tuning_of(kit)
-    style = montage.caption_style(kit.caption_style, tuning)
-    titles = _titles(item, video.plan["scenes"]) if tuning.screen_text else []
-    font = branding.font_path(data_dir, kit, "heading")
-    logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
-    work = base / "montaz"
+def reel_of(session: Session, data_dir: Path, item: ProductionItem, video: ProductionVideo) -> editing.Reel:
+    return editing.Reel(session, data_dir, session.get(Brand, item.brand_id), item, video, folder(data_dir, item),
+                        size_of(item)[0], words_of(video.plan))
+
+
+def edit_of(reel: editing.Reel) -> editing.Edit:
+    """Montaż poprawiony w edytorze, a bez niego ten, który ułożyła Załoga."""
+    return editing.saved(reel.video) or editing.crew(reel, _titles(reel.item, reel.video.plan["scenes"]))
+
+
+def shown_scenes(session: Session, data_dir: Path, item: ProductionItem, video: ProductionVideo) -> list[tuple[dict, float, float]]:
+    """Sceny widoczne w gotowej rolce: scena, środek jej pierwszego ujęcia i jego długość."""
+    reel = reel_of(session, data_dir, item, video)
+    edit = edit_of(reel) if video.plan.get("edit_ready") else editing.crew(reel, _titles(item, video.plan["scenes"]))
+    shown, position = {}, 0.0
+    for clip in edit.clips:
+        kind, _, number = clip.source.partition(":")
+        if kind == "scene":
+            shown.setdefault(int(number), (video.plan["scenes"][int(number)], position + clip.length / 2, clip.length))
+        position += clip.length
+    return [shown[number] for number in sorted(shown)]
+
+
+def _montage(session: Session, data_dir: Path, video: ProductionVideo) -> None:
+    """Rolka z zapisanego montażu. Wersja Załogi zostaje obok poprawionej, dopóki pasuje do ujęć i lektora."""
+    reel = reel_of(session, data_dir, session.get(ProductionItem, video.item_id), video)
+    edited = bool(video.plan.get("edit"))
+    work = reel.base / "montaz"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
-    voice, words = base / video.voice_file, words_of(video.plan)
-    if any(map(recordings.speaks, video.plan["scenes"])):
-        parts, words = _speech(video.plan["scenes"], words, voice, [shot.path for shot in shots])
-        voice = work / "mowa.wav"
-        montage.soundtrack(parts, voice)
-    captions = montage.chunk_words(words, style)
-    name = f"rolka-{now():%Y%m%d%H%M%S}.mp4"
-    size, _ = size_of(item)
-    video.duration = montage.assemble(shots, size, voice,
-                                      base / video.music_file if video.music_file else None, captions, font, logo,
-                                      work, base / name, accent=brand.colors.get("accent", ""),
-                                      panel=brand.colors.get("primary", ""), style=style, titles=titles,
-                                      cuts=tuning.punch_cuts and bool(_narration(video.plan["scenes"])),
-                                      title_upper=uppercase(tuning.headline_case, False))
-    for old in base.glob("rolka-*.mp4"):
-        if old.name != name:
-            old.unlink()
+    name = f"{'edycja' if edited else 'rolka'}-{now():%Y%m%d%H%M%S%f}.mp4"
+    try:
+        video.duration = editing.render(reel, edit_of(reel), work, reel.base / name)
+    except editing.EditError as error:
+        raise AIError(str(error)) from error
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     video.video_file = name
-    shutil.rmtree(work, ignore_errors=True)
+    video.plan = {**video.plan, "edit_ready": edited, "crew_file": video.plan.get("crew_file", "") if edited else name}
+    for old in [*reel.base.glob("rolka-*.mp4"), *reel.base.glob("edycja-*.mp4")]:
+        if old.name not in {name, video.plan["crew_file"]}:
+            old.unlink()
     _save(session, video)
 
 
-def _speech(scenes: list[dict], words: list[dict], voice: Path,
-            files: list[Path]) -> tuple[list[montage.Sound], list[dict]]:
-    """Ścieżka mowy i czasy słów rolki, w której część scen mówi własnym nagraniem. Zdanie lektora z takiej sceny wypada,
-    a dalsze przesuwają się w czasie. files: plik obrazu każdej sceny."""
-    parts, kept, position, taken = [], [], 0.0, 0
-    for scene, path in zip(scenes, files, strict=True):
-        spoken = words[taken:taken + len(scene["voice"].split())]
-        taken += len(spoken)
-        length = recordings.length(scene)
-        if recordings.speaks(scene):
-            chosen = scene["recording"]
-            parts.append(montage.Sound(path, chosen["start"], chosen["end"], length))
-        elif spoken:
-            start = spoken[0]["start"]
-            end = words[taken]["start"] if taken < len(words) else spoken[-1]["end"] + END_PAUSE
-            parts.append(montage.Sound(voice, start, min(end, start + length), length))
-            kept += [{**word, "start": word["start"] - start + position, "end": word["end"] - start + position} for word in spoken]
-        else:
-            parts.append(montage.Sound(None, 0.0, 0.0, length))
-        position += length
-    return parts, kept
-
-
-def _titles(item: ProductionItem, scenes: list[dict]) -> list[montage.Title]:
-    """Tekst na ekranie każdej sceny (z planu, a w planach sprzed 0.29.0 ze scenariusza); pierwsza scena to hak."""
+def _titles(item: ProductionItem, scenes: list[dict]) -> list[str]:
+    """Tekst na ekranie każdej sceny: z planu, a w planach sprzed 0.29.0 ze scenariusza."""
     script = item.content.get("script", [])
-    titles, position = [], 0.0
-    for scene in scenes:
-        index = scene["index"]
-        text = scene.get("on_screen") or (str(script[index].get("on_screen", "")) if index < len(script) else "")
-        if text.strip():
-            titles.append(montage.Title(text.strip(), position, position + recordings.length(scene), hook=index == 0))
-        position += recordings.length(scene)
-    return titles
+    return [str(scene.get("on_screen") or (script[scene["index"]].get("on_screen", "") if scene["index"] < len(script) else "")
+                ).strip() for scene in scenes]
+
+
+# --- edytor --------------------------------------------------------------------------------------------------
+
+
+def editable(session: Session, item: ProductionItem) -> ProductionVideo:
+    """Rolka, którą można otworzyć w edytorze."""
+    video = video_of(session, item.id)
+    if video and video.status == "generating":
+        raise JobError("Wideo właśnie powstaje. Poczekaj na wynik.")
+    if not video or not video.voice_file or not all(s.get("clip_file") for s in video.plan.get("scenes", [{}])):
+        raise JobError("Najpierw przygotuj wideo. Edytor otwiera złożoną rolkę.")
+    return video
+
+
+def save_edit(session: Session, video: ProductionVideo, edit: editing.Edit) -> None:
+    """Zapisuje montaż człowieka. Plik rolki zmienia się dopiero po „Zapisz nową wersję”."""
+    video.plan = {**video.plan, "edit": edit.model_dump(), "edit_ready": False}
+    session.add(video)
+    session.commit()
+
+
+def render_edit(context: JobContext, item_id: int) -> None:
+    """Montuje rolkę od nowa. Nic nie kosztuje i nie wymaga kluczy, więc działa także przy wyczerpanym budżecie."""
+    with Session(context.engine) as session:
+        video = editable(session, session.get(ProductionItem, item_id))
+        video.status, video.stage, video.error, video.updated_at = "generating", "Montaż", "", now()
+        session.add(video)
+        session.commit()
+        launch(context, assemble, video.id)
+
+
+def drop_edit(context: JobContext, item_id: int) -> None:
+    """Wraca do wersji Załogi: z jej pliku, a gdy ujęcia się zmieniły, z nowego montażu."""
+    with Session(context.engine) as session:
+        item = session.get(ProductionItem, item_id)
+        video = editable(session, item)
+        base, plan = folder(context.data_dir, item), dict(video.plan)
+        plan.pop("edit", None)
+        video.plan = {**plan, "edit_ready": False}
+        crew_file = base / plan["crew_file"] if plan.get("crew_file") else None
+        ready = crew_file is not None and crew_file.is_file()
+        if ready:
+            video.video_file, video.duration, video.updated_at = crew_file.name, montage.probe(crew_file)[0], now()
+            for old in base.glob("edycja-*.mp4"):
+                old.unlink()
+        session.add(video)
+        session.commit()
+    if not ready:
+        render_edit(context, item_id)
 
 
 def remove_all(session: Session, item: ProductionItem) -> None:

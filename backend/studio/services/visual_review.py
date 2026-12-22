@@ -18,7 +18,6 @@ from studio.services import (
     graphics,
     montage,
     notifications,
-    recordings,
     subjects,
     usage,
     video,
@@ -164,16 +163,12 @@ def _graphics_material(session: Session, context: JobContext, item: ProductionIt
 
 def _video_material(session: Session, context: JobContext, item: ProductionItem) -> tuple[list[bytes], str]:
     current = video.video_of(session, item.id)
-    scenes = current.plan["scenes"]
-    times, position = [], 0.0
-    for scene in scenes:
-        times.append(position + recordings.length(scene) / 2)
-        position += recordings.length(scene)
+    shown = video.shown_scenes(session, context.data_dir, item, current)
     path = video.folder(context.data_dir, item) / current.video_file
-    lines = [f"Scena {scene['index'] + 1} ({recordings.length(scene):.1f} s, "
+    lines = [f"Scena {scene['index'] + 1} ({length:.1f} s, "
              f"{'materiał z biblioteki' if scene['source'] == 'material' else 'klip AI'}): "
-             f"lektor „{scene['voice']}” | opis ujęcia: {scene['visual']}" for scene in scenes]
-    return montage.frames(path, times), "\n".join(lines)
+             f"lektor „{scene['voice']}” | opis ujęcia: {scene['visual']}" for scene, _, length in shown]
+    return montage.frames(path, [middle for _, middle, _ in shown]), "\n".join(lines)
 
 
 def _prompt(item: ProductionItem, kind: str, description: str, references: int, kept: int, pictures: int) -> str:

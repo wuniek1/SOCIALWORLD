@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from studio.services import montage, recordings, video
+from studio.services import montage
 from tests import fake_media
 from tests.test_video import project, studio, url  # noqa: F401
 
@@ -110,20 +110,6 @@ def test_wrong_fragment_is_explained(studio, url, brand):  # noqa: F811
     assert "nie ma dźwięku" in problem(asset_id=silent)
     assert "Materiałów" in problem(asset_id=9999)
     assert "Nie ma takiej sceny" in problem(index=7)
-
-
-def test_narrator_is_cut_and_captions_move_with_the_recording(tmp_path):
-    words = [{"text": word, "start": n * 0.5, "end": n * 0.5 + 0.4} for n, word in enumerate(["raz", "dwa", "trzy", "cztery", "pięć"])]
-    scenes = [{"voice": "raz dwa", "duration": 1.5, "recording": None},
-              {"voice": "trzy", "duration": 1.5, "recording": {"start": 4, "end": 9, "sound": True}},
-              {"voice": "cztery pięć", "duration": 1.6}, {"voice": "", "duration": 1.5}]
-    files = [tmp_path / f"{n}.mp4" for n in range(4)]
-    parts, kept = video._speech(scenes, words, tmp_path / "lektor.mp3", files)
-    assert [(p.path and p.path.name, p.start, p.length) for p in parts] == [
-        ("lektor.mp3", 0.0, 1.5), ("1.mp4", 4, 5), ("lektor.mp3", 1.5, 1.6), (None, 0.0, 1.5)]
-    assert parts[0].end == 1.0 and [(w["text"], w["start"]) for w in kept] == [
-        ("raz", 0.0), ("dwa", 0.5), ("cztery", 6.5), ("pięć", 7.0)]
-    assert recordings.length(scenes[1]) == 5
 
 
 def test_new_script_from_agents_forgets_recordings(studio, url, brand):  # noqa: F811

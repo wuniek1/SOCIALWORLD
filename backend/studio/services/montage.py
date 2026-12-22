@@ -1,17 +1,19 @@
-"""Montaż rolki ffmpegiem: ujęcia przycięte do rozmiaru, napisy i logo marki, lektor z muzyką, równa głośność.
+"""Montaż rolki ffmpegiem: ujęcia z przejściami, warstwy, napisy, lektor z nagraniami i muzyką, równa głośność.
 
 ffmpeg pochodzi z pakietu imageio-ffmpeg, więc działa bez osobnej instalacji (także na Windows).
 """
 
 import re
 import subprocess
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from itertools import zip_longest
 from pathlib import Path
 
 import imageio_ffmpeg
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
+from studio.catalog import editing
 from studio.catalog.design import Tuning, uppercase
 from studio.catalog.fonts import FOLDER as FONT_FOLDER
 
@@ -20,9 +22,10 @@ MUSIC_VOLUME = 0.12  # muzyka pod lektorem: wyraźnie ciszej niż głos
 TARGET_LOUDNESS = -14  # LUFS, poziom zalecany przez serwisy wideo
 DEFAULT_ACCENT = (255, 214, 10, 255)
 TITLE_SIZE = 0.064  # tekst na ekranie sceny względem szerokości kadru
-CUT_AFTER = 2.6  # od tej długości scena dostaje cięcia z przybliżeniem
-CUT_EVERY = 1.8
-PUNCH_IN = 1.14  # podświetlenie słowa, gdy marka nie ma koloru akcentu
+CAPTION_HOLD = 0.8  # napis zostaje na ekranie tyle po ostatnim słowie, jeśli lektor milknie
+WHITE, DARK = (255, 255, 255, 255), (10, 12, 16, 255)
+BT709 = "colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+TO_BT709 = "out_color_matrix=bt709:out_range=tv"
 
 
 class MontageError(Exception):
@@ -35,31 +38,52 @@ class MontageError(Exception):
 
 @dataclass(frozen=True)
 class Shot:
+    """Ujęcie na głównej ścieżce: fragment filmu albo zdjęcie, wykadrowane do rozmiaru rolki."""
+
     path: Path
     still: bool  # zdjęcie albo grafika: obraz stoi przez cały czas ujęcia
     duration: float
     start: float = 0.0  # od której sekundy pliku
-    steady: bool = False  # bez cięć z przybliżeniem: ktoś mówi do widza
+    zoom: float = 1.0
+    x: float = 0.5  # która część za dużego obrazu zostaje: 0 lewa lub górna, 1 prawa lub dolna
+    y: float = 0.5
+    effect: str = "none"
+    motion: str = "none"
+    transition: str = "cut"  # wejście tego ujęcia
+
+
+@dataclass(frozen=True)
+class Overlay:
+    """Warstwa nad ujęciami: gotowy obraz PNG albo film (size: rozmiar, mask: kształt)."""
+
+    path: Path
+    at: float
+    duration: float
+    left: int
+    top: int
+    opacity: float = 1.0
+    enter: str = "none"
+    size: tuple[int, int] | None = None
+    start: float = 0.0
+    effect: str = "none"
+    mask: Path | None = None
 
 
 @dataclass(frozen=True)
 class Sound:
-    """Kawałek ścieżki mowy: fragment pliku dopełniony ciszą do length. Bez pliku sama cisza."""
+    """Fragment dźwięku w miejscu rolki: lektor albo nagranie."""
 
-    path: Path | None
+    path: Path
     start: float
-    end: float
-    length: float
+    duration: float
+    at: float
+    volume: float = 1.0
 
 
 @dataclass(frozen=True)
-class Title:
-    """Tekst na ekranie sceny; hook: pierwsza scena, większy tekst z akcentem marki."""
-
-    text: str
-    start: float
-    end: float
-    hook: bool = False
+class Music:
+    path: Path
+    volume: float = MUSIC_VOLUME
 
 
 @dataclass(frozen=True)
@@ -184,9 +208,24 @@ def chunk_words(words: list[dict], style: CaptionStyle) -> list[Caption]:
     if chunk:
         captions.append(chunk)
     return [Caption(" ".join(w["text"] for w in group), group[0]["start"],
-                    following[0]["start"] if following else group[-1]["end"],  # bez mrugania między napisami
+                    min(following[0]["start"], group[-1]["end"] + CAPTION_HOLD) if following  # bez mrugania między napisami
+                    else group[-1]["end"],
                     tuple(w["start"] for w in group))
             for group, following in zip_longest(captions, captions[1:])]
+
+
+def caption_frames(captions: list[Caption]) -> list[tuple[float, float, str, int | None]]:
+    """Kolejne stany napisów: od, do, tekst i numer wypowiadanego słowa (None: napis bez podświetlania)."""
+    frames, position = [], 0.0
+    for caption in captions:
+        timed = len(caption.word_starts) == len(caption.text.split())
+        starts = caption.word_starts if timed else (caption.start,)
+        for index, start in enumerate(starts):
+            end = starts[index + 1] if index + 1 < len(starts) else caption.end
+            if end > max(start, position):
+                frames.append((max(start, position), end, caption.text, index if timed else None))
+                position = end
+    return frames
 
 
 def _caption_track(captions: list[Caption], width: int, font_path: Path | None, style: CaptionStyle, accent: str,
@@ -197,81 +236,94 @@ def _caption_track(captions: list[Caption], width: int, font_path: Path | None, 
     caption_image([], width, font_path, style).save(blank)
     segments: list[tuple[Path, float]] = []
     position = 0.0
-    for number, caption in enumerate(captions):
-        if caption.start > position:
-            segments.append((blank, caption.start - position))
-        words = caption.text.split()
-        timed = len(caption.word_starts) == len(words)
-        starts = caption.word_starts if timed else (caption.start,)
-        for index, start in enumerate(starts):
-            end = starts[index + 1] if index + 1 < len(starts) else caption.end
-            png = workdir / f"napis-{number}-{index}.png"
-            caption_image(words, width, font_path, style, index if timed else None, accent, panel).save(png)
-            segments.append((png, end - max(start, position)))
-            position = max(position, end)
+    for number, (start, end, text, active) in enumerate(caption_frames(captions)):
+        if start > position:
+            segments.append((blank, start - position))
+        png = workdir / f"napis-{number}.png"
+        caption_image(text.split(), width, font_path, style, active, accent, panel).save(png)
+        segments.append((png, end - start))
+        position = end
     if position < total:
         segments.append((blank, total - position))
     return _concat_list(segments, blank, workdir / "napisy.txt")
 
 
 def cut_points(duration: float) -> list[tuple[float, float, float]]:
-    """Cięcia z przybliżeniem w dłuższej scenie: (początek, koniec, przybliżenie). Krótka scena zostaje w całości;
-    dłuższa co ok. 1,8 s przeskakuje między pełnym kadrem a przybliżonym, jak w montażu rolek."""
-    if duration < CUT_AFTER:
+    """Cięcia z przybliżeniem w dłuższym ujęciu: (początek, koniec, przybliżenie). Krótkie zostaje w całości;
+    dłuższe co ok. 1,8 s przeskakuje między pełnym kadrem a przybliżonym, jak w montażu rolek."""
+    if duration < editing.CUT_AFTER:
         return [(0.0, duration, 1.0)]
-    parts = max(2, round(duration / CUT_EVERY))
+    parts = max(2, int(duration / editing.CUT_EVERY + 0.5))
     step = duration / parts
     return [(round(i * step, 3), round(duration if i == parts - 1 else (i + 1) * step, 3),
-             PUNCH_IN if i % 2 else 1.0) for i in range(parts)]
+             editing.PUNCH_IN if i % 2 else 1.0) for i in range(parts)]
 
 
-def title_image(text: str, width: int, font_path: Path | None, hook: bool, upper: bool,
-                accent: str) -> Image.Image:
-    """Tekst na ekranie sceny (hasło u góry kadru); hak w pierwszej scenie jest większy, z akcentem marki."""
-    size = round(width * (TITLE_SIZE * 1.25 if hook else TITLE_SIZE))
-    font = _font(font_path, size)
-    text = text.upper() if upper else text
+def text_image(text: str, width: int, font_path: Path | None, look: str, size: float, color: str, accent: str,
+               panel: str, area: float = TEXT_AREA) -> Image.Image:
+    """Tekst na ekranie, przycięty do swojego rozmiaru. size i area względem szerokości kadru, color: #RRGGBB."""
+    height = round(width * size)
+    font = _font(font_path, height)
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    words, lines = text.split(), [""]
-    for word in words:
-        candidate = f"{lines[-1]} {word}".strip()
-        if lines[-1] and probe.textlength(candidate, font=font) > width * TEXT_AREA:
-            lines.append(word)
-        else:
-            lines[-1] = candidate
-    stroke, line_height = max(4, size // 9), round(size * 1.2)
-    bar = max(6, size // 9) if hook else 0
-    # Jedno płótno dla wszystkich scen (rozmiar haka): klatki ścieżki concat muszą mieć ten sam rozmiar.
-    biggest = round(width * TITLE_SIZE * 1.25)
-    image = Image.new("RGBA", (width, round(biggest * 1.2) * 2 + max(4, biggest // 9) * 2 + max(6, biggest // 9) * 3),
-                      (0, 0, 0, 0))
+    lines: list[str] = []
+    for paragraph in text.splitlines() or [""]:
+        lines.append("")
+        for word in paragraph.split():
+            candidate = f"{lines[-1]} {word}".strip()
+            if lines[-1] and probe.textlength(candidate, font=font) > width * area:
+                lines.append(word)
+            else:
+                lines[-1] = candidate
+    stroke = max(4, height // 9) if look in {"outline", "hook"} else 0
+    pad = round(height * 0.4) if look == "panel" else stroke
+    line_height = round(height * 1.2)
+    bar = max(6, height // 9) if look == "hook" else 0
+    fill = _rgb(color, WHITE)
+    widest = max(probe.textlength(line, font=font) for line in lines)
+    image = Image.new("RGBA", (max(round(widest) + pad * 2, 2), line_height * len(lines) + pad * 2 + bar * 2), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    for row, line in enumerate(lines[:2]):
-        draw.text((width * TEXT_CENTER, stroke + row * line_height), line, font=font, anchor="ma",
-                  fill=(255, 255, 255, 255), stroke_width=stroke, stroke_fill=(10, 12, 16, 255))
-    if hook and words:
-        y = stroke * 2 + line_height * min(len(lines), 2) + bar
-        draw.rectangle((width * TEXT_CENTER - width * 0.06, y, width * TEXT_CENTER + width * 0.06, y + bar),
+    if look == "panel":
+        draw.rounded_rectangle((0, 0, image.width - 1, image.height - 1), radius=pad, fill=_rgb(panel, (20, 20, 24, 255)))
+    edge = DARK if sum(fill[:3]) > 300 else WHITE
+    for row, line in enumerate(lines):
+        draw.text((image.width / 2, pad + row * line_height), line, font=font, anchor="ma", fill=fill,
+                  stroke_width=stroke, stroke_fill=edge)
+    if bar:
+        half = min(width * 0.06, image.width / 2)
+        draw.rectangle((image.width / 2 - half, image.height - bar, image.width / 2 + half, image.height),
                        fill=_rgb(accent, DEFAULT_ACCENT))
     return image
 
 
-def _title_track(titles: list[Title], width: int, font_path: Path | None, upper: bool, accent: str,
-                 total: float, workdir: Path) -> Path:
-    blank = workdir / "haslo-puste.png"
-    title_image("", width, font_path, False, upper, accent).save(blank)
-    segments: list[tuple[Path, float]] = []
-    position = 0.0
-    for number, title in enumerate(titles):
-        if title.start > position:
-            segments.append((blank, title.start - position))
-        png = workdir / f"haslo-{number}.png"
-        title_image(title.text, width, font_path, title.hook, upper, accent).save(png)
-        segments.append((png, title.end - max(title.start, position)))
-        position = max(position, title.end)
-    if position < total:
-        segments.append((blank, total - position))
-    return _concat_list(segments, blank, workdir / "hasla.txt")
+def shape(size: tuple[int, int], frame: editing.Frame, accent: str) -> tuple[Image.Image, Image.Image]:
+    """Kształt warstwy (maska) i sama ramka z pustym środkiem."""
+    scale = 4  # wygładzone krawędzie
+    width, height = size
+    big = (width * scale, height * scale)
+    radius, border = frame.radius * big[0], frame.border * big[0]
+    outer, inner = Image.new("L", big, 0), Image.new("L", big, 0)
+    ImageDraw.Draw(outer).rounded_rectangle((0, 0, big[0] - 1, big[1] - 1), radius=radius, fill=255)
+    ImageDraw.Draw(inner).rounded_rectangle((border, border, big[0] - 1 - border, big[1] - 1 - border),
+                                            radius=max(radius - border, 0), fill=255)
+    outer, inner = outer.resize(size, Image.Resampling.LANCZOS), inner.resize(size, Image.Resampling.LANCZOS)
+    ring = Image.new("RGBA", size, WHITE if frame.color == "white" else _rgb(accent, DEFAULT_ACCENT))
+    ring.putalpha(ImageChops.subtract(outer, inner) if border else Image.new("L", size, 0))
+    return outer, ring
+
+
+def framed(picture: Image.Image, width: int, frame: editing.Frame, effect: str, accent: str) -> Image.Image:
+    """Zdjęcie albo grafika na warstwie: rozmiar, efekt, kształt i ramka. Przezroczystość pliku zostaje."""
+    picture = ImageOps.exif_transpose(picture).convert("RGBA")
+    height = width if frame.square else max(2, round(width * picture.height / picture.width))
+    picture = ImageOps.fit(picture, (width, height), Image.Resampling.LANCZOS)
+    alpha = picture.getchannel("A")
+    if matrix := editing.EFFECTS[effect].matrix:
+        scaled = tuple(value * 255 if index % 4 == 3 else value for index, value in enumerate(matrix))
+        picture = picture.convert("RGB").convert("RGB", scaled).convert("RGBA")
+    mask, ring = shape(picture.size, frame, accent)
+    picture.putalpha(ImageChops.multiply(alpha, mask))
+    picture.alpha_composite(ring)
+    return picture
 
 
 def _concat_list(segments: list[tuple[Path, float]], blank: Path, listing: Path) -> Path:
@@ -290,10 +342,20 @@ def silence(out: Path, seconds: float) -> None:
         raise MontageError("Nie udało się przygotować rolki bez lektora.", result.stderr[-2000:])
 
 
+@lru_cache(maxsize=256)
+def _described(path: str, _changed: int) -> str:
+    return subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=60, check=False).stderr
+
+
+def describe(path: Path) -> str:
+    """Opis pliku z ffmpeg: długość, kodeki i kolory."""
+    return _described(str(path), path.stat().st_mtime_ns)
+
+
 def probe(path: Path) -> tuple[float, bool]:
     """Długość nagrania w sekundach i to, czy ma dźwięk."""
-    info = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=60, check=False).stderr
+    info = describe(path)
     found = re.search(r"Duration: (\d+):(\d+):([\d.]+)", info)
     if not found:
         raise MontageError("Nie da się odczytać długości tego nagrania. Zapisz je jako MP4 i wgraj ponownie.", info[-2000:])
@@ -301,101 +363,221 @@ def probe(path: Path) -> tuple[float, bool]:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds), re.search(r"Stream #.*Audio:", info) is not None
 
 
-def soundtrack(parts: list[Sound], out: Path) -> None:
-    """Jedna ścieżka mowy z lektora i własnych nagrań, z wyrównaną głośnością każdego kawałka."""
-    inputs: list[str] = []
-    filters: list[str] = []
-    for index, part in enumerate(parts):
-        if part.path and part.end > part.start:
-            inputs += ["-ss", f"{part.start:.3f}", "-t", f"{part.end - part.start:.3f}", "-i", str(part.path)]
-            level = f"loudnorm=I={TARGET_LOUDNESS}:TP=-1.5:LRA=11,"
-        else:
-            inputs += ["-f", "lavfi", "-t", "0.1", "-i", "anullsrc=r=48000:cl=mono"]
-            level = ""
-        filters.append(f"[{index}:a:0]{level}aresample=48000,aformat=channel_layouts=mono,apad,"
-                       f"atrim=duration={part.length:.3f},asetpts=PTS-STARTPTS[a{index}]")
-    filters.append("".join(f"[a{index}]" for index in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1[out]")
-    result = subprocess.run([ffmpeg(), "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
-                             "-map", "[out]", str(out)], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                            timeout=600, check=False)
+@lru_cache(maxsize=256)
+def _measured(path: str, _changed: int) -> float | None:
+    info = subprocess.run([ffmpeg(), "-hide_banner", "-t", "180", "-i", path, "-vn", "-af", "ebur128", "-f", "null", "-"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, check=False).stderr
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", info)
+    return float(found[-1]) if found and float(found[-1]) > -60 else None
+
+
+def loudness(path: Path) -> float | None:
+    """Głośność nagrania w LUFS (z pierwszych 3 minut); None, gdy to cisza."""
+    return _measured(str(path), path.stat().st_mtime_ns)
+
+
+def browser_copy(source: Path, out: Path) -> None:
+    """Lekka kopia filmu do podglądu w edytorze. Eksport zawsze bierze oryginał."""
+    part = out.with_suffix(".tmp.mp4")
+    result = subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(source), "-vf",
+                             "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)',format=yuv420p", "-c:v", "libx264",
+                             "-preset", "veryfast", "-crf", "26", "-g", "30", "-c:a", "aac", "-b:a", "128k", "-ac", "2",
+                             "-movflags", "+faststart", str(part)], capture_output=True, text=True, encoding="utf-8",
+                            errors="replace", check=False)
     if result.returncode != 0:
-        raise MontageError("Nie udało się połączyć lektora z dźwiękiem nagrania.", result.stderr[-4000:])
+        part.unlink(missing_ok=True)
+        raise MontageError("Nie udało się przygotować podglądu nagrania.", result.stderr[-4000:])
+    part.replace(out)
 
 
-def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],
-             caption_font: Path | None, logo: Path | None, workdir: Path, out: Path, accent: str = "",
-             panel: str = "", style: CaptionStyle = CAPTION_STYLES[DEFAULT_CAPTION_STYLE],
-             titles: list[Title] | None = None, cuts: bool = True, title_upper: bool = False) -> float:
-    """Składa MP4 i zwraca jego długość w sekundach."""
-    width, height = size
-    total = round(sum(shot.duration for shot in shots), 3)
-    inputs: list[str] = []
-    filters: list[str] = []
-    parts: list[str] = []
-    for index, shot in enumerate(shots):
-        if shot.still:
-            inputs += ["-loop", "1", "-t", f"{shot.duration:.3f}", "-i", str(shot.path)]
-        else:
-            inputs += [*(["-ss", f"{shot.start:.3f}"] if shot.start else []), "-i", str(shot.path)]
-        pieces = cut_points(shot.duration) if cuts and not shot.steady else [(0.0, shot.duration, 1.0)]
-        filters.append(
-            f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
-            f"fps={FPS},setsar=1,tpad=stop_mode=clone:stop_duration={shot.duration:.3f},"
-            f"trim=duration={shot.duration:.3f},setpts=PTS-STARTPTS"
-            + (f",split={len(pieces)}" + "".join(f"[s{index}_{k}]" for k in range(len(pieces)))
-               if len(pieces) > 1 else f"[s{index}_0]"))
-        for k, (start, end, zoom) in enumerate(pieces):
-            crop = f",scale={round(width * zoom / 2) * 2}:-2,crop={width}:{height},setsar=1" if zoom != 1.0 else ""
-            filters.append(f"[s{index}_{k}]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS{crop}"
-                           f"[v{index}_{k}]")
-            parts.append(f"[v{index}_{k}]")
-    filters.append("".join(parts) + f"concat=n={len(parts)}:v=1:a=0[base]")
+def _graph_option() -> str:
+    """Długi opis filtrów idzie z pliku, bo Windows ogranicza długość polecenia. Nazwa opcji zależy od wersji ffmpeg."""
+    version = subprocess.run([ffmpeg(), "-version"], capture_output=True, text=True, timeout=30, check=False).stdout
+    found = re.match(r"ffmpeg version n?(\d+)", version)
+    return "-/filter_complex" if not found or int(found.group(1)) >= 7 else "-filter_complex_script"
 
-    stream, position = "base", len(shots)
-    if titles:
-        inputs += ["-f", "concat", "-safe", "0", "-i", str(_title_track(titles, width, caption_font, title_upper,
-                                                                          accent, total, workdir))]
-        filters.append(f"[{position}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[titles]")
-        title_y = round(height * (0.15 if height > width else 0.07))
-        filters.append(f"[{stream}][titles]overlay=x=0:y={title_y}:eof_action=pass[withtitles]")
-        stream, position = "withtitles", position + 1
-    if captions:
-        caption_y = round(height * (0.62 if height > width else 0.78))
-        inputs += ["-f", "concat", "-safe", "0", "-i", str(_caption_track(
-            captions, width, caption_font, style, accent, panel, total, workdir))]
-        filters.append(f"[{position}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[captions]")
-        filters.append(f"[{stream}][captions]overlay=x=0:y={caption_y}:eof_action=pass[withcaptions]")
-        stream, position = "withcaptions", position + 1
-    if logo:
-        inputs += ["-i", str(logo)]
-        logo_width, margin = round(width * 0.2), round(width * 0.06)
-        filters.append(f"[{position}:v]scale={logo_width}:-1[logo]")
-        filters.append(f"[{stream}][logo]overlay=x={margin}:y={margin}[withlogo]")
-        stream, position = "withlogo", position + 1
 
-    inputs += ["-i", str(voice)]
-    voice_index = position
-    audio = f"[{voice_index}:a]apad,atrim=duration={total:.3f}[voice]"
-    if music:
-        inputs += ["-stream_loop", "-1", "-i", str(music)]
-        fade_start = max(total - 1.5, 0)
-        filters.append(audio)
-        filters.append(f"[{voice_index + 1}:a]volume={MUSIC_VOLUME},atrim=duration={total:.3f},"
-                       f"afade=t=out:st={fade_start:.3f}:d=1.5[music]")
-        filters.append(f"[voice][music]amix=inputs=2:duration=first:normalize=0,"
-                       f"loudnorm=I={TARGET_LOUDNESS}:TP=-1.5:LRA=11[aout]")
+def _color(effect: str, workdir: Path) -> str:
+    """Efekt koloru jako tablica LUT z tej samej macierzy, której używa podgląd."""
+    matrix = editing.EFFECTS[effect].matrix
+    if not matrix:
+        return ""
+    name, steps = f"efekt-{effect}.cube", 17
+    if not (workdir / name).is_file():
+        rows = [f"LUT_3D_SIZE {steps}"]
+        for blue in range(steps):
+            for green in range(steps):
+                for red in range(steps):
+                    color = (red / (steps - 1), green / (steps - 1), blue / (steps - 1), 1.0)
+                    rows.append(" ".join(f"{min(max(sum(m * c for m, c in zip(matrix[i:i + 4], color, strict=True)), 0), 1):.5f}"
+                                         for i in (0, 4, 8)))
+        (workdir / name).write_text("\n".join(rows) + "\n", encoding="ascii")
+    return f",scale=in_color_matrix=bt709,format=gbrp,lut3d=file={name},scale={TO_BT709},format=yuv420p"
+
+
+def _movement(motion: str, frames: int, duration: float) -> str:
+    """Ruch kadru przez przekształcenie obrazu z dokładnością do ułamka piksela, więc bez drgania."""
+    if motion == "none":
+        return ""
+    if motion == "punch":
+        close = [f"between(on,{round(start * FPS)},{round(end * FPS) - 1})"
+                 for start, end, zoom in cut_points(duration) if zoom > 1]
+        if not close:
+            return ""
+        zoom = f"(1+{editing.PUNCH_IN - 1:.2f}*({'+'.join(close)}))"
     else:
-        filters.append(audio.replace("[voice]", f",loudnorm=I={TARGET_LOUDNESS}:TP=-1.5:LRA=11[aout]"))
+        share = f"min(on/{max(frames - 1, 1)},1)"
+        zoom = f"(1+{editing.DRIFT}*{share if motion == 'in' else f'(1-{share})'})"
+    low, high = f"(1-1/{zoom})/2", f"(1+1/{zoom})/2"
+    return (f",perspective=x0='W*{low}':y0='H*{low}':x1='W*{high}':y1='H*{low}':x2='W*{low}':y2='H*{high}'"
+            f":x3='W*{high}':y3='H*{high}':interpolation=cubic:eval=frame")
 
-    command = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", *inputs,
-               "-filter_complex", ";".join(filters), "-map", f"[{stream}]", "-map", "[aout]",
-               "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-               "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out)]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
+
+def _source(path: Path, still: bool, start: float, seconds: float) -> tuple[list[str], str]:
+    """Wejście obrazu i początek jego filtrów. Film bez opisu kolorów czytamy jak przeglądarka: HD to BT.709."""
+    if still:
+        return ["-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}", "-i", str(path)], ""
+    inputs = [*(["-ss", f"{start:.3f}"] if start else []), "-t", f"{seconds:.3f}", "-i", str(path)]
+    untagged = not re.search(r"Video:.*(bt709|bt470|smpte170m|bt2020)", describe(path))
+    return inputs, f"setparams={BT709}," if untagged else ""
+
+
+@dataclass
+class _Graph:
+    inputs: list[str] = field(default_factory=list)
+    filters: list[str] = field(default_factory=list)
+    count: int = 0
+
+    def add(self, *arguments: str) -> int:
+        self.inputs += arguments
+        self.count += 1
+        return self.count - 1
+
+
+def _picture(graph: _Graph, shots: list[Shot], size: tuple[int, int], total: float, workdir: Path) -> str:
+    """Główna ścieżka: ujęcia jedno po drugim. Przejście nakłada początek ujęcia na dalszy ciąg poprzedniego,
+    więc nie skraca rolki. Długości liczymy w klatkach, żeby obraz nie rozjechał się z dźwiękiem."""
+    width, height = size
+    bounds, position = [0], 0.0
+    for shot in shots:
+        position += shot.duration
+        bounds.append(round(position * FPS))
+    bounds[-1] = max(bounds[-1], round(total * FPS))
+    overlap = [0 if shot.transition == "cut" or index == 0
+               else min(round(editing.TRANSITION_SECONDS * FPS), (bounds[index + 1] - bounds[index]) // 2)
+               for index, shot in enumerate(shots)] + [0]
+    result = ""
+    for index, shot in enumerate(shots):
+        frames = bounds[index + 1] - bounds[index]
+        shown = frames + overlap[index + 1]
+        arguments, prefix = _source(shot.path, shot.still, shot.start, shown / FPS + 0.2)
+        number = graph.add(*arguments)
+        big = f"{round(width * shot.zoom / 2) * 2}:{round(height * shot.zoom / 2) * 2}"
+        graph.filters.append(
+            f"[{number}:v]{prefix}fps={FPS},scale={big}:force_original_aspect_ratio=increase:{TO_BT709},"
+            f"crop={width}:{height}:(iw-ow)*{shot.x:.4f}:(ih-oh)*{shot.y:.4f},setsar=1,format=yuv420p,"
+            f"tpad=stop_mode=clone:stop_duration={shown / FPS + 0.1:.3f},trim=end_frame={shown},setpts=PTS-STARTPTS"
+            f"{_movement(shot.motion, frames, frames / FPS)}{_color(shot.effect, workdir)},"
+            f"setparams={BT709}:range=tv,fps={FPS},settb=1/{FPS}[v{index}]")
+        if index == 0:
+            result = "v0"
+        elif overlap[index]:
+            graph.filters.append(f"[{result}][v{index}]xfade=transition={shot.transition}:duration={overlap[index] / FPS:.4f}:"
+                                 f"offset={bounds[index] / FPS:.4f},fps={FPS},settb=1/{FPS}[m{index}]")
+            result = f"m{index}"
+        else:
+            graph.filters.append(f"[{result}][v{index}]concat=n=2:v=1:a=0,fps={FPS},settb=1/{FPS}[m{index}]")
+            result = f"m{index}"
+    return result
+
+
+def _overlay(graph: _Graph, below: str, layer: Overlay, size: tuple[int, int], workdir: Path) -> str:
+    seconds = layer.duration
+    if layer.size:
+        arguments, prefix = _source(layer.path, False, layer.start, seconds + 0.2)
+        number = graph.add(*arguments)
+        width, height = layer.size
+        chain = (f"[{number}:v]{prefix}fps={FPS},scale={width}:{height}:force_original_aspect_ratio=increase:{TO_BT709},"
+                 f"crop={width}:{height},setsar=1,tpad=stop_mode=clone:stop_duration={seconds:.3f},trim=duration={seconds:.3f}"
+                 f"{_color(layer.effect, workdir)}")
+        if layer.mask:
+            mask = graph.add("-i", str(layer.mask))
+            graph.filters.append(f"[{mask}:v]format=gray,loop=loop=-1:size=1,fps={FPS}[k{number}]")
+            graph.filters.append(f"{chain},format=yuv420p[p{number}]")
+            chain = f"[p{number}][k{number}]alphamerge=shortest=1"
+        chain += ",format=yuva420p"
+    else:
+        number = graph.add("-i", str(layer.path))
+        chain = (f"[{number}:v]format=rgba,scale={TO_BT709},format=yuva420p,loop=loop=-1:size=1,setpts=N/{FPS}/TB,fps={FPS},"
+                 f"trim=duration={seconds:.3f}")
+    if layer.opacity < 1:
+        chain += f",colorchannelmixer=aa={layer.opacity:.3f}"
+    if layer.enter != "none":
+        edge = min(editing.ENTRANCE_SECONDS, seconds / 2)
+        chain += (f",fade=t=in:st=0:d={edge:.3f}:alpha=1,fade=t=out:st={seconds - edge:.3f}:d={edge:.3f}:alpha=1")
+    graph.filters.append(f"{chain},setparams={BT709}:range=tv,setpts=PTS-STARTPTS+{layer.at:.3f}/TB[o{number}]")
+    left, top = str(layer.left), str(layer.top)
+    away = f"*pow(1-clip((t-{layer.at:.3f})/{editing.ENTRANCE_SECONDS},0,1),3)"
+    if layer.enter == "side":
+        left += f"+{round(size[0] * editing.SLIDE)}{away}"
+    if layer.enter == "up":
+        top += f"+{round(size[1] * editing.SLIDE)}{away}"
+    graph.filters.append(f"[{below}][o{number}]overlay=x='{left}':y='{top}':eof_action=pass[l{number}]")
+    return f"l{number}"
+
+
+def _audio(graph: _Graph, sounds: list[Sound], music: Music | None, total: float) -> None:
+    labels = []
+    for index, sound in enumerate(sounds):
+        number = graph.add("-ss", f"{sound.start:.3f}", "-t", f"{sound.duration:.3f}", "-i", str(sound.path))
+        graph.filters.append(f"[{number}:a:0]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
+                             f"volume={sound.volume:.4f},adelay={round(sound.at * 1000)}:all=1[a{index}]")
+        labels.append(f"[a{index}]")
+    if music:
+        number = graph.add("-stream_loop", "-1", "-i", str(music.path))
+        graph.filters.append(f"[{number}:a:0]aresample=48000,aformat=channel_layouts=stereo,volume={music.volume:.4f},"
+                             f"atrim=duration={total:.3f},afade=t=out:st={max(total - 1.5, 0):.3f}:d=1.5[music]")
+        labels.append("[music]")
+    if not labels:
+        number = graph.add("-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=r=48000:cl=stereo")
+        graph.filters.append(f"[{number}:a]anull[aout]")
+        return
+    mixed = f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0" if len(labels) > 1 else f"{labels[0]}anull"
+    graph.filters.append(f"{mixed},asetpts=N/SR/TB,apad=whole_dur={total:.3f},atrim=duration={total:.3f},"
+                         f"loudnorm=I={TARGET_LOUDNESS}:TP=-1.5:LRA=11[aout]")
+
+
+def caption_top(size: tuple[int, int]) -> int:
+    """Górna krawędź napisów: nad opisem i przyciskami serwisu."""
+    return round(size[1] * (0.62 if size[1] > size[0] else 0.78))
+
+
+def render(shots: list[Shot], overlays: list[Overlay], sounds: list[Sound], music: Music | None, captions: list[Caption],
+           size: tuple[int, int], total: float, workdir: Path, out: Path, caption_font: Path | None = None,
+           style: CaptionStyle = CAPTION_STYLES[DEFAULT_CAPTION_STYLE], accent: str = "", panel: str = "") -> None:
+    """Składa MP4: ujęcia, warstwy (ostatnia na wierzchu), napisy zawsze czytelne nad nimi i dźwięk."""
+    graph = _Graph()
+    stream = _picture(graph, shots, size, total, workdir)
+    for layer in overlays:
+        stream = _overlay(graph, stream, layer, size, workdir)
+    if captions:
+        number = graph.add("-f", "concat", "-safe", "0", "-i", str(_caption_track(
+            captions, size[0], caption_font, style, accent, panel, total, workdir)))
+        graph.filters.append(f"[{number}:v]format=rgba,scale={TO_BT709},format=yuva420p,fps={FPS},"
+                             f"setparams={BT709}:range=tv,setpts=PTS-STARTPTS[captions]")
+        graph.filters.append(f"[{stream}][captions]overlay=x=0:y={caption_top(size)}:eof_action=pass[withcaptions]")
+        stream = "withcaptions"
+    _audio(graph, sounds, music, total)
+    script = workdir / "filtry.txt"
+    script.write_text(";\n".join(graph.filters), encoding="utf-8")
+    command = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", *graph.inputs, _graph_option(), str(script),
+               "-map", f"[{stream}]", "-map", "[aout]", "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "veryfast",
+               "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), "-colorspace", "bt709", "-color_primaries", "bt709",
+               "-color_trc", "bt709", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out)]
+    result = subprocess.run(command, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            timeout=3600, check=False)
     if result.returncode != 0 or not out.is_file():
-        raise MontageError("Montaż wideo się nie udał.",
-                           f"polecenie: {' '.join(command)}\n\nffmpeg:\n{result.stderr[-6000:]}")
-    return total
+        raise MontageError("Montaż wideo się nie udał.", f"ffmpeg:\n{result.stderr[-6000:]}\n\nfiltry:\n{';'.join(graph.filters)}")
 
 
 def frames(video: Path, times: list[float], width: int = 540) -> list[bytes]:

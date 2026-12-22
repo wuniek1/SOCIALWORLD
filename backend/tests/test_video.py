@@ -4,6 +4,7 @@ import httpx
 import pytest
 from sqlmodel import Session, select
 
+from studio.catalog.editing import PUNCH_IN
 from studio.models import ProductionVideo
 from studio.services import connections, montage
 from studio.services.video import timeline
@@ -309,7 +310,7 @@ def test_caption_styles_chunk_words_and_highlight_each_spoken_word(tmp_path):
     track = montage._caption_track(captions, 1080, None, styles["panel"], "#E0A84B", "#1F3A2E", 5.0,
                                    tmp_path).read_text()
     durations = [float(line.split()[1]) for line in track.splitlines() if line.startswith("duration")]
-    assert sum(durations) == pytest.approx(5.0) and track.count("napis-0-") == 4
+    assert sum(durations) == pytest.approx(5.0) and track.count("/napis-") == 8  # 6 słów i pusty koniec (dwa razy)
 
 
 def test_old_plans_keep_their_captions():
@@ -362,23 +363,16 @@ def test_voice_preview_needs_elevenlabs(client, brand):
     assert client.post(f"/api/brands/{brand['id']}/branding/voice-preview", json={}).status_code == 409
 
 
-def test_reel_pacing_cuts_and_screen_text(studio, url, brand, tmp_path):
+def test_reel_pacing_cuts_and_screen_text(studio, url, brand):
     from studio.services.production import draft_prompt
     from studio.services.video import _titles
 
     assert montage.cut_points(1.5) == [(0.0, 1.5, 1.0)]
-    assert [zoom for _, _, zoom in montage.cut_points(4.0)] == [1.0, montage.PUNCH_IN]
+    assert [zoom for _, _, zoom in montage.cut_points(4.0)] == [1.0, PUNCH_IN]
     assert montage.cut_points(5.4)[-1][1] == 5.4
 
     item_class = type("Item", (), {"content": {"script": [{"on_screen": "Kwaśne espresso?"}, {"on_screen": ""}]}})
-    titles = _titles(item_class(), [{"index": 0, "duration": 1.5}, {"index": 1, "duration": 3.0, "on_screen": "Mielenie"}])
-    assert [(t.text, t.start, t.end, t.hook) for t in titles] == [("Kwaśne espresso?", 0.0, 1.5, True),
-                                                                  ("Mielenie", 1.5, 4.5, False)]
-    track = montage._title_track(titles, 1080, None, False, "#E0A84B", 6.0, tmp_path).read_text()
-    durations = [float(line.split()[1]) for line in track.splitlines() if line.startswith("duration")]
-    assert sum(durations) == pytest.approx(6.0)
-    sizes = {montage.title_image(text, 1080, None, hook, False, "").size for text, hook in [("A", True), ("B", False)]}
-    assert len(sizes) == 1  # jeden rozmiar klatek: wymóg ścieżki concat
+    assert _titles(item_class(), [{"index": 0}, {"index": 1, "on_screen": " Mielenie "}]) == ["Kwaśne espresso?", "Mielenie"]
 
     client = studio
     item = project(client, url)
