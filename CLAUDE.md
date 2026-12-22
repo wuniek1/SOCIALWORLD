@@ -33,7 +33,7 @@ Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `f
 
 ## Uruchomienie
 
-- Windows: `START.cmd` (venv, `pip install -e backend`, uvicorn na 127.0.0.1:8765, otwiera przeglądarkę).
+- Windows: `START.cmd` (venv, `pip install -e backend`, `python -m studio` na 127.0.0.1:8765, potem przeglądarka).
 - Ręcznie: `cd backend && python -m uvicorn studio.main:create_app --factory --host 127.0.0.1 --port 8765`.
 - Interfejs w trybie deweloperskim: `cd frontend && npm run dev` (proxy `/api` na 8765).
 - Dane: folder `data` (SQLite w trybie WAL, pliki marek, logi w `data/logs`). Przy aktualizacji zostaje.

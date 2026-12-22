@@ -81,4 +81,5 @@ def _serve_frontend(app: FastAPI, settings: Settings) -> None:
     def spa(path: str) -> FileResponse:
         if path.startswith("api/"):
             raise HTTPException(404, "Nie ma takiego adresu API.")
-        return FileResponse(index)
+        # Bez pamięci przeglądarki: po aktualizacji od razu widać nową wersję, a bez serwera nie otwiera się stary ekran.
+        return FileResponse(index, headers={"Cache-Control": "no-store"})

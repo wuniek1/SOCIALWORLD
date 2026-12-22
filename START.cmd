@@ -32,11 +32,10 @@ if not exist ".venv\Scripts\python.exe" (
   goto fail
 )
 
-echo DENEGA dziala pod adresem http://127.0.0.1:8765
-echo Zamknij to okno, aby wylaczyc Studio.
-start "" http://127.0.0.1:8765
-".venv\Scripts\python.exe" -m uvicorn studio.main:create_app --factory --host 127.0.0.1 --port 8765
-exit /b
+chcp 65001 >nul
+".venv\Scripts\python.exe" -X utf8 -m studio && exit /b
+echo.
+echo Studio sie zatrzymalo. Powod jest w tekscie powyzej: zrob zrzut tego okna, zanim je zamkniesz.
 
 :fail
 pause
