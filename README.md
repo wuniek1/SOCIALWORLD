@@ -1,4 +1,4 @@
-# DËNËGA 0.48.0
+# DËNËGA 0.49.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,15 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.48.0
+## Co działa w 0.49.0
+
+- **Mniej „obrazu z AI”.** Wykończenie wynika z tego, co pokazujemy: rozmowa i praca wyglądają jak nagrane na miejscu, a filmowy
+  obraz zostaje dla tematów, które go potrzebują. Ludzie są czymś zajęci, zamiast pozować.
+- **Ocena wizualna** wyłapuje obrazy zbyt idealne i proponuje zwyczajniejszą wersję tej samej sceny.
+- **Materiał o faktach** zaczyna się od czegoś znanego, dzieli role między sceny i podaje liczby tylko ze źródłem. Studio nie
+  wymyśla ekspertów: pokazuje ich wyłącznie z nagrań marki.
+
+## Co działało w 0.48.0
 
 - Wersja testowa: łączenie kont i publikacja przez Zernio (0.41.0), kreator logo (0.42.0) i nowe prompty z pętlą nauki
   (0.43.0–0.47.0) działają razem. Wyniki pobrane z Zernio trafiają też do pętli nauki.

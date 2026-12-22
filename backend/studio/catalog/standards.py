@@ -66,8 +66,13 @@ VISUAL = """## Standard pracy: obraz i ruch
   Bez pozowanych uśmiechów do obiektywu, uścisków dłoni, żarówek i świecących hologramów.
 - W jednej karuzeli albo rolce styl jest wspólny. Kolejny materiał marki może wyglądać
   inaczej: poznajesz ją po charakterze, a nie po powtarzanym kadrze i palecie.
-- Słowa „beautiful”, „stunning”, „cinematic” nie zastąpią światła, optyki i faktury. Poziom wykończenia nazwij raz,
-  na końcu stylu („editorial magazine quality”)."""
+- Wykończenie wynika z tego, co pokazujesz i kto to niby nagrał. Człowiek mówiący do widza, praca, dom i zaplecze mają wyglądać
+  jak naprawdę nagrane na miejscu: zwykłe światło, zwykły pokój, telefon albo prosta kamera, lekko nierówny kadr. Dopracowany,
+  filmowy obraz zostaw tematom, które go potrzebują, na przykład produktowi. Nazwij to raz, na końcu stylu.
+- Człowiek na obrazie jest czymś zajęty i nie gra do obiektywu, chyba że mówi do widza. Ma prawdziwą skórę, ubranie z życia i
+  narzędzia swojej pracy w użyciu. Miejsce nosi ślady używania. Gładka skóra, idealna symetria, światło bez źródła i sterylny
+  porządek zdradzają AI: opisz wprost to, co ma być zwyczajne.
+- Słowa „beautiful”, „stunning”, „cinematic” nie zastąpią światła, optyki i faktury."""
 
 STANDARDS = {
     "producer": STRATEGY, "strategist": STRATEGY, "creative_director": STRATEGY,

@@ -325,7 +325,7 @@ Każde ujęcie powstaje w dwóch krokach: generator obrazów rysuje pierwszy kad
 {direction.text(item)}
 
 style: wspólny styl rolki, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
-i wykończenie. Do 50 słów.
+i wykończenie, takie, jakie miałoby prawdziwe nagranie tej sytuacji. Do 50 słów.
 
 {keep}
 
@@ -339,7 +339,10 @@ Dla każdej sceny:
 - material_id: id nagrania albo zdjęcia z biblioteki marki, jeśli naprawdę pasuje do sceny (wtedy Studio użyje go
   zamiast klipu AI); w innym razie puste.
 Rytm i hak:
-- scena 1 zatrzymuje kciuk: widać w niej coś, czego nikt się tu nie spodziewa;
+- scena 1 daje powód, żeby zostać: zaczyna się w środku czynności albo od czegoś, co odbiorca zna, i od razu widać, o czym to;
+- gdy materiał stoi na faktach, sceny mają podzielone role, na przykład kto mówi, co to pokazuje i co z tego wynika. Zmiana ujęcia
+  wnosi nową informację, a nie tylko nowy obrazek;
+- eksperta i świadka pokazujesz wyłącznie z nagrania w bibliotece marki. Nie twórz postaci, która go udaje;
 - kolejne ujęcia prowadzą pomysł. Zwykle zmieniają plan i kierunek ruchu, ale pomysł może wymagać jednego uporczywego kadru;
 - obraz dodaje coś, czego lektor nie mówi: skutek, reakcję, szczegół;
 - górna część kadru (ok. 25%) i środek dolnej połowy bez kluczowych elementów: tam Studio stawia tekst na ekranie

@@ -151,6 +151,8 @@ mu nie powiedział wprost? Co mu to da?
   spis, porównanie, dokument, sam obraz, jedno ujęcie. Bierz ją tylko wtedy, gdy ułatwia zrozumienie myśli.
 - Nie przebieraj zwykłej rzeczy w dziwną formę. Pomysł, który trzeba tłumaczyć, metafora zamiast tematu, gadające przedmioty
   i dowcip, który zasłania treść, to nie oryginalność.
+- Gdy temat stoi na wiedzy, zacznij od czegoś, co odbiorca zna, i dokładaj po jednym fakcie. Liczbę i cytat bierz tylko
+  z podanego źródła i mów, czyje są. Eksperta, którego marka nie nagrała, nie udawaj.
 - Nie wracaj odruchowo do schematu: osoba o konkretnej godzinie, przedmiot w zbliżeniu, haczyk, wyjaśnienie i puenta.
 Do każdego: idea (co się dzieje, tak żeby ktoś mógł go sobie opowiedzieć), form (jak to jest zbudowane od początku do końca)
 i truth (z czego wiemy, że to prawda: z briefu, danych marki albo z samej pracy w tej dziedzinie). Pomysł musi dać się wykonać

@@ -213,7 +213,8 @@ def test_owner_samples_teach_writers_but_are_not_brand_rules(carousel, brand):
         assert "Kawa to podróż" not in samples.text(session, brand["id"])
 
 
-MOTIFS = ("mercedes", "samoch", "felg", "wheel", " car ", "golden hour", "złota godzina", "złotej godzin", "low sun", "85mm", "85 mm", "kaizen", "wymówk")
+MOTIFS = ("mercedes", "samoch", "felg", "wheel", " car ", "golden hour", "złota godzina", "złotej godzin", "low sun", "85mm", "85 mm", "kaizen", "wymówk",
+          "magazine quality", "wędk", "żeglar", "sailing", "fishing")
 
 
 @pytest.mark.parametrize("niche", ["Gabinet logopedyczny dla dzieci", "Biuro rachunkowe dla rolników",

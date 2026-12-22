@@ -77,6 +77,7 @@ Prompt jest słaby, gdy choć jedna odpowiedź brzmi „nie”:
 4. Kadr: czy wiadomo, skąd patrzymy i co jest gdzie, a miejsce na tekst zostaje wolne?
 5. Wykonalność: jedna chwila, bez sprzeczności, bez napisów, bez rzeczy, których nie widać?
 6. Seria: czy obrazy razem prowadzą pomysł, a to, co powraca, ma wszędzie ten sam opis?
+   Naturalność: czy człowiek i miejsce wyglądałyby jak z prawdziwego nagrania, a nie z reklamy, jeśli pomysł nie wymaga reklamy?
 {motion}
 fixes: tylko słabe prompty, każdy napisany od nowa w całości po angielsku, tak długi, jak wymaga pomysł,
 z numerem i gap: czego brakowało, jednym zdaniem po polsku. Dobrych nie ruszaj; gdy wszystkie są dobre, zwróć pustą

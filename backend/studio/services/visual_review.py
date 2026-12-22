@@ -188,7 +188,10 @@ Sprawdź:
 - czytelność tekstu i napisów: kontrast, wielkość, strefy zasłaniane przez aplikację serwisu (przyciski po
   prawej, zakładki u góry, opis u dołu); napisy w rolkach: najwyżej kilka słów naraz, nie na twarzy;
 - pomysł: czy obraz dopowiada tekst i czy mógłby należeć tylko do tej marki, czy wygląda jak zdjęcie z banku;
-{faithful}- błędy AI: zniekształcone dłonie i twarze, przypadkowe litery lub logo w obrazie, sztuczny wygląd;
+{faithful}- błędy AI: zniekształcone dłonie i twarze, przypadkowe litery lub logo w obrazie;
+- naturalność: czy uwierzysz, że ktoś to naprawdę nagrał albo sfotografował? Zbyt idealne, czyli wygładzona skóra, światło bez
+  źródła, sterylne wnętrze, poza do obiektywu albo filmowy połysk przy zwykłej rozmowie, to najwyżej 69 i osobna uwaga. W jej prompt opisz
+  tę samą scenę zwyczajnie. Nie dotyczy tematów, które mają być dopracowane, na przykład produktu, ani ilustracji i 3D;
 - jakość kompozycji i kadru.
 Zasady:
 - score 0–100 według skali ze standardu; błąd AI widoczny na telefonie albo nieczytelny tekst to najwyżej 59;
@@ -196,7 +199,7 @@ Zasady:
 - issues: najważniejsze konkretne problemy, po polsku; target to numer {unit} (od 1) albo puste dla całości;
 - fix: co zmienić, jednym zdaniem;
 - prompt: tylko gdy problem dotyczy samego obrazu tła lub ujęcia; nowy pełny opis sceny po angielsku,
-  50–110 słów: motyw nazwany jak przez znawcę, materiały i stan, to, po czym widać uczucie, miejsce,
+  50–110 słów: motyw nazwany jak przez znawcę, materiały i stan, co się dzieje, miejsce,
   plan i kąt{ending}.
   Styl serii oraz zakaz napisów i logo dopisuje Studio; w innym razie puste.
 Nie wymyślaj problemów: jeśli materiał jest dobry, zwróć wysoką ocenę i mało uwag."""
