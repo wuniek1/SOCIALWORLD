@@ -14,12 +14,14 @@ jobs:
         with: { python-version: "3.11" }
       - shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           function Start-Studio($dir, $name) {
+            Remove-Item "$dir\start.log" -ErrorAction SilentlyContinue
             $w = [Diagnostics.Stopwatch]::StartNew()
             $p = Start-Process cmd -ArgumentList "/c START.cmd > start.log 2>&1 < nul" -WorkingDirectory $dir -PassThru
             $ok = $false
             while ($w.Elapsed.TotalSeconds -lt 180 -and -not $p.HasExited) {
-              if (Select-String -Path "$dir\start.log" -Pattern "Studio dzia" -Quiet -ErrorAction SilentlyContinue) { $ok = $true; break }
+              if ((Get-Content "$dir\start.log" -Raw -ErrorAction SilentlyContinue) -match "Studio dzia") { $ok = $true; break }
               Start-Sleep -Milliseconds 50
             }
             "{0,-34} {1:N2} s  ok={2}" -f $name, $w.Elapsed.TotalSeconds, $ok
