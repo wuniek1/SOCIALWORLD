@@ -88,7 +88,7 @@ def test_visual_style_with_reference_images(client, brand):
     assert view["style"] == {"note": "Ciepłe, naturalne światło. Bez neonów.", "images": [], "max_images": 8}
     with Session(client.app.state.engine) as session:
         prompt = system_prompt(session, session.get(Brand, brand["id"]), "graphic_designer")
-    assert "Styl wizualny (obowiązuje w każdej grafice i ujęciu wideo): Ciepłe, naturalne światło." in prompt
+    assert "Styl wizualny (punkt wyjścia, nie szablon kadru): Ciepłe, naturalne światło." in prompt
 
     for _ in range(8):
         view = client.post(f"{url(brand)}/style-images", files={"file": ("wzor.png", png(3000, 2000), "image/png")}).json()

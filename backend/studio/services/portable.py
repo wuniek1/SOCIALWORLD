@@ -36,7 +36,7 @@ from studio.models import (
     TopicSettings,
 )
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import audiences, branding, media, skills
+from studio.services import audiences, branding, media, people, skills
 from studio.services.ai import first_json
 from studio.services.audiences import SegmentIn
 from studio.services.channels import add_profile
@@ -358,7 +358,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         media=[MediaData(file=f"media/{a.stored}", filename=a.filename, description=a.description, tags=a.tags)
                for a in assets],
         segments=[SegmentIn.model_validate(s.model_dump())
-                  for s in audiences.segments_of(session, brand.id, include_proposed=False)],
+                  for s in people.segments_of(session, brand.id, include_proposed=False)],
     )
 
 

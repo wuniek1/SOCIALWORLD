@@ -16,8 +16,9 @@ T = TypeVar("T")
 API = "https://api.openai.com/v1/responses"
 IMAGES_API = "https://api.openai.com/v1/images/generations"
 IMAGE_EDITS_API = "https://api.openai.com/v1/images/edits"
-STYLE_HINT = ("The attached images are brand style references only. Match their lighting, color grading, mood, "
-              "texture and photographic style; do not copy their subjects, layout, text or logos.\n\n")
+STYLE_HINT = ("The attached images are brand style references only. Use them to understand the brand's taste, finish and "
+              "level of craft. Where the description below asks for different light, colors or technique, follow the "
+              "description. Do not copy their subjects, layout, text or logos.\n\n")
 MODEL = "gpt-6.3-astra"
 IMAGE_MODEL = "gpt-image-2.5-flare"
 

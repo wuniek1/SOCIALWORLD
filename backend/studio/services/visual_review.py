@@ -177,7 +177,8 @@ Materiał:
 
 Sprawdź:
 - czy obraz przyciąga uwagę od pierwszej klatki lub grafiki i pasuje do tekstu;
-- zgodność ze stylem marki (wzorce, opis stylu, kolory) i spójność między {unit};
+- charakter marki i spójność między {unit}. Wzorce i opis stylu to punkt wyjścia: inny wygląd nie jest błędem, jeśli
+  służy tematowi i nadal pasuje do marki;
 - czytelność tekstu i napisów: kontrast, wielkość, strefy zasłaniane przez aplikację serwisu (przyciski po
   prawej, zakładki u góry, opis u dołu); napisy w rolkach: najwyżej kilka słów naraz, nie na twarzy;
 - pomysł: czy obraz dopowiada tekst i czy mógłby należeć tylko do tej marki, czy wygląda jak zdjęcie z banku;
@@ -189,7 +190,8 @@ Zasady:
 - issues: najważniejsze konkretne problemy, po polsku; target to numer {unit} (od 1) albo puste dla całości;
 - fix: co zmienić, jednym zdaniem;
 - prompt: tylko gdy problem dotyczy samego obrazu tła lub ujęcia; nowy pełny opis sceny po angielsku,
-  40–80 słów: motyw i czynność, materiały, miejsce, plan i kąt{ending}.
+  50–110 słów: motyw nazwany jak przez znawcę, materiały i stan, to, po czym widać uczucie, miejsce,
+  plan i kąt{ending}.
   Styl serii oraz zakaz napisów i logo dopisuje Studio; w innym razie puste.
 Nie wymyślaj problemów: jeśli materiał jest dobry, zwróć wysoką ocenę i mało uwag."""
 

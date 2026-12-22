@@ -15,6 +15,14 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 
 ## Co działa w 0.43.0
 
+- **Kierunek materiału:** zanim powstanie szkic, Studio ustala dla kogo on jest, w jakiej chwili trafia do odbiorcy, co ma
+  on poczuć i jak ma wyglądać ten jeden materiał. Ten sam kierunek dostają autor, Strażnik marki, Grafik i Reżyser wideo.
+  Uczy się na Twoich uwagach i hakach przyjętych bez poprawek, a wyglądu ostatnich materiałów nie powtarza.
+- **Kontrola promptów przed płatnym generowaniem:** słabe opisy obrazów i ujęć są pisane od nowa, zanim za nie zapłacisz.
+- **Opis marki pomaga ją zrozumieć, a nie narzuca wzoru.** Zawsze obowiązują prawda, zakazy, zasady z pamięci marki, jej nazwa
+  i logo. Zalecenia głosu, styl obrazów i kolory to punkt wyjścia.
+- **Cała Załoga ma wpływ na wynik:** wskazówki i własne skille Dyrektora kreatywnego, Fotografa, Storyboard Artist
+  i pozostałych doradców trafiają do tego, kto wykonuje zadanie. Wcześniej nie działały.
 - **Standardy promptów według zadania:** strategia i nazwy, teksty, analiza, ocena, obraz i wideo. Każdy agent dostaje
   standard swojej pracy, także własny agent marki. Są w `backend/studio/catalog/standards.py`.
 - **Nazwy w First Wave** przechodzą przez sześć kryteriów, a przy każdej widać też jej słabą stronę. Załoga dostaje opis

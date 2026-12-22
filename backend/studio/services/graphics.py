@@ -16,8 +16,20 @@ from sqlmodel import Session, col, select
 from studio.catalog.design import Tuning, uppercase
 from studio.catalog.fonts import FOLDER as FONT_FOLDER
 from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
+from studio.catalog.prompt_examples import PICTURE
 from studio.models import Brand, ProductionImage, ProductionItem, ProductionSettings, now
-from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage, visual_prompts
+from studio.services import (
+    branding,
+    costs,
+    diagnostics,
+    direction,
+    llm,
+    motion,
+    notifications,
+    prompt_check,
+    usage,
+    visual_prompts,
+)
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.colors import luminance, rgb
 from studio.services.credentials import connected_secret
@@ -388,6 +400,7 @@ def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: st
     colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items())
     slides = "\n".join(f"{i}. {card.headline} – {card.body}".strip(" –") or f"{i}. (zdjęcie bez tekstu)"
                        for i, card in enumerate(cards, 1))
+    keep = f" Seria ma już styl, przepisz go bez zmian: {style}" if style else ""
     return f"""Przygotuj opisy obrazów do wygenerowania, po jednym na każdą grafikę ({len(cards)}), po angielsku.
 Materiał: {item.title}. Hak: {item.content.get('hook', '')}
 Teksty grafik (nakłada je Studio, NIE umieszczaj ich na obrazie):
@@ -395,24 +408,25 @@ Teksty grafik (nakłada je Studio, NIE umieszczaj ich na obrazie):
 Wskazówki realizacyjne: {item.content.get('notes', '')}
 Kolory marki: {colors or 'brak'}.
 
-style: jeden wspólny styl całej serii, 25–50 słów po angielsku, wynikający ze stylu wizualnego marki: technika
-(fotografia z podaniem optyki albo konkretny rodzaj ilustracji), światło (kierunek, twardość, pora), paleta (2–3 kolory
-nazwane słowami, z kolorów marki), faktura i obróbka.{f" Seria ma już styl, przepisz go bez zmian: {style}" if style else ""}
+{direction.text(item)}
 
-visual, po jednym na grafikę, 40–80 słów po angielsku. Tylko scena, bez powtarzania stylu, w tej kolejności:
-1. motyw: kto albo co i jaka czynność lub stan, w jednej chwili;
-2. materiały i jeden niedoskonały, prawdziwy szczegół;
-3. miejsce i tło;
-4. plan, kąt i położenie motywu w kadrze.
+style: jeden wspólny styl całej serii, 25–50 słów po angielsku, wynikający z języka obrazu w kierunku: technika
+(z optyką albo narzędziem), światło, które niesie uczucie (źródło, kierunek, twardość, pora), paleta (2–3 kolory nazwane
+słowami, dobrane do tematu), faktura i poziom wykończenia. Kolory marki niesie już warstwa z tekstem i logo, więc nie
+muszą być w kadrze.{keep}
+
+visual, po jednym na grafikę, 50–110 słów po angielsku. Tylko scena, bez powtarzania stylu, w tej kolejności:
+1. motyw nazwany tak dokładnie, jak nazwałby go znawca: rodzaj, wersja albo epoka, kolor; bez cudzych logo;
+2. wykonanie: materiały, stan, liczba albo wymiar, jeden szczegół z kierunku materiału;
+3. co się dzieje w tej jednej chwili i po czym widać uczucie z kierunku;
+4. miejsce i tło, z porą dnia;
+5. plan, kąt, ogniskowa (przy fotografii) i położenie motywu w kadrze.
+Precyzja ma służyć motywowi: rozwiń jedną rzecz do końca, zamiast wymieniać dziesięć.
 Studio położy na obrazie tekst, więc: {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area}.
 Pierwszy obraz zatrzymuje przewijanie, a każdy kolejny pokazuje inny motyw i inny plan. Obraz dopowiada tekst zamiast go
 ilustrować słowo w słowo. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
 
-Przykład dla slajdu „Kawa stygnie, zanim usiądziesz” (wzór budowy opisu, a nie motyw do powtórzenia):
-Słabo: „A tired parent with a cup of coffee, warm cozy mood, beautiful light.”
-Dobrze: „A half-full enamel mug with a dried coffee ring stands on a changing table between a folded muslin cloth and one
-tiny sock. No person in frame, only an adult sleeve leaving on the right edge. Pale wall behind, slightly out of focus.
-Close-up from above at 45 degrees, mug in the upper left third.”"""
+{PICTURE}"""
 
 
 def start(context: JobContext, item_id: int, only_missing: bool, image_id: int | None = None,
@@ -519,6 +533,7 @@ def _series_style(session: Session, item_id: int, skip: list[int]) -> str:
 
 def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: list[Card],
                    designer: Brain, style: str) -> list[str]:
+    direction.of(session, brand, item, "graphic_designer", designer)
     system = system_prompt(session, brand, "graphic_designer")
     try:
         layout = branding.kit_of(session, brand.id).graphic_layout
@@ -529,7 +544,12 @@ def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: 
         usage.record(session, brand.id, "graphic_designer", "production_art", error.completion)
         raise
     usage.record(session, brand.id, "graphic_designer", "production_art", completion)
-    return [visual_prompts.described(visual.visual, style or form.style) for visual in form.images]
+    series = style or form.style
+    shots = [prompt_check.Shot(visual.visual) for visual in form.images[:len(cards)]]
+    space = LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area
+    shots = prompt_check.improve(session, brand, "graphic_designer", designer, direction.text(item), series, shots,
+                                 [card.headline for card in cards[:len(shots)]], space)
+    return [visual_prompts.described(shot.visual, series) for shot in shots]
 
 
 PREVIEW_CARD = Card("3 błędy, przez które espresso jest kwaśne", "Za grubo zmielona kawa, za zimna woda i za krótki "

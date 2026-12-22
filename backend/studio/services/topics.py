@@ -175,7 +175,8 @@ Przy każdym punkcie: źródło, pełny link https i data. Podawaj tylko to, co 
 
 Na koniec wybierz 6–10 najlepszych tematów i do każdego dopisz:
 - dlaczego teraz: co się zmieniło w ostatnich dniach;
-- kąt marki: co ta marka może powiedzieć, a konkurencja nie powie, i dla kogo;
+- kąt marki: co ta marka może powiedzieć, a konkurencja nie powie;
+- człowiek i uczucie: kogo ten temat dotyka, w jakiej chwili dnia i co ma po nim poczuć;
 - pomysł: format, serwis i gotowe pierwsze zdanie materiału, konkretne i zrozumiałe bez kontekstu.
 Temat, w którym marka nie ma nic własnego do powiedzenia, pomiń, nawet gdy jest głośny."""
 
@@ -191,7 +192,7 @@ Zasady:
 - Tematy: 6–10, każdy z 1–4 źródłami z notatek (link https, data). Nie wymyślaj linków.
 - Oceny 0–100: tempo wzrostu, zasięg, dopasowanie do marki, świeżość. 80+ tylko z dowodem w notatkach (liczba, data);
   bez dowodu najwyżej 60.
-- summary: co się stało i co z tego wynika dla marki (kąt marki z notatek). why_now: co się zmieniło.
+- summary: co się stało i co z tego wynika dla marki (kąt marki, człowiek i uczucie z notatek). why_now: co się zmieniło.
 - Pomysł: format, serwis i pierwsze zdanie przepisz z notatek dosłownie.
 - Przy trudnych tematach pomysł musi być odpowiedzialny: numery pomocowe, bez opisów metod, ostrożny język."""
 

@@ -12,8 +12,8 @@ from studio.catalog.process import FORMATS, PLATFORM_NAMES
 from studio.models import Brand, Report
 from studio.services import costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
-from studio.services.audiences import segments_of
 from studio.services.llm import Brain
+from studio.services.people import segments_of
 from studio.services.production import VIDEO, author_for, checkers
 from studio.services.prompts import agent_of, member_of, system_prompt
 

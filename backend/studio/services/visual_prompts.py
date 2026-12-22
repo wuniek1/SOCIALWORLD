@@ -1,6 +1,6 @@
 """Prompty dla generatorów obrazu i wideo: po angielsku, w budowie zalecanej przez dostawców modeli.
 
-Obraz (OpenAI): przeznaczenie, scena, styl, kompozycja i ograniczenia w osobnych częściach. Agent opisuje scenę i styl,
+Obraz (OpenAI): najpierw scena, potem styl, kadr i ograniczenia w osobnych częściach. Agent opisuje scenę i styl,
 a to, co wynika z formatu i układu marki, dopisuje Studio, więc żaden obraz nie powstaje bez tych zasad.
 Wideo (Kling): kadr początkowy jest już obrazem, więc prompt opisuje tylko ruch; bez kadru opisuje też scenę.
 """
@@ -30,23 +30,20 @@ def in_style(description: str, style: str) -> str:
 def image(description: str, size: tuple[int, int], calm_area: str = "") -> str:
     """Tło grafiki. calm_area: gdzie Studio położy tekst."""
     space = f"\n- Leave room for a headline added later: {calm_area}." if calm_area else ""
-    return f"""Background picture for a social media post, without any lettering.
+    return f"""{description}
 
-Scene: {description}
-
-Composition:
-- The picture will be cropped to {RATIOS[size]}: keep the subject away from the edges.{space}
+Framing:
+- Cropped later to {RATIOS[size]}: keep the subject away from the edges.{space}
 
 Constraints: {CLEAN}{PEOPLE}"""
 
 
 def first_frame(description: str, size: tuple[int, int]) -> str:
-    return f"""First frame of a video shot, caught a moment before the action continues.
+    return f"""{description}
 
-Scene: {description}
-
-Composition:
-- The picture will be cropped to {RATIOS[size]}: keep the subject away from the edges.
+Framing:
+- First frame of a video shot, a moment before the action continues.
+- Cropped later to {RATIOS[size]}: keep the subject away from the edges.
 - Captions are added later: keep the top quarter and the middle of the lower half free of key details.
 
 Constraints: {CLEAN}{PEOPLE}"""

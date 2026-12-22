@@ -391,6 +391,7 @@ class ProductionItem(SQLModel, table=True):
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    direction: dict = Field(default_factory=dict, sa_column=Column(JSON))  # dla kogo, w jakiej chwili, z jaką emocją
     alternative: dict = Field(default_factory=dict, sa_column=Column(JSON))  # druga propozycja: content i review
     segment_id: int | None = Field(default=None, foreign_key="audiencesegment.id")  # dla kogo jest materiał
     edited: bool = False

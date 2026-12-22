@@ -233,5 +233,5 @@ def describe(brand: Brand, kit: BrandKit) -> list[str]:
     if fonts:
         lines.append("Fonty: " + ", ".join(fonts) + ".")
     if kit.style_note:
-        lines.append(f"Styl wizualny (obowiązuje w każdej grafice i ujęciu wideo): {kit.style_note}")
+        lines.append(f"Styl wizualny (punkt wyjścia, nie szablon kadru): {kit.style_note}")
     return lines

@@ -1,13 +1,15 @@
 """Standardy promptów i dane, które muszą dotrzeć do agentów i generatorów."""
 
+import pytest
 from sqlmodel import Session
 
-from studio.catalog.agents import AGENTS, OWN_TASKS
+from studio.catalog.agents import ADVISORS, AGENTS, AGENTS_BY_KEY, OWN_TASKS
 from studio.catalog.standards import OWN_STANDARDS, REVIEW, STANDARDS, WRITING
-from studio.models import AudienceSegment, Brand, ProductionItem, TeamMember, Topic, TopicRun
-from studio.services import visual_prompts
+from studio.models import AudienceSegment, Brand, MemoryEntry, ProductionItem, TeamMember, Topic, TopicRun
+from studio.services import direction, prompt_check, visual_prompts
 from studio.services.production import draft_prompt
-from studio.services.prompts import system_prompt
+from studio.services.prompts import member_of, system_prompt
+from tests import fake_claude, fake_openai
 
 
 def test_every_role_has_a_standard():
@@ -42,8 +44,9 @@ def test_author_knows_topic_sources_and_main_audience(client, brand):
         item = ProductionItem(brand_id=brand["id"], topic_id=topic.id, title="Kofeina", format="graphics",
                               platform="instagram", author="copywriter")
         prompt = draft_prompt(session, item)
+        people = system_prompt(session, session.get(Brand, brand["id"]), "graphic_designer")
     assert "Nauka, „Kofeina i sen” (16 grudnia)" in prompt and "Badanie istnieje." in prompt
-    assert "trzecia kawa nie działa" in prompt and "Niezatwierdzeni" not in prompt
+    assert "trzecia kawa nie działa" in people and "Niezatwierdzeni" not in people
 
 
 def test_visual_prompts_keep_style_and_split_look_from_motion():
@@ -56,3 +59,93 @@ def test_visual_prompts_keep_style_and_split_look_from_motion():
     assert "headline" not in visual_prompts.image(described, (1080, 1350))
     assert "mug" not in visual_prompts.clip("A mug.", "Steam rises.", framed=True)
     assert visual_prompts.clip("A mug.", "", framed=True).startswith("A mug.")
+
+
+def test_bans_are_binding_and_voice_is_only_a_starting_point(client, brand):
+    with Session(client.app.state.engine) as session:
+        for kind, text, source in (("rule", "Tak: mówimy na Ty", "brand_dna"), ("rule", "Unikaj: żargonu", "brand_dna"),
+                                   ("rule", "Nie pokazujemy cen", "user"), ("insight", "Karuzele działają lepiej", "agent")):
+            session.add(MemoryEntry(brand_id=brand["id"], kind=kind, text=text, source=source))
+        session.commit()
+        prompt = system_prompt(session, session.get(Brand, brand["id"]), "copywriter")
+    hints, rules = prompt.split("## Pamięć marki: zasady i zakazy")
+    assert "mówimy na Ty" in hints and "Karuzele działają lepiej" in hints
+    assert "żargonu" in rules and "Nie pokazujemy cen" in rules and "mówimy na Ty" not in rules
+
+
+@pytest.fixture
+def carousel(connect, brand, monkeypatch):
+    """Projekt z jedną grafiką i zapytania, które poszły do modeli."""
+    monkeypatch.setitem(fake_claude.DRAFT, "slides", [{"headline": "Mielenie", "body": ""}])
+    monkeypatch.setattr(fake_openai, "needs_verification", False)
+    fake_claude.requests.clear()
+    fake_openai.image_calls.clear()
+    client = connect("anthropic", "openai")
+    url = f"/api/brands/{brand['id']}/production"
+
+    def make(title="Kwaśne espresso"):
+        item = client.post(url, json={"title": title, "format": "graphics", "platform": "instagram"}).json()
+        return client, f"{url}/{item['id']}"
+    return make
+
+
+def sent(tool: str) -> list[str]:
+    return [body["messages"][0]["content"] for body in fake_claude.requests if body["tools"][0]["name"] == tool]
+
+
+def test_one_direction_leads_text_and_picture(carousel):
+    client, item = carousel()
+    client.post(f"{item}/images")
+    assert len(sent("zapisz_kierunek")) == 1  # raz na projekt, a nie osobno dla tekstu i obrazu
+    for tool in ("zapisz_szkic", "zapisz_ocene", "zapisz_obrazy", "zapisz_poprawki_promptow"):
+        assert "spokój, że to jedna drobna rzecz" in sent(tool)[0], tool
+
+
+def test_next_material_learns_from_feedback_and_changes_the_look(carousel):
+    client, item = carousel()
+    client.post(f"{item}/revise", json={"feedback": "Mniej wykładu, więcej żartu"})
+    carousel("Drugi temat")
+    prompt = sent("zapisz_kierunek")[-1]
+    assert "Mniej wykładu, więcej żartu" in prompt
+    assert "Ten ma wyglądać inaczej: " + fake_claude.DIRECTION["look"] in prompt
+
+
+def test_weak_picture_prompt_is_rewritten_before_it_is_paid_for(carousel, monkeypatch):
+    better = "Hand grinder with a cracked lid on black slate, 18 g of light-roast beans spilled to the left"
+    monkeypatch.setattr(fake_claude, "prompt_fixes", [{"number": 1, "gap": "Ogólnik.", "visual": better}])
+    client, item = carousel()
+    client.post(f"{item}/images")
+    assert len(fake_openai.image_calls) == 1 and better in fake_openai.image_calls[0]["prompt"]
+    assert "Warm coffee scene" not in fake_openai.image_calls[0]["prompt"]
+
+
+def test_check_covers_motion_only_for_video():
+    still = prompt_check._prompt("", "ink", [prompt_check.Shot("A mug")], [""], "bottom")
+    moving = prompt_check._prompt("", "ink", [prompt_check.Shot("A mug", "Steam rises")], [""], "bottom")
+    assert "8. Ruch" in moving and "motion: Steam rises" in moving and "motion" not in still
+
+
+def test_older_project_has_no_direction_yet():
+    assert direction.text(ProductionItem(brand_id="b", title="T", format="graphics", platform="instagram")) == ""
+
+
+def test_every_role_works_or_advises():
+    working = {"producer", "strategist", "trend_analyst", "performance_analyst", "brand_guardian", "quality_control"}
+    assert working | set(ADVISORS) | {key for keys in ADVISORS.values() for key in keys} == {agent.key for agent in AGENTS}
+
+
+def test_photographer_note_reaches_the_graphic_designer(client, brand):
+    with Session(client.app.state.engine) as session:
+        base = AGENTS_BY_KEY["photographer"].instructions
+        member = member_of(session, brand["id"], "photographer")
+        member.instructions = f"{base}\n\nW tej marce: fotografuj tylko z żabiej perspektywy."
+        session.add(member)
+        session.commit()
+        stored = session.get(Brand, brand["id"])
+        designer, writer = (system_prompt(session, stored, key) for key in ("graphic_designer", "copywriter"))
+        assert "Fotograf AI: W tej marce: fotografuj tylko z żabiej perspektywy." in designer
+        assert base not in designer and "żabiej" not in writer
+        member.enabled = False
+        session.add(member)
+        session.commit()
+        assert "żabiej" not in system_prompt(session, stored, "graphic_designer")

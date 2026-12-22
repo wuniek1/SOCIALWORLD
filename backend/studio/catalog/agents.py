@@ -175,6 +175,14 @@ INSTRUCTIONS = {
         "Przygotowujesz publikację: opis dopasowany do platformy, hashtagi, godzinę i kolejność w kalendarzu. Nie publikujesz bez zatwierdzenia przez właściciela marki."
     ),
 }
+# Role, które nie mają własnego wywołania modelu: ich wskazówki i skille dla marki dostaje ten, kto wykonuje zadanie.
+ADVISORS = {
+    "copywriter": ("creative_director", "publisher"),
+    "scriptwriter": ("creative_director", "storyboard_artist", "publisher"),
+    "graphic_designer": ("creative_director", "art_director", "photographer", "cgi_designer"),
+    "video_director": ("creative_director", "art_director", "photographer", "cgi_designer", "storyboard_artist",
+                       "sound_designer", "editor"),
+}
 AGENTS = tuple(replace(agent, instructions=INSTRUCTIONS[agent.key]) for agent in AGENTS)
 AGENTS_BY_KEY = {agent.key: agent for agent in AGENTS}
 CORE_KEYS = tuple(agent.key for agent in AGENTS if agent.core)

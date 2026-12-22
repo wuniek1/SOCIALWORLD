@@ -13,17 +13,20 @@ from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
 from studio.catalog.design import uppercase
+from studio.catalog.prompt_examples import MOTION, PICTURE
 from studio.models import Brand, ProductionItem, ProductionVideo, now
 from studio.services import (
     branding,
     costs,
     diagnostics,
+    direction,
     graphics,
     llm,
     media,
     montage,
     notifications,
     production,
+    prompt_check,
     usage,
     visual_prompts,
 )
@@ -42,6 +45,7 @@ FRAME_TOKENS = {"input": 1200, "output": 1600}  # do wyceny kadru: wzorce stylu 
 MIN_SCENE, MAX_CLIP = 1.5, 15
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
 END_PAUSE = 0.6
+CAPTION_SPACE = "the top quarter and the middle of the lower half stay free of key details"
 NO_MUSIC_PLAN = ("Rolka bez muzyki: muzyka przez API ElevenLabs wymaga płatnego planu. Po zmianie planu kliknij "
                  "„Dodaj muzykę”.")
 
@@ -299,31 +303,34 @@ def plan_prompt(session: Session, item: ProductionItem) -> str:
     return f"""Zaplanuj ujęcia rolki ({ratio}) do scenariusza poniżej: dokładnie jedno ujęcie na scenę ({len(scenes)}).
 Każde ujęcie powstaje w dwóch krokach: generator obrazów rysuje pierwszy kadr (style i visual), a Kling go ożywia
 (motion). Dlatego wygląd i ruch opisujesz osobno, po angielsku.
-style: jeden wspólny styl całej rolki, 25–50 słów, wynikający ze stylu wizualnego marki: technika i optyka, światło
-(kierunek, twardość, pora), paleta (2–3 kolory nazwane słowami), faktura i obróbka.
+
+{direction.text(item)}
+
+style: jeden wspólny styl całej rolki, 25–50 słów, wynikający z języka obrazu w kierunku: technika i optyka,
+światło, które niesie uczucie (źródło, twardość, pora), paleta dobrana do tematu (2–3 kolory nazwane słowami), faktura
+i wykończenie.
 Dla każdej sceny:
-- visual: pierwszy kadr, 40–80 słów, bez powtarzania stylu: motyw i stan tuż przed ruchem, materiały i jeden prawdziwy
-  szczegół, miejsce i tło, plan i kąt. Osoba albo przedmiot, który wraca, ma w każdej scenie te same cechy, opisane
-  tymi samymi słowami (wiek, włosy, ubranie, kolor), bo generator nie pamięta poprzedniej sceny;
+- visual: pierwszy kadr, 50–110 słów, bez powtarzania stylu: motyw nazwany tak dokładnie, jak nazwałby go znawca (rodzaj,
+  materiał, stan, liczba), chwila tuż przed ruchem i to, po czym widać uczucie, miejsce i pora, plan i kąt. Osoba albo
+  przedmiot, który wraca, ma w każdej scenie te same cechy, opisane tymi samymi słowami (wiek, włosy,
+  ubranie, kolor), bo generator nie pamięta poprzedniej sceny;
 - motion: tylko to, co się zmienia, 15–40 słów: jedna czynność motywu od początku do końca, jeden ruch kamery nazwany
-  wprost (slow push-in, tracking left, tilt up, static), jeden drobny ruch otoczenia. Tyle, ile zmieści się w czasie
-  sceny. Bez opisu wyglądu i bez cięć;
+  wprost (slow push-in, tracking left, tilt up, static), jeden drobny ruch otoczenia. Ruch prowadzi do uczucia
+  z kierunku, a tempo i praca kamery pasują do marki. Tyle, ile zmieści się w czasie sceny. Bez opisu wyglądu i bez cięć;
 - material_id: id nagrania albo zdjęcia z biblioteki marki, jeśli naprawdę pasuje do sceny (wtedy Studio użyje go
   zamiast klipu AI); w innym razie puste.
 Rytm i hak:
 - scena 1 zatrzymuje kciuk: najmocniejszy, najbardziej zaskakujący kadr rolki, zbliżenie albo wyraźny ruch od
   pierwszej klatki (bez spokojnego wprowadzenia, bez pustego tła);
-- kolejne ujęcia zmieniają plan (zbliżenie, plan średni, detal) i kierunek ruchu kamery, żeby rolka miała tempo;
+- kolejne ujęcia zmieniają plan (zbliżenie, plan średni, detal) i kierunek ruchu kamery, w tempie, które pasuje do marki;
 - obraz dodaje coś, czego lektor nie mówi: skutek, reakcję, szczegół;
 - górna część kadru (ok. 25%) i środek dolnej połowy bez kluczowych elementów: tam Studio stawia tekst na ekranie
   i napisy. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
-Przykład sceny „Trzeci raz podgrzewasz tę samą kawę” (wzór budowy opisu, a nie motyw do powtórzenia):
-visual: „A man's hand in a grey wool cuff rests on a microwave door, a chipped white mug glowing inside. Narrow kitchen,
-unwashed bottle parts on the counter. Close-up from the side at chest height.”
-motion: „The door clicks open and the hand pulls the mug out, steam curling up. Slow push-in, then hold.”
-music: podkład pod lektora po angielsku, 25–45 słów: gatunek, nastrój, 2–3 instrumenty, tempo w BPM, tonacja i przebieg
-(jak się zaczyna, gdzie narasta, jak się kończy). Zakończ „instrumental only, leaves space for a voice-over”. Bez nazw
-artystów i utworów.
+{PICTURE}
+{MOTION}
+music: podkład pod lektora po angielsku, 25–45 słów: gatunek, który pasuje do marki, nastrój idący za
+uczuciem z kierunku, 2–3 instrumenty, tempo w BPM, tonacja i przebieg (jak się zaczyna, gdzie
+narasta, jak się kończy). Zakończ „instrumental only, leaves space for a voice-over”. Bez nazw artystów i utworów.
 
 Temat: {item.title}. Hak: {item.content.get('hook', '')}
 Wskazówki realizacyjne autora: {item.content.get('notes', '') or 'brak'}
@@ -338,6 +345,7 @@ def plan_video(session: Session, brand: Brand, item: ProductionItem, director: l
     script = item.content.get("script", [])
     if not script:
         raise AIError("Projekt nie ma scenariusza w scenach. Poproś agentów o poprawkę szkicu.")
+    direction.of(session, brand, item, "video_director", director)
     try:
         form, completion = director.structured(system_prompt(session, brand, "video_director"),
                                                plan_prompt(session, item), "zapisz_plan_wideo",
@@ -348,11 +356,14 @@ def plan_video(session: Session, brand: Brand, item: ProductionItem, director: l
     usage.record(session, brand.id, "video_director", "video_plan", completion)
     known = {a.id: a for a in media.assets_of(session, brand.id) if a.kind in {"video", "image"}}
     scenes = []
-    for index, part in enumerate(script):
-        shot = form.shots[index] if index < len(form.shots) else form.shots[-1]
+    planned = [form.shots[min(index, len(form.shots) - 1)] for index in range(len(script))]
+    checked = prompt_check.improve(session, brand, "video_director", director, direction.text(item), form.style,
+                                   [prompt_check.Shot(shot.visual, shot.motion) for shot in planned],
+                                   [str(part.get("voice", "")) for part in script], CAPTION_SPACE)
+    for index, (part, shot, final) in enumerate(zip(script, planned, checked, strict=True)):
         material = shot.material_id if shot.material_id in known else None
-        scenes.append({"index": index, "voice": str(part.get("voice", "")).strip(), "visual": shot.visual,
-                       "motion": shot.motion,
+        scenes.append({"index": index, "voice": str(part.get("voice", "")).strip(), "visual": final.visual,
+                       "motion": final.motion,
                        "on_screen": str(part.get("on_screen", "")).strip(),
                        "source": "material" if material else "ai", "material_id": material,
                        "duration": 0.0, "clip_file": "", "status": "pending", "error": ""})

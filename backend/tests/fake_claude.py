@@ -46,6 +46,17 @@ broken_report = False
 review_passed = False
 quality_passed = True
 video_material = None
+prompt_fixes: list[dict] = []
+DIRECTION = {
+    "person": "Marek, 41 lat, kierowca autobusu, w ręku ma kubek po dziecku.",
+    "moment": "Piąta rano, ciemna kuchnia, ekspres przed chwilą skończył.",
+    "unsaid": "Znowu kwaśna, chyba się do tego nie nadaję.",
+    "feeling_from": "wstyd, że nie umie", "feeling_to": "spokój, że to jedna drobna rzecz",
+    "voice": "Znawca, ale bez zadęcia: „Zmień młynek o jeden ząbek”.",
+    "look": "Reportaż w twardym świetle okapu, granat i bursztyn, bez pozowanych ujęć.",
+    "details": ["młynek z pękniętą pokrywką", "zaschnięta obwódka w kubku", "światło z okapu"],
+    "only_us": "Sami palimy i sami psuliśmy.", "trap": "Uśmiechnięty barista z filiżanką.",
+}
 requests: list[dict] = []
 CACHE = {"read": 0}  # tokeny z pamięci podręcznej w odpowiedziach atrapy
 
@@ -126,6 +137,10 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_kierunek":
+            report = DIRECTION
+        elif tool == "zapisz_poprawki_promptow":
+            report = {"fixes": prompt_fixes}
         elif tool == "zapisz_dopasowanie":
             report = {"score": "82%", "reason": "Ton i odbiorcy zbliżeni do marki.", "segment_ids": ["1", 99],
                       "ideas": ["Wspólna rolka o porannej kawie", "Recenzja młynka"]}

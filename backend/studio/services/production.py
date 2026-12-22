@@ -8,8 +8,9 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.agents import AGENTS_BY_KEY, COLLABORATION
 from studio.catalog.process import FORMATS, PLATFORM_NAMES
+from studio.catalog.prompt_examples import WRITING
 from studio.models import AudienceSegment, Brand, ProductionItem, ProductionSettings, TeamMember, Topic, now
-from studio.services import audiences, costs, diagnostics, graphics, llm, media, notifications, usage
+from studio.services import costs, diagnostics, direction, graphics, llm, media, notifications, people, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, rating, text, tool_schema
 from studio.services.claude import ClaudeClient
 from studio.services.credentials import connected_secret
@@ -21,7 +22,6 @@ from studio.services.prompts import member_of, system_prompt
 VIDEO = {"short_video", "long_video"}
 FORMAT_NAMES = {option.key: option.name for option in FORMATS}
 STATS_WINDOW = 20
-MAIN_SEGMENTS = 2  # tylu odbiorców zna autor, gdy projekt nie ma wskazanego segmentu
 
 
 def _texts(value, limit: int, count: int) -> list[str]:
@@ -214,7 +214,10 @@ def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None
         f"Brief: {item.brief or 'brak dodatkowych wskazówek'}",
         *_facts(session, item),
         *_audience(session, item),
-        "Zanim napiszesz, ustal jedną tezę materiału i to, co odbiorca ma po nim zrobić; reszta ma jej służyć.",
+        direction.text(item),
+        "Napisz to do tej jednej osoby, w tej chwili. Jedna teza; reszta jej służy. Uczucie ma wyniknąć ze sceny i rytmu "
+        "zdań: nie nazywaj go. Użyj najwyżej dwóch szczegółów z kierunku, reszta to tło dla Ciebie.",
+        WRITING,
         f"Wypełnij: hook (pierwsze zdanie albo kadr), {shape} caption (opis posta: dopowiada to, czego nie "
         "ma w materiale, zamiast go streszczać; pierwsze zdanie działa samo, bo resztę serwis zwija), hashtags, cta (jedna "
         "konkretna czynność, która wynika z treści), notes (jak to nagrać albo zaprojektować: miejsce, światło, plan, "
@@ -242,15 +245,12 @@ def _facts(session: Session, item: ProductionItem) -> list[str]:
 
 
 def _audience(session: Session, item: ProductionItem) -> list[str]:
-    """Persona, dla której powstaje materiał: agent pisze jej językiem i o jej problemach. Bez wskazanego segmentu
-    autor wybiera jeden z najważniejszych."""
+    """Persona, dla której powstaje materiał: agent pisze jej językiem i o jej problemach."""
     segment = session.get(AudienceSegment, item.segment_id) if item.segment_id else None
     if segment is None:
-        known = audiences.segments_of(session, item.brand_id, include_proposed=False)[:MAIN_SEGMENTS]
-        return ["Najważniejsi odbiorcy marki. Wybierz jednego, do którego ten temat trafia najmocniej, i pisz do niego:",
-                *map(audiences.describe, known)] if known else []
+        return []
     return ["Piszesz dla tego segmentu odbiorców (dobierz hak, przykłady i język do tej osoby):",
-            audiences.describe(segment)]
+            people.describe(segment)]
 
 
 def _draft_text(content: dict) -> str:
@@ -264,9 +264,10 @@ def _draft_text(content: dict) -> str:
 
 
 CHECKS = {
-    "brand_guardian": "Oceń zgodność z Brand DNA, tonem i pamięcią marki, siłę i jasność haka, jedną czytelną "
+    "brand_guardian": "Oceń, czy materiał jest w charakterze marki i nie łamie jej zakazów, siłę i jasność haka, jedną czytelną "
                       "tezę i CTA. Test podmiany: czy bez logo poznasz, że to ta marka, a nie jej konkurent? Zacytuj "
-                      "zdania, które brzmią jak szablon, i zaproponuj własne.",
+                      "zdania, które brzmią jak szablon, i zaproponuj własne. Sprawdź też, czy tekst prowadzi do uczucia "
+                      "z kierunku materiału, czy tylko o nim mówi.",
     "quality_control": "Oceń ryzyka i wymogi: prawa do muzyki, zdjęć i wizerunku (szczególnie dzieci), oznaczenie "
                        "treści AI i współpracy reklamowej, twierdzenia i liczby bez źródła, długość i budowę "
                        "zgodne z formatem i serwisem.",
@@ -292,6 +293,8 @@ passed=true tylko wtedy, gdy w Twoim zakresie materiał można opublikować bez 
 issues: konkretne poprawki w Twoim zakresie, każda z cytatem miejsca i gotową lepszą wersją (puste, gdy nie ma uwag).
 score: 0–100 według skali ze standardu. summary: najpierw to, co najbardziej obniża ocenę.
 
+{direction.text(item)}
+
 Materiał:
 {_draft_text(draft.model_dump())}"""
 
@@ -314,6 +317,7 @@ def generate(context: JobContext, item_id: int) -> None:
         try:
             mode = _collaboration(session, brand.id, item.author)
             writer, author_model = llm.brain_for(session, context.box, http, brand.id, item.author)
+            direction.of(session, brand, item, item.author, writer)
             draft = _write(session, brand, item, writer)
             if mode == "author_reviewer":
                 editor, editor_model = _editor(session, context, http, brand.id, item.author)

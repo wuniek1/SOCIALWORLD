@@ -9,7 +9,7 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.process import PLATFORMS
 from studio.models import Brand, CompetitorCandidate, Partner
-from studio.services import audiences, costs, usage
+from studio.services import costs, people, usage
 from studio.services.ai import StructuredError, Tolerant, rating, tool_schema
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
@@ -83,7 +83,7 @@ def partners_of(session: Session, brand_id: str) -> list[Partner]:
 
 
 def _valid_segments(session: Session, brand_id: str, ids: list[int]) -> list[int]:
-    known = {segment.id for segment in audiences.segments_of(session, brand_id)}
+    known = {segment.id for segment in people.segments_of(session, brand_id)}
     return [segment_id for segment_id in ids if segment_id in known]
 
 
@@ -145,8 +145,8 @@ FIT_SCHEMA = tool_schema(FitForm)
 def assess(session: Session, brand: Brand, partner: Partner, strategist: Brain) -> None:
     """Strateg ocenia dopasowanie partnera do marki i jej segmentów (0–100) i proponuje formy współpracy."""
     costs.ensure_budget(session, brand.id)
-    segments = audiences.segments_of(session, brand.id, include_proposed=False)
-    listing = "\n\n".join(f"id {s.id}: {audiences.describe(s)}" for s in segments) or "brak segmentów"
+    segments = people.segments_of(session, brand.id, include_proposed=False)
+    listing = "\n\n".join(f"id {s.id}: {people.describe(s)}" for s in segments) or "brak segmentów"
     prompt = f"""Oceń dopasowanie partnera do marki „{brand.name}” (0–100) do współpracy przy treściach i kampaniach.
 Partner: {partner.name} ({KINDS[partner.kind]}), serwis {partner.platform or 'nieznany'}, {partner.url or 'bez adresu'},
 obserwujący: {partner.followers if partner.followers is not None else 'nieznani'}, nisza: {partner.niche or 'brak'}.

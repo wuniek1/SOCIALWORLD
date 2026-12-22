@@ -338,7 +338,7 @@ def _research(context: JobContext, session: Session, draft: BrandDraft, brief: B
 
 Sprawdź w sieci i opisz w maks. 350 słowach:
 1. Jak pozycjonują się i wyglądają marki w tej kategorii na tym rynku (kolory, typografia, ton) i co się powtarza.
-2. Czego ich klienci szukają, na co narzekają i czego się wstydzą albo boją. Najlepiej ich własnymi słowami.
+2. Czego ich klienci szukają, na co narzekają, co ich cieszy albo zachwyca i czego się obawiają. Najlepiej ich własnymi słowami.
 3. Które formaty i style treści rosną teraz w tej kategorii w mediach społecznościowych.
 4. Wolne miejsce: czego nikt w tej kategorii nie mówi albo nie pokazuje, a co pasuje do tego pomysłu.
 Przy każdym wniosku podaj pełny adres źródła. Pomiń to, czego nie potwierdza źródło."""
@@ -460,10 +460,13 @@ Rynek: {choice.brand.market}. Formaty: {', '.join(choice.brand.formats)}. Serwis
 Każdy agent zna już swoją rolę, Brand DNA i zasady głosu, więc ich nie powtarzaj.
 
 agents: dla 4–8 najważniejszych ról krótka wskazówka (note, 2–3 zdania), co w tej marce robi inaczej niż zwykle:
-konkretne ujęcia, konstrukcje, tematy albo granice. Test: tej wskazówki nie dałoby się wkleić innej marce z kategorii.
+jak myśli, na co się upiera, co odrzuca, w jakim tempie pracuje. Ta sama rola w piekarni, w kancelarii i w parku
+rozrywki to trzy różne osoby. Test: tej wskazówki nie dałoby się wkleić innej marce. Nie przepisuj opisu marki i nie
+narzucaj jednego kadru ani koloru na wszystkie materiały.
 Zacznij od ról, które pracują nad każdym materiałem: copywriter, scriptwriter, graphic_designer, video_director,
 trend_analyst, brand_guardian. skills: klucze skilli z katalogu, które warto mu dołożyć.
-skills: 2–3 własne skille marki, czyli powtarzalne procedury (np. stała seria, budowa posta, sposób pokazania produktu).
+skills: 2–3 własne skille marki, czyli powtarzalne procedury wzięte z tego, jak ta marka naprawdę pracuje
+i co tylko ona może pokazać, a nie z ogólnego poradnika o mediach społecznościowych.
 instructions: kroki do wykonania i kryterium, kiedy wynik jest dobry; agents: klucze ról, które go używają.
 rules: 5–8 trwałych zasad marki poza głosem. Pierwsza zaczyna się od „Wyróżnik:” i mówi, co marka robi inaczej, zgodnie
 z opisem właściciela. Druga zaczyna się od „Charakter:” i podaje 2–3 pary z granicą („siła, ale bez agresji”). Dalej:

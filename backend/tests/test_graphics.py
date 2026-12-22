@@ -182,7 +182,7 @@ def test_every_layout_fits_every_size():
         for key in LAYOUTS:
             result = graphics.compose(buffer.getvalue(), size, long, brand, {}, {}, key)
             assert Image.open(io.BytesIO(result)).size == size
-    item = type("Item", (), {"title": "T", "content": {}})()
+    item = type("Item", (), {"title": "T", "content": {}, "direction": {}})()
     prompt = graphics.art_prompt(item, [long], brand, "split", "ink sketch")
     assert "center of the upper half" in prompt and "przepisz go bez zmian: ink sketch" in prompt
 
