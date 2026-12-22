@@ -9,10 +9,12 @@ import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
 import { BrandingPage } from "./pages/BrandingPage";
 import { CostsPage } from "./pages/CostsPage";
+import { FirstWavePage } from "./pages/FirstWavePage";
 import { FlowPage } from "./pages/FlowPage";
 import { Home } from "./pages/Home";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { MemoryPage } from "./pages/MemoryPage";
+import { NewBrandPage } from "./pages/NewBrandPage";
 import { MyAccountsPage } from "./pages/MyAccountsPage";
 import { AudiencePage } from "./pages/AudiencePage";
 import { PublishingPage } from "./pages/PublishingPage";
@@ -32,7 +34,10 @@ createRoot(document.getElementById("root")!).render(
               <Route index element={<Home />} />
             </Route>
             <Route element={<PlainLayout />}>
-              <Route path="nowa-marka" element={<BrandWizard />} />
+              <Route path="nowa-marka" element={<NewBrandPage />} />
+              <Route path="nowa-marka/wlasna" element={<BrandWizard />} />
+              <Route path="nowa-marka/kreator" element={<FirstWavePage />} />
+              <Route path="nowa-marka/kreator/:draftId" element={<FirstWavePage />} />
               <Route path="ustawienia" element={<IntegrationsPage />} />
               <Route path="koszty" element={<CostsPage />} />
               <Route path="przenies" element={<TransferPage />} />

@@ -14,10 +14,12 @@ from pydantic import Field
 from sqlmodel import Session, col, select
 
 from studio.catalog.design import Tuning, uppercase
+from studio.catalog.fonts import FOLDER as FONT_FOLDER
 from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
 from studio.models import Brand, ProductionImage, ProductionItem, ProductionSettings, now
 from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
+from studio.services.colors import luminance, rgb
 from studio.services.credentials import connected_secret
 from studio.services.higgsfield import IMAGE_TO_VIDEO, HiggsfieldClient
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
@@ -26,7 +28,6 @@ from studio.services.montage import MontageError
 from studio.services.openai import OpenAIClient
 from studio.services.prompts import system_prompt
 
-FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 DEFAULT_TUNING = Tuning()
 VIDEO = {"short_video", "long_video"}
 MAX_IMAGES = 10
@@ -99,26 +100,13 @@ def images_of(session: Session, item_id: int) -> list[ProductionImage]:
 # --- składanie grafiki ---------------------------------------------------------------------------------------
 
 
-def _rgb(color: str, fallback: str) -> tuple[int, int, int]:
-    value = (color or fallback).lstrip("#")
-    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
-
-
-def _luminance(rgb: tuple[int, int, int]) -> float:
-    def channel(value: int) -> float:
-        value /= 255
-        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
-    r, g, b = (channel(v) for v in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
 def _font(path: Path | None, fallback: str, size: int) -> ImageFont.FreeTypeFont:
     if path and path.is_file():
         try:
             return ImageFont.truetype(str(path), size)
         except OSError:
             pass
-    return ImageFont.truetype(str(FONTS / fallback), size)
+    return ImageFont.truetype(str(FONT_FOLDER / fallback), size)
 
 
 def _wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
@@ -241,9 +229,9 @@ def layer(size: tuple[int, int], card: Card, brand: Brand, fonts: dict[str, Path
     slajdu, poza strefami zasłanianymi przez aplikacje serwisów. Animacja grafiki porusza nią osobno od tła."""
     width, height = size
     safe = safe_area(size)
-    primary = _rgb(brand.colors.get("primary", ""), "#1F3A2E")
-    accent = _rgb(brand.colors.get("accent", ""), "#E0A84B")
-    dark = _luminance(primary) < 0.4
+    primary = rgb(brand.colors.get("primary", ""), "#1F3A2E")
+    accent = rgb(brand.colors.get("accent", ""), "#E0A84B")
+    dark = luminance(primary) < 0.4
     overlay = Image.new("RGBA", size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     text_width = width - safe.left - safe.right
@@ -344,9 +332,7 @@ class Assets:
 
 def _brand_assets(session: Session, data_dir: Path, brand: Brand) -> Assets:
     kit = branding.kit_of(session, brand.id)
-    base = branding.folder(data_dir, brand.id)
-    fonts = {role: base / getattr(kit, f"{role}_file") if getattr(kit, f"{role}_file") else None
-             for role in branding.FONT_ROLES}
+    fonts = {role: branding.font_path(data_dir, kit, role) for role in branding.FONT_ROLES}
     logos = {kind: branding.logo_path(data_dir, brand.id, kind) for kind in ("main", "dark")}
     return Assets(fonts, logos, kit.graphic_layout, branding.tuning_of(kit))
 
@@ -528,13 +514,22 @@ def layout_preview(session: Session, data_dir: Path, brand: Brand, layout: str) 
     """Podgląd układu grafiki fontem, kolorami i logo marki na neutralnym tle."""
     if layout not in LAYOUTS:
         raise ValueError(layout)
-    assets = _brand_assets(session, data_dir, brand)
-    backdrop = Image.linear_gradient("L").resize((1080, 1350)).convert("RGB")
-    backdrop = Image.blend(Image.new("RGB", (1080, 1350), (150, 120, 95)), backdrop, 0.45)
+    return _sample(brand, _brand_assets(session, data_dir, brand), PREVIEW_CARD, (150, 120, 95))
+
+
+def style_preview(brand: Brand, fonts: dict[str, Path | None], layout: str, headline: str) -> bytes:
+    """Podgląd stylu, zanim marka powstanie: prawdziwy układ, fonty i kolory na tle w kolorze marki."""
+    assets = Assets(fonts, {}, layout, DEFAULT_TUNING)
+    tint = "secondary" if layout == "statement" else "accent"  # „Hasło” barwi cały obraz: akcent zmieniłby kolor marki
+    return _sample(brand, assets, Card(headline, ""), rgb(brand.colors[tint]))
+
+
+def _sample(brand: Brand, assets: Assets, card: Card, tint: tuple[int, int, int]) -> bytes:
+    size = (1080, 1350)
+    backdrop = Image.blend(Image.new("RGB", size, tint), Image.linear_gradient("L").resize(size).convert("RGB"), 0.45)
     buffer = io.BytesIO()
     backdrop.save(buffer, "PNG")
-    picture = Image.open(io.BytesIO(compose(buffer.getvalue(), (1080, 1350), PREVIEW_CARD, brand, assets.fonts,
-                                            assets.logos, layout, assets.tuning)))
+    picture = Image.open(io.BytesIO(_compose(buffer.getvalue(), size, card, brand, assets)))
     picture.thumbnail((540, 675))
     output = io.BytesIO()
     picture.save(output, "PNG")

@@ -43,6 +43,10 @@ export type Catalog = {
   models: Record<string, string>;
   providers: Provider[];
   provider_categories: Record<string, string>;
+  fonts: string[];
+  layouts: Option[];
+  /** Kreator nowej marki: nazwa, hasło i szacowany koszt [od, do] w USD. */
+  first_wave: { name: string; motto: string; cost_usd: [number, number]; feelings: Option[]; max_feelings: number };
 };
 
 export type BrandInput = {
@@ -58,6 +62,44 @@ export type BrandInput = {
   platforms: string[];
   formats: string[];
 };
+
+export type Brief = {
+  idea: string; audience: string; edge: string; name: string; feelings: string[]; market: string; language: string;
+};
+export type NameIdea = { name: string; why: string };
+export type Look = {
+  heading_font: string; body_font: string; graphic_layout: string; caption_style: string; motion_style: string; style_note: string;
+};
+export type Direction = Look & {
+  title: string; idea: string; why: string; tagline: string; headline: string; niche: string; audience: string; tone: string;
+  voice_do: string[]; voice_avoid: string[]; primary: string; secondary: string; accent: string;
+};
+export type Crew = {
+  agents: { agent: string; note: string; skills: string[] }[];
+  skills: { name: string; summary: string; instructions: string; agents: string[] }[];
+  rules: string[];
+  segments: SegmentInput[];
+  focus: string;
+};
+/** Wybór użytkownika w kreatorze; `step` i `direction` pamięta tylko ekran, żeby wrócić w to samo miejsce. */
+export type BrandChoice = Look & { brand: BrandInput; tagline: string; wordmark: boolean; direction: number; step: number };
+export type DraftStage = "directions" | "names" | "crew";
+export type BrandDraft = {
+  id: string;
+  status: "working" | "ready" | "failed";
+  stage: DraftStage;
+  error: string;
+  brief: Brief;
+  proposals: {
+    directions: Direction[]; names: NameIdea[]; formats: string[]; platforms: string[]; channels_why: string;
+    trends: { text: string; url: string }[];
+  } | null;
+  choice: BrandChoice | null;
+  crew: Crew | null;
+  researched: boolean;
+  cost_usd: number;
+};
+export type DraftEntry = { id: string; status: BrandDraft["status"]; title: string; updated_at: string };
 
 export type AccountInput = { platform: string; address: string };
 
@@ -513,7 +555,7 @@ export type Segment = {
   angles: string[];
   exclusions: string[];
   priority: number;
-  source: "user" | "agent" | "import";
+  source: "user" | "agent" | "import" | "first_wave";
   status: "active" | "proposed";
   targeting: { meta: AdTargeting; tiktok: AdTargeting; hint: string };
 };

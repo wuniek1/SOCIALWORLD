@@ -417,6 +417,37 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .wizard-count { color: var(--muted); font-weight: 600; margin-bottom: 0.3rem; }
 .wizard-bar { height: 6px; background: var(--line); border-radius: 3px; margin-bottom: 1rem; overflow: hidden; }
 .wizard-bar span { display: block; height: 100%; background: var(--amber); transition: width 0.2s; }
+.wizard-cost { margin-right: auto; align-self: center; }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0.75rem; margin-bottom: 1.25rem; }
+.way { display: grid; align-content: start; gap: 0.35rem; min-height: 210px; padding: 1.1rem 1.15rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-decoration: none; font-weight: 400; }
+.way:hover { border-color: var(--ink); }
+.way > strong { font-family: var(--title); font-size: 1.3rem; line-height: 1.2; margin-top: 0.4rem; }
+.way-go { align-self: end; margin-top: 0.6rem; font-weight: 700; }
+.way-first { background: var(--sun); border-color: var(--sun); }
+.feelings { margin-bottom: 1rem; }
+.directions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 0.75rem; margin: 1rem 0 0.85rem; }
+.direction { align-content: stretch; grid-template-rows: auto auto 1fr auto; padding: 0.6rem; }
+.direction-title { font-family: var(--title); font-size: 1.1rem; }
+.direction-look { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem; }
+.look-preview { display: block; width: 100%; height: auto; border-radius: 8px; background: var(--sand); }
+.tagline { font-size: 1.35rem; line-height: 1.25; }
+.wordmark { margin: 0.25rem 0 0.75rem; font-size: clamp(1.9rem, 6vw, 3rem); line-height: 1.15; overflow-wrap: anywhere; }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 0.6rem; margin-bottom: 0.85rem; }
+.name-idea { font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.name-check { margin-top: 0.85rem; }
+.wizard > .lead + *, .creator > .lead + * { margin-top: 1rem; }
+.look { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 0.85rem; align-items: start; }
+.look aside { position: sticky; top: 1rem; display: grid; gap: 0.6rem; }
+.look-sample { display: grid; gap: 0.15rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.look-sample strong { font-size: 1.4rem; line-height: 1.2; }
+.crew-proposal { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0.75rem; align-items: start; }
+.crew-proposal .card { margin: 0; }
+.crew-item { display: flex; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--line); cursor: pointer; }
+.crew-item input { margin-top: 0.2rem; }
+.crew-item > span > strong { display: block; }
+.crew-item-off > span { opacity: 0.6; text-decoration: line-through; }
+.working { display: grid; justify-items: center; gap: 0.3rem; padding: 3rem 1.25rem; text-align: center; }
+.working-mark { width: 48px; height: 48px; margin-bottom: 0.75rem; border: 6px solid var(--amber); border-right-color: var(--line); border-radius: 50%; animation: spin 1.2s linear infinite; }
 .colors { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .color-field { display: grid; gap: 0.15rem; cursor: pointer; }
 .color-field input { width: 84px; height: 40px; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 3px; background: var(--surface); cursor: pointer; }
@@ -919,6 +950,9 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
   .ster-modules { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 700px) {
+  .look { grid-template-columns: minmax(0, 1fr); }
+  .look aside { position: static; order: -1; max-width: 270px; }
+  .sticky-actions { flex-wrap: wrap; }
   .ster-open { min-width: 0; padding-inline: 0.5rem; }
   .ster-open :is(span, kbd) { display: none; }
   .popover .popover-panel { position: fixed; inset: auto 1rem 1rem; width: auto; }

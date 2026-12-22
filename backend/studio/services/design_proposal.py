@@ -17,12 +17,12 @@ from studio.services.motion import MOTION_STYLES
 from studio.services.prompts import system_prompt
 
 
-class ProposalForm(Tolerant):
+class StyleKeys(Tolerant):
+    """Wybór układu grafik, napisów i animacji od modelu, sprawdzony z katalogiem stylów."""
+
     graphic_layout: str
     caption_style: str
     motion_style: str
-    tuning: dict = Field(default_factory=dict)
-    reason: str = Field(min_length=3, max_length=800)
 
     @field_validator("graphic_layout", "caption_style", "motion_style", mode="before")
     @classmethod
@@ -51,6 +51,11 @@ class ProposalForm(Tolerant):
         return value
 
 
+class ProposalForm(StyleKeys):
+    tuning: dict = Field(default_factory=dict)
+    reason: str = Field(min_length=3, max_length=800)
+
+
 SCHEMA = tool_schema(ProposalForm)
 
 
@@ -77,19 +82,23 @@ def _options(items: dict) -> str:
     return "\n".join(f"- {key}: {item.label} – {item.description}" for key, item in items.items())
 
 
-def prompt(brand: Brand, note: str) -> str:
-    colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items()) or "brak"
-    return f"""Zaproponuj styl wizualny materiałów marki „{brand.name}” tak, żeby pasował do jej Brand DNA, tonu,
-odbiorców i serwisów ({', '.join(brand.platforms) or 'brak'}). Kolory: {colors}. Opis stylu: {note or 'brak'}.
-
-Układ grafik (graphic_layout):
+def style_options() -> str:
+    return f"""Układ grafik (graphic_layout):
 {_options(LAYOUTS)}
 
 Napisy w rolkach (caption_style):
 {_options(CAPTION_STYLES)}
 
 Animacja grafik (motion_style):
-{_options(MOTION_STYLES)}
+{_options(MOTION_STYLES)}"""
+
+
+def prompt(brand: Brand, note: str) -> str:
+    colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items()) or "brak"
+    return f"""Zaproponuj styl wizualny materiałów marki „{brand.name}” tak, żeby pasował do jej Brand DNA, tonu,
+odbiorców i serwisów ({', '.join(brand.platforms) or 'brak'}). Kolory: {colors}. Opis stylu: {note or 'brak'}.
+
+{style_options()}
 
 Dostrojenie (tuning), tylko gdy różni się od domyślnego 1.0 / auto:
 - text_scale 0.8–1.3: wielkość nagłówków grafik; headline_case: auto | upper | normal;

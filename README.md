@@ -1,4 +1,4 @@
-# DËNËGA 0.38.4
+# DËNËGA 0.40.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,17 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.38.4
+## Co działa w 0.40.0
+
+- **First Wave: nowa marka z pomocą DËNËGA.** „Dodaj markę” ma trzy drogi: tworzysz z nami, wpisujesz własną albo przenosisz.
+  Opisujesz pomysł, a Strateg sprawdza rynek i proponuje trzy kierunki (opis, głos, kolory, fonty, układ grafik) oraz nazwy.
+  Wybierasz i poprawiasz, a Załoga dostaje wskazówki, skille, zasady i segmenty odbiorców. Marka powstaje po zatwierdzeniu.
+- Praca trwa w tle, a do rozpoczętej marki można wrócić. Koszt widać w kreatorze i w Kosztach, także dla porzuconych szkiców.
+- Logo na start to nazwa złożona fontem marki, bez kosztów. Studio nie sprawdza, czy nazwa, domena i znak towarowy są wolne.
+- **Font wybrany z listy w Brandingu trafia do grafik i napisów w rolkach.** Wcześniej działał tylko wgrany plik, a font z listy
+  zastępował DM Sans. Lista ma 19 krojów na licencji OFL z polskimi znakami, a ich pliki są w programie.
+
+## Co działało w 0.38.4
 
 - **Ctrl+C zamyka Studio od razu**, także przy otwartej karcie przeglądarki. Gdy Załoga pracuje, Studio najpierw kończy
   zlecone zadania (często już opłacone) i samo się zamyka. Drugie Ctrl+C przerywa je natychmiast.
