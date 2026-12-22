@@ -57,7 +57,7 @@ export function MyAccountsPage() {
         <AddTile brandId={brand.id} onAdded={reload} />
       </div>
       {account && (
-        <AccountDrawer brandId={brand.id} channel={account} trend={trends[account.id]} canSync={canRefresh(account, sources)}
+        <AccountDrawer brandId={brand.id} channel={account} trend={trends[account.id]} canSync={canRefresh(account, sources)} canPublish={connected("zernio")}
           onRefreshed={reload} onClose={() => setOpened(null)} onRemoved={() => { setOpened(null); reload(); }} />
       )}
     </>
@@ -71,7 +71,7 @@ function AccountTile({ brandId, account, isAutomatic, trend, onOpen }: {
     <button type="button" className="tile account-tile" onClick={onOpen} aria-label={`${account.title}: szczegóły konta`}>
       <AccountAvatar brandId={brandId} kind="channel" account={account} name={account.title} />
       <span className="row-main">
-        <strong className="clamp-1">{account.title || account.external_id}</strong>
+        <strong className="clamp-1">{account.title || account.external_id}{account.zernio_id && <span className="connected-mark" title="Połączone do publikacji" aria-label="Połączone do publikacji"> ✓</span>}</strong>
         <span className={`small ${account.error ? "status-error" : "muted"} clamp-1`}>{account.error || account.handle || account.external_id}</span>
       </span>
       {account.synced_at ? (

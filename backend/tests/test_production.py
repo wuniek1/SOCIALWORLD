@@ -181,8 +181,8 @@ def test_author_and_reviewer_rewrite_the_draft_with_editor_notes(connect, url, b
     fake_claude.requests.clear()
     item = client.post(url, json=project(format="graphics")).json()
     tools = [request["tools"][0]["name"] for request in fake_claude.requests]
-    assert tools[:3] == ["zapisz_szkic", "zapisz_uwagi", "zapisz_szkic"]
-    rewrite = fake_claude.requests[2]["messages"][0]["content"]
+    assert tools[:6] == ["zapisz_sposob_opowiadania", "zapisz_pomysly", "zapisz_kierunek", "zapisz_szkic", "zapisz_uwagi", "zapisz_szkic"]
+    rewrite = fake_claude.requests[5]["messages"][0]["content"]
     assert "Uwagi redaktora prowadzącego" in rewrite and "Hak jest za długi" in rewrite
     assert fetch(client, url, item["id"])["status"] in {"to_approve", "approved"}
     costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}

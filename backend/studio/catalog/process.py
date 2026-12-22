@@ -47,6 +47,7 @@ FORMATS: tuple[Option, ...] = (
 PLATFORM_KEYS = {option.key for option in PLATFORMS}
 OTHER_PLATFORM = "other"  # konto spoza listy (blog, Threads, newsletter): nazwa i link, wyniki wpisywane ręcznie
 PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS} | {OTHER_PLATFORM: "Inne konto"}
+FORMAT_NAMES = {option.key: option.name for option in FORMATS}
 
 
 @dataclass(frozen=True)

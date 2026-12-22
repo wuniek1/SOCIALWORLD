@@ -4,7 +4,7 @@ from studio.catalog.process import Option
 
 NAME = "First Wave"
 MOTTO = "Przygotuj swoją markę na pierwszą falę"
-COST_USD = (0.15, 0.45)  # szacunek dla jednej marki: research, 3 kierunki z nazwami i Załoga
+COST_USD = (0.15, 0.55)  # szacunek dla jednej marki: research, 3 kierunki z nazwami i Załoga
 
 FEELINGS: tuple[Option, ...] = (
     Option("close", "Bliska"),

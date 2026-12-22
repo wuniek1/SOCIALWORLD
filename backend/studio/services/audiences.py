@@ -10,12 +10,13 @@ import io
 import json
 
 from pydantic import BaseModel, Field, field_validator
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
 from studio.models import AudienceSegment, Brand, Partner, ProductionItem
 from studio.services import analysis_report, costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.llm import Brain
+from studio.services.people import segments_of
 from studio.services.prompts import system_prompt
 
 LISTS = ("genders", "locations", "interests", "pains", "motivations", "platforms", "angles", "exclusions")
@@ -24,10 +25,6 @@ CSV_COLUMNS = {
     "nazwa": "name", "persona": "persona", "wiek_od": "age_min", "wiek_do": "age_max", "plec": "genders",
     "lokalizacje": "locations", "zainteresowania": "interests", "problemy": "pains", "motywacje": "motivations",
     "serwisy": "platforms", "katy": "angles", "wykluczenia": "exclusions", "priorytet": "priority",
-}
-LABELS = {
-    "genders": "Płeć", "locations": "Lokalizacje", "interests": "Zainteresowania", "pains": "Problemy i obawy",
-    "motivations": "Motywacje", "platforms": "Serwisy", "angles": "Jak do nich mówić", "exclusions": "Wykluczenia",
 }
 
 
@@ -81,13 +78,6 @@ class SegmentsForm(Tolerant):
 SCHEMA = tool_schema(SegmentsForm)
 
 
-def segments_of(session: Session, brand_id: str, include_proposed: bool = True) -> list[AudienceSegment]:
-    statuses = ("active", "proposed") if include_proposed else ("active",)
-    return list(session.exec(select(AudienceSegment).where(AudienceSegment.brand_id == brand_id,
-                                                           col(AudienceSegment.status).in_(statuses))
-                             .order_by(col(AudienceSegment.priority), col(AudienceSegment.id))).all())
-
-
 def _check_ages(data: SegmentIn) -> None:
     if data.age_min and data.age_max and data.age_min > data.age_max:
         raise AudienceError("Wiek „od” musi być mniejszy niż „do”.")
@@ -126,18 +116,6 @@ def remove(session: Session, segment: AudienceSegment) -> None:
     session.commit()
 
 
-def describe(segment: AudienceSegment) -> str:
-    """Opis segmentu dla agentów piszących treści."""
-    lines = [f"Odbiorca: {segment.name}. {segment.persona}".strip()]
-    if segment.age_min or segment.age_max:
-        lines.append(f"Wiek: {segment.age_min or '?'}–{segment.age_max or '?'}.")
-    for field in ("genders", "locations", "interests", "pains", "motivations", "angles"):
-        values = getattr(segment, field)
-        if values:
-            lines.append(f"{LABELS[field]}: {', '.join(values)}.")
-    return "\n".join(lines)
-
-
 def targeting(segment: AudienceSegment) -> dict:
     """Ściąga targetowania reklam: ustawienia do przepisania w Menedżerze reklam Meta i TikTok."""
     age = f"{segment.age_min or 18}–{segment.age_max or '65+'}"
@@ -166,10 +144,14 @@ def propose(session: Session, brand: Brand, strategist: Brain) -> list[AudienceS
     costs.ensure_budget(session, brand.id)
     existing = ", ".join(s.name for s in segments_of(session, brand.id)) or "brak"
     prompt = f"""Zaproponuj 3–5 segmentów odbiorców (person) marki „{brand.name}” na podstawie Brand DNA i danych poniżej.
-Segmenty mają się wyraźnie różnić (sytuacja życiowa, potrzeby, serwisy), a nie tylko wiekiem.
-Dla każdego: name (krótka nazwa), persona (2–3 zdania: kim jest, w jakiej sytuacji, czego szuka), age_min, age_max,
-genders (puste, gdy wszyscy), locations, interests (zainteresowania przydatne w targetowaniu reklam), pains, motivations,
-platforms (z: instagram, tiktok, youtube, facebook, linkedin), angles (2–4 kąty treści, które do nich trafią),
+Segmenty mają się wyraźnie różnić (sytuacja życiowa, potrzeby, serwisy), a nie tylko wiekiem. Każdy to człowiek, którego
+da się rozpoznać w tłumie: jedna scena z jego dnia mówi więcej niż lista cech.
+Dla każdego: name (krótka nazwa), persona (2–3 zdania: kim jest, scena, w której potrzebuje
+marki, czego szuka i co go powstrzymuje), age_min, age_max,
+genders (puste, gdy wszyscy), locations, interests (zainteresowania przydatne w targetowaniu reklam), pains (konkretne
+problemy i obawy jego językiem, np. „boi się, że wyjdzie na laika”), motivations,
+platforms (z: instagram, tiktok, youtube, facebook, linkedin), angles (2–4 kąty treści: teza, z którą
+się utożsami albo pokłóci, a nie sam temat),
 exclusions (kogo wykluczyć w reklamach), priority 1–3 (1 najważniejszy dla marki).
 Nie powtarzaj istniejących segmentów: {existing}.
 

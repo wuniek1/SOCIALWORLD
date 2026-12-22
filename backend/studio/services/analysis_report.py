@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from studio.catalog.process import PLATFORM_NAMES
 from studio.models import Brand, Channel, CompetitorCandidate
-from studio.services import diagnostics, publishing, usage
+from studio.services import diagnostics, results, usage
 from studio.services.ai import StructuredError, Tolerant, rating, tool_schema
 from studio.services.channels import video_rows
 from studio.services.llm import Brain
@@ -162,7 +162,7 @@ def collect(session: Session, brand: Brand) -> dict:
         "nasze publikacje ze Studio": [
             {"tytuł": row["title"], "serwis": PLATFORM_NAMES.get(row["platform"], row["platform"]), "hak": row["hook"],
              "wyniki": row["metrics"], "względem mediany konta": row["vs_median"]}
-            for row in publishing.results(session, brand.id)[-20:]
+            for row in results.results(session, brand.id)[-20:]
         ],
     }
 
@@ -177,7 +177,9 @@ Przeszukaj sieć (newsy, serwisy społecznościowe, podcasty, blogi) i zanotuj:
    wypowiedzi znanych osób, nowe formaty u twórców. Najpierw rynek marki, potem świat.
    Przy każdym: fakty z liczbami, nazwa źródła, pełny link https, data, zasięg (jeśli znany).
 2. Trendy w formie treści: formaty, haki, dźwięki i style montażu, które teraz rosną. Przy każdym dowody i linki.
-3. Obserwacje o koncie konkurencji z danych powyżej: co robi dobrze, czego brakuje.
+3. Obserwacje o koncie konkurencji z danych powyżej: co łączy najlepsze materiały (temat, hak, forma), czego nie mają
+   słabsze i o czym ta konkurencja milczy.
+4. Do każdego tematu kąt marki: co może powiedzieć tylko ona.
 Zapisz notatki w punktach. Podawaj tylko to, co znalazłeś, z linkami. Liczby o kontach tylko z danych powyżej."""
 
 
@@ -193,6 +195,9 @@ Dane z aplikacji (JSON):
 Zasady:
 - Tematy: 5–7, od najważniejszego, każdy z linkiem https z notatek i konkretnym pomysłem na materiał
   (format, tytuł lub hasło, gdzie opublikować). Gdy nie znasz zasięgu, wpisz „brak danych”.
+- summary i trend_of_day: najpierw najważniejszy wniosek i co z nim zrobić, potem dowód.
+- Każdy wniosek: fakt, znaczenie dla marki, ruch. Luki: czego odbiorcy szukają, a konkurencja nie daje.
+- Pomysły: pierwsze zdanie gotowe do nagrania, a nie opis tematu. Kroki: czynność, którą da się zrobić w tym tygodniu.
 - Trendy: 4–6, od najlepiej dopasowanego do marki. Wnioski: 3–5. Pomysły: 5. Następne kroki: 3.
 - Liczby o kontach tylko z danych z aplikacji. Nie wymyślaj linków.
 - Przy trudnych tematach (np. samobójstwa, przemoc, zdrowie psychiczne) dodaj przypomnienie o odpowiedzialnej

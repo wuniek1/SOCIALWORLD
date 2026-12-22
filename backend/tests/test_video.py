@@ -42,6 +42,7 @@ def test_integrations_check_keys(client):
     assert check("higgsfield", "hf-id:hf-secret").ok
     assert not check("higgsfield", "zly:klucz").ok
     assert check("elevenlabs", "el-good-key").ok
+    assert check("recraft", "recraft-good").ok and not check("recraft", "rc-bad").ok
     assert check("elevenlabs", "el-zly-klucz").message.startswith("Klucz został odrzucony")
     assert "Voices (odczyt)" in check("elevenlabs", "el-no-voices").message
 
@@ -68,6 +69,7 @@ def test_full_reel_is_planned_voiced_generated_and_assembled(studio, url):
     assert [c["model"] for c in calls] == ["kling-video/v3.0/std/text-to-video"] * 2
     assert calls[0]["body"]["aspect_ratio"] == "9:16" and calls[0]["body"]["sound"] == "off"
     assert 3 <= calls[0]["body"]["duration"] <= 15 and calls[0]["body"]["prompt"].startswith("Close-up")
+    assert "Slow push-in" in calls[0]["body"]["prompt"] and "Style: 35mm" in calls[0]["body"]["prompt"]
     voice = next(c for c in fake_media.elevenlabs_calls if "with-timestamps" in c["path"])
     assert voice["path"] == "/v1/text-to-speech/v-ola/with-timestamps"  # pierwszy głos z konta
     assert voice["body"]["text"].startswith("Twoje espresso jest kwaśne?")
@@ -235,7 +237,9 @@ def test_with_openai_each_scene_starts_from_a_brand_style_frame(studio, url, bra
     assert body["image_url"].startswith("https://storage.higgsfield.test/") and "aspect_ratio" not in body
     assert [(u["type"]) for u in fake_media.uploads] == ["image/png", "image/png"]
     assert [(c["size"], c["references"]) for c in fake_openai.image_calls] == [("1024x1536", 1)] * 2
-    assert fake_openai.image_calls[0]["prompt"].endswith("First frame of a video shot. Close-up of sour espresso face, warm light")
+    frame, moved = fake_openai.image_calls[0]["prompt"], body["prompt"]
+    assert "Close-up of sour espresso face, warm light\nStyle: 35mm" in frame and "push-in" not in frame
+    assert moved.startswith("He winces. Slow push-in. Keep the subject") and "Close-up" not in moved
     costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
     assert costs["video_frame"] > 0
     assert all(scene["frame"] for scene in reel["scenes"])
@@ -388,3 +392,14 @@ def test_reel_pacing_cuts_and_screen_text(studio, url, brand, tmp_path):
     assert tuning["screen_text"] is True and tuning["punch_cuts"] is True
     client.put(f"/api/brands/{brand['id']}/branding/tuning", json={**tuning, "screen_text": False, "punch_cuts": False})
     assert client.post(f"{url}/{item['id']}/video").json()["video"]["ready"]
+
+
+def test_reel_without_words_needs_no_narrator(studio, url, monkeypatch):
+    script = [{"time": "", "visual": f"Odbicie lampy {number}", "voice": "", "on_screen": ""} for number in range(2)]
+    monkeypatch.setitem(fake_claude.DRAFT, "script", script)
+    item = project(studio, url)
+    assert "Lektor" not in str(studio.get(f"{url}/{item['id']}/video/quote").json())
+    video = studio.post(f"{url}/{item['id']}/video").json()["video"]
+    assert video["ready"], video
+    assert video["duration"] == pytest.approx(8.0)
+    assert not [cost for cost in studio.get("/api/costs").json()["purposes"] if cost["key"] == "video_voice" and cost["spent"]]

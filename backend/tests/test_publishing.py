@@ -78,7 +78,8 @@ def test_results_from_account_data_and_manual_metrics(ready, brand):
     assert manual["source"] == "manual" and manual["metrics"] == {"views": 1200, "likes": 80}
 
     insights = client.post(f"{url}/insights").json()
-    assert insights["insights"][0].startswith("Karuzele") and insights["model"] == "Claude"
+    assert insights["insights"][0]["text"].startswith("Karuzele") and insights["model"] == "Claude"
+    assert insights["insights"][0]["evidence"] == 0  # świeże publikacje jeszcze niczego nie dowodzą
     costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
     assert costs["publishing_insights"] > 0
 

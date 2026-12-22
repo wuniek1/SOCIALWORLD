@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useCatalog } from "../catalog";
 import { missingFor } from "../components/BrandSections";
 import { CrewStep, DirectionStep, LookStep, NameStep, WordsStep, keptCrew } from "../components/FirstWaveSteps";
+import { LogoStudio } from "../components/LogoStudio";
 import { Button, ChoiceGrid, ErrorNotice, Field, Loading } from "../components/ui";
 import { formatUsd } from "../format";
 import type { BrandChoice, BrandDraft, Brief, Crew, Direction, DraftStage } from "../types";
@@ -16,6 +17,7 @@ const STEPS = [
   { title: "Nazwij markę", lead: "Powiedz ją na głos. Czy ktoś zapisze ją poprawnie po jednym usłyszeniu?" },
   { title: "Sprawdź opis i głos", lead: "Z tego korzysta każdy agent. Popraw wszystko, co nie brzmi jak Ty." },
   { title: "Dopracuj wygląd", lead: "Podgląd pokazuje prawdziwy układ grafiki, z Twoimi kolorami i fontem." },
+  { title: "Wybierz logo", lead: "Znak do Twojej nazwy, w Twoich kolorach. Możesz też zostać przy samej nazwie." },
   { title: "Ustaw Załogę", lead: "Agenci, skille i odbiorcy pod tę markę. Odznacz to, czego nie chcesz." },
 ];
 const WORKING: Record<DraftStage, { title: string; text: string }> = {
@@ -27,7 +29,7 @@ const WORKING: Record<DraftStage, { title: string; text: string }> = {
 function choiceFrom(draft: BrandDraft, index: number, direction: Direction, name: string): BrandChoice {
   const { heading_font, body_font, graphic_layout, caption_style, motion_style, style_note, tagline } = direction;
   return {
-    direction: index, step: 0, wordmark: true,
+    direction: index, step: 0, mark: "", logo_layout: "beside",
     heading_font, body_font, graphic_layout, caption_style, motion_style, style_note, tagline,
     brand: {
       name, niche: direction.niche, audience: direction.audience, market: draft.brief.market, language: draft.brief.language,
@@ -203,6 +205,7 @@ function Steps({ draft, onDraft }: { draft: BrandDraft; onDraft: (draft: BrandDr
     const { brand_id } = await api.createFromDraft(draft.id, choice!, accepted);
     navigate(`/marka/${brand_id}/marka?nowa=1`);
   });
+  const refreshCost = useCallback(() => { api.brandDraft(draft.id).then(onDraft, () => undefined); }, [draft.id, onDraft]);
   const askCrew = () => run(async () => {
     setSkipped(new Set());
     onDraft(await api.proposeCrew(draft.id, choice!));
@@ -230,6 +233,11 @@ function Steps({ draft, onDraft }: { draft: BrandDraft; onDraft: (draft: BrandDr
       )}
       {props && step === 2 && <WordsStep {...props} />}
       {props && step === 3 && <LookStep {...props} />}
+      {props && step === 4 && (
+        <LogoStudio owner={`/api/first-wave/${draft.id}`} nameByDefault
+          choice={props.choice.mark ? { mark: props.choice.mark, layout: props.choice.logo_layout ?? "beside" } : null}
+          onWorked={refreshCost} onChange={(logo) => props.set({ mark: logo?.mark ?? "", logo_layout: logo?.layout ?? "beside" })} />
+      )}
       {last && (crew ? (
         <CrewStep crew={crew} skipped={skipped} onToggle={(id) => setSkipped((current) => {
           const next = new Set(current);

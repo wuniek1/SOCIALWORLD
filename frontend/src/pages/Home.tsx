@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { BrandName } from "../components/BrandName";
 import fala from "../assets/brand/fala.jpg";
 import { Button, ErrorNotice, Loading } from "../components/ui";
 import type { Welcome, WaveState } from "../types";
@@ -119,8 +120,7 @@ export function Home() {
               <li key={brand.id}>
                 <Link to={`/marka/${brand.id}/przyplyw`} className="brand-card">
                   <span className="brand-card-head">
-                    <span className="brand-dot" style={{ background: brand.color }} />
-                    <strong>{brand.name}</strong>
+                    <BrandName {...brand} />
                   </span>
                   <span className="brand-card-niche">{brand.niche}</span>
                   <ol className="brand-card-wave" aria-label="Fala marki">

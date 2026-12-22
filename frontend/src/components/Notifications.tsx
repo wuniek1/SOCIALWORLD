@@ -11,7 +11,7 @@ const TOAST_MS = 8_000;
 const GROUP_FROM = 3;
 const MODULES: Record<AppNotification["kind"], string> = {
   report: "Virtual Hunter", refresh: "Virtual Hunter", topics: "Amber Finder", production: "Wave Studio",
-  publishing: "High Tide",
+  publishing: "High Tide", lessons: "High Tide",
 };
 
 type SystemState = "unsupported" | "default" | "granted" | "denied";

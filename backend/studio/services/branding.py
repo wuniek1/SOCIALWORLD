@@ -5,7 +5,7 @@ import re
 import secrets
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 from sqlmodel import Session
 
 from studio.catalog.design import Tuning
@@ -13,7 +13,7 @@ from studio.catalog.fonts import FONTS, font_file
 from studio.catalog.layouts import LAYOUTS
 from studio.catalog.voice import VOICE_PRESETS, VoiceSettings
 from studio.models import Brand, BrandKit
-from studio.services.colors import INK, WHITE, contrast
+from studio.services import logo_art
 from studio.services.montage import CAPTION_STYLES, caption_image, caption_style
 from studio.services.motion import MOTION_STYLES
 
@@ -22,6 +22,8 @@ FONT_ROLES = {"heading": "Nagłówki", "body": "Tekst"}
 MAX_LOGO_BYTES = 15 * 1024 * 1024
 MAX_FONT_BYTES = 10 * 1024 * 1024
 MAX_LOGO_SIDE = 2000
+ICON_SIDE = 1024
+WIDE_EMBLEM, WIDEST_EMBLEM = 1.8, 8  # szerokość do wysokości: od kiedy logo zastępuje nazwę i do kiedy jest czytelne
 MAX_STYLE_IMAGES = 8
 PREVIEW_WORDS = ["Twoje", "espresso", "jest", "kwaśne?"]
 STYLE_SIDE = 1536
@@ -38,9 +40,32 @@ def folder(data_dir: Path, brand_id: str) -> Path:
     return data_dir / "brands" / brand_id / "branding"
 
 
-def logo_path(data_dir: Path, brand_id: str, kind: str) -> Path | None:
-    path = folder(data_dir, brand_id) / f"logo-{kind}.png"
+def logo_file(data_dir: Path, brand_id: str, kind: str, suffix: str = ".png") -> Path:
+    return folder(data_dir, brand_id) / f"logo-{kind}{suffix}"
+
+
+def logo_path(data_dir: Path, brand_id: str, kind: str, suffix: str = ".png") -> Path | None:
+    """Plik logo, jeśli jest. SVG ma tylko logo z kreatora, bo wgrane pliki zapisujemy jako PNG."""
+    path = logo_file(data_dir, brand_id, kind, suffix)
     return path if path.is_file() else None
+
+
+def emblem(data_dir: Path, brand_id: str) -> dict | None:
+    """Logo przy nazwie marki w menu i na listach. whole: poziome logo z nazwą, które zastępuje cały napis.
+
+    Sygnet ma pierwszeństwo, chyba że został z kreatora, a logo główne wgrano później z pliku.
+    """
+    main, icon = (logo_path(data_dir, brand_id, kind) for kind in ("main", "icon"))
+    outdated = icon and main and logo_path(data_dir, brand_id, "icon", ".svg") and not logo_path(data_dir, brand_id, "main", ".svg")
+    path = main if outdated else icon or main
+    if not path:
+        return None
+    with Image.open(path) as picture:
+        ratio = picture.width / picture.height
+    if ratio > WIDEST_EMBLEM:
+        return None  # w wysokości menu byłoby nieczytelne
+    return {"kind": "main" if path == main else "icon", "whole": path == main and ratio >= WIDE_EMBLEM,
+            "version": path.stat().st_mtime_ns // 1_000_000}
 
 
 def kit_of(session: Session, brand_id: str) -> BrandKit:
@@ -63,28 +88,22 @@ def save_logo(data_dir: Path, brand_id: str, kind: str, content: bytes) -> None:
     _save_png(data_dir, brand_id, kind, picture)
 
 
-def make_wordmark(data_dir: Path, brand: Brand, kit: BrandKit) -> None:
-    """Logotyp na start, bez kosztów: nazwa złożona fontem i kolorami marki oraz sygnet z pierwszą literą."""
-    font = ImageFont.truetype(str(font_path(data_dir, kit, "heading") or font_file(FONTS[0], "heading")), 240)
-    primary, light = brand.colors.get("primary", INK), brand.colors.get("secondary", WHITE)
-    light = light if contrast(light, primary) >= 3 else WHITE if contrast(WHITE, primary) >= 3 else INK
-    left, top, right, bottom = font.getbbox(brand.name)
-    for kind, color in (("main", primary if contrast(primary, WHITE) >= 3 else INK), ("dark", light)):
-        picture = Image.new("RGBA", (right - left, bottom - top), (0, 0, 0, 0))
-        ImageDraw.Draw(picture).text((-left, -top), brand.name, font=font, fill=color)
-        _save_png(data_dir, brand.id, kind, picture)
-    icon = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(icon)
-    draw.rounded_rectangle((0, 0, 511, 511), radius=112, fill=primary)
-    draw.text((256, 256), brand.name[0].upper(), font=font.font_variant(size=320), fill=light, anchor="mm")
-    _save_png(data_dir, brand.id, "icon", icon)
+def make_logo(data_dir: Path, brand: Brand, kit: BrandKit, design: logo_art.Design, layout: str = "beside") -> None:
+    """Trzy wersje logo w kolorach marki. Bez znaku zostaje nazwa złożona fontem marki, a na sygnecie jej litera."""
+    font = font_path(data_dir, kit, "heading") or font_file(FONTS[0], "heading")
+    for kind in LOGOS:
+        width = ICON_SIDE if kind == "icon" else MAX_LOGO_SIDE
+        version = logo_art.version(kind, brand.name, font, brand.colors, design, layout, width)
+        _save_png(data_dir, brand.id, kind, version.picture)
+        logo_file(data_dir, brand.id, kind, ".svg").write_text(version.svg, encoding="utf-8")
 
 
 def _save_png(data_dir: Path, brand_id: str, kind: str, picture: Image.Image) -> None:
     picture.thumbnail((MAX_LOGO_SIDE, MAX_LOGO_SIDE))
-    target = folder(data_dir, brand_id)
-    target.mkdir(parents=True, exist_ok=True)
-    picture.save(target / f"logo-{kind}.png")
+    remove_logo(data_dir, brand_id, kind)
+    target = logo_file(data_dir, brand_id, kind)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    picture.save(target)
 
 
 def style_images(data_dir: Path, brand_id: str) -> list[Path]:
@@ -152,9 +171,8 @@ def caption_preview(data_dir: Path, brand: Brand, kit: BrandKit, style_key: str)
 
 
 def remove_logo(data_dir: Path, brand_id: str, kind: str) -> None:
-    path = logo_path(data_dir, brand_id, kind)
-    if path:
-        path.unlink()
+    for suffix in (".png", ".svg"):
+        logo_file(data_dir, brand_id, kind, suffix).unlink(missing_ok=True)
 
 
 def set_fonts(kit: BrandKit, heading: str, body: str) -> None:
@@ -200,7 +218,8 @@ def remove_font(data_dir: Path, kit: BrandKit, role: str) -> None:
 def view(data_dir: Path, brand: Brand, kit: BrandKit) -> dict:
     return {
         "colors": brand.colors,
-        "logos": [{"kind": kind, "label": label, "present": logo_path(data_dir, brand.id, kind) is not None}
+        "logos": [{"kind": kind, "label": label, "present": logo_path(data_dir, brand.id, kind) is not None,
+                   "vector": logo_path(data_dir, brand.id, kind, ".svg") is not None}
                   for kind, label in LOGOS.items()],
         "fonts": [{"role": role, "label": label, "name": getattr(kit, f"{role}_font"),
                    "own_file": bool(getattr(kit, f"{role}_file"))} for role, label in FONT_ROLES.items()],
@@ -233,5 +252,5 @@ def describe(brand: Brand, kit: BrandKit) -> list[str]:
     if fonts:
         lines.append("Fonty: " + ", ".join(fonts) + ".")
     if kit.style_note:
-        lines.append(f"Styl wizualny (obowiązuje w każdej grafice i ujęciu wideo): {kit.style_note}")
+        lines.append(f"Styl wizualny (punkt wyjścia, nie szablon kadru): {kit.style_note}")
     return lines

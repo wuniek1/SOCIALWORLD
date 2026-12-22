@@ -1,6 +1,6 @@
 import type {
-  AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
+  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Recording, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -46,6 +46,9 @@ async function requestBlobUrl(path: string, init: RequestInit): Promise<string> 
   }
   return URL.createObjectURL(await response.blob());
 }
+
+/** Czyje jest logo: marki albo szkicu marki z First Wave. */
+export type LogoOwner = `/api/brands/${string}` | `/api/first-wave/${string}`;
 
 const upload = (file: File): RequestInit => {
   const form = new FormData();
@@ -120,9 +123,9 @@ export const api = {
     request<TeamMember>(`/api/brands/${id}/team/${agent}/reset`, json("POST")),
 
   memory: (id: string) => request<MemoryEntry[]>(`/api/brands/${id}/memory`),
-  addMemory: (id: string, kind: string, text: string) =>
-    request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text })),
-  setMemory: (id: string, entry: number, status: "active" | "off") =>
+  addMemory: (id: string, kind: MemoryEntry["kind"], text: string, reason = "") =>
+    request<MemoryEntry>(`/api/brands/${id}/memory`, json("POST", { kind, text, reason })),
+  setMemory: (id: string, entry: number, status: MemoryEntry["status"]) =>
     request<MemoryEntry>(`/api/brands/${id}/memory/${entry}`, json("PATCH", { status })),
   deleteMemory: (id: string, entry: number) =>
     request<void>(`/api/brands/${id}/memory/${entry}`, json("DELETE")),
@@ -137,6 +140,17 @@ export const api = {
   removeChannels: (id: string, ids: number[]) => request<void>(`/api/brands/${id}/channels/remove`, json("POST", { ids })),
   syncChannel: (id: string, channel: number) =>
     request<Channel>(`/api/brands/${id}/channels/${channel}/sync`, json("POST")),
+  remoteAccounts: (id: string, channel: number) => request<RemoteAccount[]>(`/api/brands/${id}/channels/${channel}/connection`),
+  linkAccount: (id: string, channel: number, account: string) =>
+    request<Channel>(`/api/brands/${id}/channels/${channel}/connection`, json("PUT", { account_id: account })),
+  disconnectAccount: (id: string, channel: number) =>
+    request<Channel>(`/api/brands/${id}/channels/${channel}/connection`, json("DELETE")),
+  startLogin: (id: string, channel: number) =>
+    request<{ id: string; url: string }>(`/api/brands/${id}/channels/${channel}/connection/login`, json("POST")),
+  loginState: (id: string, channel: number, login: string) =>
+    request<LoginState>(`/api/brands/${id}/channels/${channel}/connection/login/${login}`),
+  chooseLoginOption: (id: string, channel: number, login: string, option: string) =>
+    request<LoginState>(`/api/brands/${id}/channels/${channel}/connection/login/${login}`, json("POST", { option_id: option })),
   videos: (id: string, channel: number) => request<VideoRow[]>(`/api/brands/${id}/channels/${channel}/videos`),
 
   discovery: (id: string) => request<DiscoveryProfile>(`/api/brands/${id}/discovery`),
@@ -166,6 +180,14 @@ export const api = {
     request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, upload(file)),
   deleteLogo: (id: string, kind: LogoKind) => request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, json("DELETE")),
   logoUrl: (id: string, kind: LogoKind, version: number) => `/api/brands/${id}/branding/logos/${kind}?v=${version}`,
+  logoProject: (owner: LogoOwner) => request<LogoProject>(`${owner}/logo`),
+  proposeLogos: (owner: LogoOwner, style?: string) => request<LogoProject>(`${owner}/logo`, json("POST", { style })),
+  refineLogo: (owner: LogoOwner, mark: string, note: string) =>
+    request<LogoProject>(`${owner}/logo/refine`, json("POST", { mark, note })),
+  logoPreviewUrl: (owner: LogoOwner, kind: LogoKind | "graphic", choice: LogoChoice) =>
+    `${owner}/logo/preview/${kind}?${new URLSearchParams(choice)}`,
+  applyLogo: (id: string, choice: LogoChoice) => request<Branding>(`/api/brands/${id}/logo`, json("PUT", choice)),
+  logoVectorUrl: (id: string, kind: LogoKind) => `/api/brands/${id}/logo/files/${kind}.svg`,
   uploadFont: (id: string, role: FontRole, file: File) =>
     request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, upload(file)),
   deleteFont: (id: string, role: FontRole) => request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, json("DELETE")),
@@ -212,6 +234,8 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production`, json("POST", data)),
   editProject: (id: string, item: number, content: Draft) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/content`, json("PUT", content)),
+  chooseSubjects: (id: string, item: number, assets: number[]) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/subjects`, json("PUT", { asset_ids: assets })),
   reviseProject: (id: string, item: number, feedback: string) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/revise`, json("POST", { feedback })),
   approveProject: (id: string, item: number) =>
@@ -220,6 +244,8 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images`, json("POST")),
   makeImageAgain: (id: string, item: number, image: number, prompt = "") =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt })),
+  makeOwnImage: (id: string, item: number, image: number, prompt: string, quality: ImageQuality) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt, quality, own: true })),
   reviewVisually: (id: string, item: number, kind: ReviewKind) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/review/${kind}`, json("POST")),
   imageUrl: (id: string, item: number, image: number, version: string) =>
@@ -231,6 +257,10 @@ export const api = {
   videoQuote: (id: string, item: number, reset = "", scene?: number) =>
     request<VideoQuote>(`/api/brands/${id}/production/${item}/video/quote?${new URLSearchParams(
       { reset, ...(scene === undefined ? {} : { scene: String(scene) }) })}`),
+  useRecording: (id: string, item: number, scene: number, recording: Recording) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/video/scenes/${scene}/recording`, json("PUT", recording)),
+  dropRecording: (id: string, item: number, scene: number) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/video/scenes/${scene}/recording`, json("DELETE")),
   frameUrl: (id: string, item: number, scene: number, version: string) =>
     `/api/brands/${id}/production/${item}/video/scenes/${scene}/frame?v=${encodeURIComponent(version)}`,
   videoUrl: (id: string, item: number, version: string, download = false) =>
@@ -292,13 +322,20 @@ export const api = {
     request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/published`, json("POST", { post_url: postUrl })),
   deletePublication: (id: string, publication: number) =>
     request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}`, json("DELETE")),
+  deliveryPreview: (id: string, publication: number) =>
+    request<DeliveryPreview>(`/api/brands/${id}/publishing/${publication}/delivery`),
+  deliver: (id: string, publication: number, consent: DeliveryConsent) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/delivery`, json("POST", consent)),
+  withdrawDelivery: (id: string, publication: number) =>
+    request<PublishingOverview>(`/api/brands/${id}/publishing/${publication}/delivery`, json("DELETE")),
   packageUrl: (id: string, item: number) => `/api/brands/${id}/publishing/package/${item}`,
   publicationResults: (id: string) =>
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/results`),
   saveMetrics: (id: string, publication: number, metrics: PublicationMetrics) =>
     request<{ results: PublicationResult[] }>(`/api/brands/${id}/publishing/${publication}/metrics`, json("PUT", metrics)),
+  proposedInsights: (id: string) => request<{ insights: MemoryEntry[] }>(`/api/brands/${id}/publishing/insights`),
   publicationInsights: (id: string) =>
-    request<{ insights: string[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
+    request<{ insights: MemoryEntry[]; model: string }>(`/api/brands/${id}/publishing/insights`, json("POST")),
   chooseAlternative: (id: string, item: number) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/alternative`, json("POST")),
   recomposeImages: (id: string, item: number) =>

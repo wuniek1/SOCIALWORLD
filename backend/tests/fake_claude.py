@@ -42,10 +42,29 @@ REPORT = {
                "platform": "Instagram"}],
     "next_steps": ["Nagraj 3 rolki z serii porad", "Obserwuj @kawa.mistrz", "Sprawdź wyniki po tygodniu"],
 }
+scores: dict[int, int] = {}  # oceny jurora; znaki spoza listy dostają 80, a 0 to rysunek z błędem
 broken_report = False
 review_passed = False
 quality_passed = True
 video_material = None
+prompt_fixes: list[dict] = []
+IDEAS = {
+    "ideas": [{"idea": f"Pomysł {number}: młynek prowadzi dziennik swoich pomyłek.", "form": "Wpisy z numerem ząbka, bez wniosku.",
+               "truth": "Palarnia sama psuła, zanim nauczyła innych."} for number in range(1, 5)],
+}
+DIRECTION = {
+    "verdicts": [{"number": 1, "message": "Pomyłki przy mieleniu są normalne.", "gives": "ulgę i śmiech"},
+                 {"number": 2, "message": "Trzy błędy.", "invented": "historia klienta"}],
+    "chosen": 1,
+    "idea": "Młynek prowadzi dziennik pomyłek i w ostatnim wpisie milczy, bo wreszcie nie ma się czego czepiać.",
+    "form": "Pięć krótkich wpisów z numerem ząbka, ostatni pusty.",
+    "skeleton": "narzędzie zapisuje pomyłki, a ostatni wpis zostaje pusty",
+    "truth": "Sami palimy i sami psuliśmy.",
+    "voice": "Zrzędliwy młynek: „Ząbek 14. Znowu piasek”.",
+    "look": "Skan zeszytu warsztatowego, granat i bursztyn, bez zdjęć kawy.",
+    "details": ["młynek z pękniętą pokrywką"], "avoid": "Rady dla początkujących na końcu.",
+}
+WAYS = {"ways": ["Głos zabierają u nich narzędzia, nie barista.", "Pomyłki pokazują z numerem partii."]}
 requests: list[dict] = []
 CACHE = {"read": 0}  # tokeny z pamięci podręcznej w odpowiedziach atrapy
 
@@ -90,6 +109,22 @@ def direction(number: int) -> dict:
             "style_note": "Poranne światło z okna, zbliżenia dłoni, bez stockowych uśmiechów."}
 
 
+CUP = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/>
+<path fill="#1F3A2E" d="M10 30h60v20a30 30 0 0 1-60 0z"/><circle cx="80" cy="45" r="12" fill="#E0A84B"/></svg>"""
+LETTERS = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000"><path fill="#1F3A2E" d="M0 -700h200v700h-200z"/>
+<circle cx="350" cy="-350" r="150" fill="#E0A84B"/></svg>"""
+MARKS = {"promise": "Dobra kawa w domu bez żargonu i bez drogiego sprzętu.", "rejected": ["filiżanka", "ziarno"],
+         "drawn": [{"kind": "wordmark", "title": "Znak 1", "idea": "K otwiera drzwi.", "svg": CUP, "letters": LETTERS, "hidden": [1]},
+                   {"kind": "monogram", "title": "Znak 2", "idea": "K jak kubek.", "svg": CUP, "upper": True, "tracking": 80},
+                   {"kind": "symbol", "title": "Znak 3", "idea": "Kubek i słońce.", "svg": CUP}],
+         "painted": [{"kind": kind, "title": f"Postać {kind}", "idea": "Ptak z ziarnem.", "prompt": "A bird holding a coffee bean"}
+                     for kind in ("wordmark", "emblem", "symbol")]}
+BRIEF = {"character": ["ciepła, ale bez ckliwości", "ekspercka, ale bez żargonu"], "problems": ["kwaśna kawa", "za dużo sprzętu"],
+         "rejected": ["filiżanka: ma ją każdy"],
+         "painted": [{"kind": kind, "title": title, "idea": "Dudek z ziarnem.", "prompt": f"A {title} hoopoe with a raised crest"}
+                     for kind, title in (("symbol", "Dudek"), ("symbol", "Skrzydło"), ("emblem", "Gniazdo"), ("monogram", "Litera K"))]}
+
+
 PLAN_DATE = "2099-01-02T18:00"
 TOPICS = {
     "market_summary": "Rynek kawy speciality rośnie, a w sieci dominują krótkie porady i świąteczne prezenty.",
@@ -126,6 +161,14 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_sposob_opowiadania":
+            report = WAYS
+        elif tool == "zapisz_pomysly":
+            report = IDEAS
+        elif tool == "zapisz_kierunek":
+            report = DIRECTION
+        elif tool == "zapisz_poprawki_promptow":
+            report = {"fixes": prompt_fixes}
         elif tool == "zapisz_dopasowanie":
             report = {"score": "82%", "reason": "Ton i odbiorcy zbliżeni do marki.", "segment_ids": ["1", 99],
                       "ideas": ["Wspólna rolka o porannej kawie", "Recenzja młynka"]}
@@ -146,13 +189,26 @@ def handler(request: httpx.Request) -> httpx.Response:
             report = {"names": [{"name": name, "why": "Krótko i konkretnie."} for name in ("Zaparz", "Ziarnik", "Kubek", "Cicha Para")]}
         elif tool == "zapisz_zaloge":
             report = CREW
+        elif tool == "zapisz_znaki":
+            report = MARKS
+        elif tool == "zapisz_brief":
+            report = BRIEF
+        elif tool == "ocen_znaki":
+            count = sum(part["type"] == "image" for part in body["messages"][0]["content"])
+            report = {"verdicts": [{"number": n, **dict.fromkeys(("brand", "original", "mature", "craft", "small"), scores.get(n, 80)),
+                                    "unusable": scores.get(n) == 0, "reason": f"Uwaga {n}."} for n in range(1, count + 1)]}
+            report["verdicts"][1]["svg"] = CUP.replace("circle", "ellipse").replace('r="12"', 'rx="9" ry="14"')
+        elif tool == "zapisz_znak":
+            report = {"svg": CUP.replace('r="12"', 'r="6"'), "letters": LETTERS.replace('r="150"', 'r="90"')}
         elif tool == "zapisz_plan":
             report = {"title": "Pierwsza kawa z młynka ręcznego", "brief": "Pokaż krok po kroku mielenie i parzenie.",
                       "format": "short_video", "platform": "myspace", "segment": "nie ma takiego",
                       "publish_at": PLAN_DATE}
         elif tool == "zapisz_wnioski":
-            report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta."},
-                                   {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie."}]}
+            report = {"insights": [{"text": "Karuzele z liczbą w haku mają 3 razy więcej wyświetleń niż mediana konta.",
+                                    "supports": [1, 2, 3, 99]},
+                                   {"text": "TikTok daje mniej zasięgu niż Instagram przy tym samym temacie.",
+                                    "supports": [1], "against": [2], "replaces": 1}]}
         elif tool == "zapisz_uwagi":
             report = {"notes": ["Hak jest za długi: skróć do 6 słów.", "CTA na końcu jest za słabe."]}
         elif tool == "zapisz_styl_marki":
@@ -160,11 +216,13 @@ def handler(request: httpx.Request) -> httpx.Response:
                       "tuning": {"text_scale": 2.5, "caption_case": "upper", "shade": "mocno"},
                       "reason": "Marka mówi odważnie do młodych miłośników kawy, więc mocne nagłówki i szybkie tempo."}
         elif tool == "zapisz_plan_wideo":
-            report = {"shots": [{"visual": "Close-up of sour espresso face, warm light", "material_id": None},
+            report = {"style": "35mm photograph, low side window light, deep green and amber, fine grain",
+                      "shots": [{"visual": "Close-up of sour espresso face, warm light", "motion": "He winces. Slow push-in.",
+                                 "material_id": None},
                                 {"visual": "Grinder and espresso machine, slow dolly", "material_id": video_material}],
                       "music": "Warm lo-fi beat, soft piano, 85 bpm"}
         elif tool == "zapisz_obrazy":
-            report = {"images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
+            report = {"style": "35mm photograph, low side window light, fine grain", "images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
         elif tool == "zapisz_ocene" and "„Kontrola jakości”" in system_text(body):
             report = ({"passed": True, "score": 88, "summary": "Bez ryzyk.", "issues": []} if quality_passed
                       else {"passed": False, "score": 60, "summary": "Brak oznaczenia.",

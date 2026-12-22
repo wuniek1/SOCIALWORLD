@@ -80,6 +80,17 @@ def test_same_answers_reuse_research_and_changed_ones_do_not(client, draft):
     assert searches() == 2
 
 
+def test_crew_is_set_up_with_what_the_owner_said(connect):
+    client = connect("anthropic")
+    created = client.post(URL, json={**BRIEF, "edge": "Proporcje na każdej paczce"}).json()
+    assert "Słabość:" in fake_claude.requests[-1]["messages"][0]["content"]
+    draft = client.get(f"{URL}/{created['id']}").json()
+    client.put(f"{URL}/{draft['id']}/choice", json={"choice": choice_of(draft)})
+    client.post(f"{URL}/{draft['id']}/crew", json=choice_of(draft))
+    prompt = fake_claude.requests[-1]["messages"][0]["content"]
+    assert "Co wyróżnia: Proporcje na każdej paczce" in prompt and "Charakter: Bliska, Odważna" in prompt
+
+
 def _usage(client, draft_id):
     with Session(client.app.state.engine) as session:
         return session.get(BrandDraft, draft_id).usage
@@ -123,11 +134,11 @@ def test_approved_choice_becomes_a_complete_brand(client, draft):
 def test_brand_can_start_without_crew_proposal_but_not_with_a_taken_name(client, draft, brand):
     taken = client.post(f"{URL}/{draft['id']}/create", json={"choice": choice_of(draft, brand["name"])})
     assert taken.status_code == 409 and "Zmień nazwę" in taken.json()["detail"]
-    created = client.post(f"{URL}/{draft['id']}/create", json={"choice": choice_of(draft, wordmark=False)}).json()
+    created = client.post(f"{URL}/{draft['id']}/create", json={"choice": choice_of(draft)}).json()
     team = client.get(f"/api/brands/{created['brand_id']}/team").json()
     assert team and all(member["instructions"] is None for member in team)
     logos = client.get(f"/api/brands/{created['brand_id']}/branding").json()["logos"]
-    assert not any(logo["present"] for logo in logos)
+    assert all(logo["present"] for logo in logos)  # bez znaku logo to sama nazwa
 
 
 def test_own_name_is_kept_and_not_replaced(connect):

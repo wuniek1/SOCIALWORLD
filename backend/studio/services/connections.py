@@ -30,8 +30,13 @@ def _request(provider: str, secret: str) -> httpx.Request:
                              headers={"Authorization": f"Key {secret}"})
     if provider == "elevenlabs":
         return httpx.Request("GET", "https://api.elevenlabs.io/v1/voices", headers={"xi-api-key": secret})
+    if provider == "recraft":
+        return httpx.Request("GET", "https://external.api.recraft.ai/v1/users/me", headers={"Authorization": f"Bearer {secret}"})
     if provider == "apify":
         return httpx.Request("GET", "https://api.apify.com/v2/users/me",
+                             headers={"Authorization": f"Bearer {secret}"})
+    if provider == "zernio":
+        return httpx.Request("GET", "https://api.zernio.com/v2/profiles", params={"limit": 1},
                              headers={"Authorization": f"Bearer {secret}"})
     raise ValueError(f"Brak testu dla: {provider}")
 

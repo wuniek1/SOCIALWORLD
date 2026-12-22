@@ -89,6 +89,14 @@ def route(request: httpx.Request) -> httpx.Response:
         from tests import fake_media
 
         return fake_media.elevenlabs(request)
+    if request.url.host in {"api.zernio.com", "zernio-media.r2.cloudflarestorage.com"}:
+        from tests import fake_zernio
+
+        return fake_zernio.handler(request)
+    if request.url.host == "external.api.recraft.ai":
+        from tests import fake_media
+
+        return fake_media.recraft(request)
     if request.url.host == "api.openai.com":
         from tests import fake_openai
 

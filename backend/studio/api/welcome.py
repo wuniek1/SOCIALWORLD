@@ -2,14 +2,15 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from studio.api.deps import SessionDep
 from studio.models import Brand, ProductionItem, Profile, Publication
+from studio.services.branding import emblem
 from studio.services.overview import brand_overview, week_start
-from studio.services.publishing import place
+from studio.services.results import place
 
 router = APIRouter(prefix="/api", tags=["welcome"])
 LIMIT = 6
@@ -38,7 +39,7 @@ def save_profile(data: ProfileIn, session: SessionDep) -> dict:
 
 
 @router.get("/welcome")
-def welcome(session: SessionDep) -> dict:
+def welcome(session: SessionDep, request: Request) -> dict:
     """Decyzje i najbliższe publikacje ze wszystkich marek oraz stan fali każdej marki."""
     moment = datetime.now().astimezone()
     brands, waiting = [], []
@@ -46,6 +47,7 @@ def welcome(session: SessionDep) -> dict:
         data = brand_overview(session, brand, week_start(moment.date()), moment)
         mark = {"brand_id": brand.id, "brand": brand.name}
         brands.append({"id": brand.id, "name": brand.name, "niche": brand.niche, "color": brand.colors.get("primary", ""),
+                       "logo": emblem(request.app.state.settings.data_dir, brand.id),
                        "wave": [{"name": step["name"], "state": step["state"]} for step in data["wave"]],
                        "waiting": len(data["waiting"]), "running": len(data["running"])})
         waiting += [{**mark, **entry} for entry in data["waiting"]]

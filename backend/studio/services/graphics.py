@@ -16,8 +16,21 @@ from sqlmodel import Session, col, select
 from studio.catalog.design import Tuning, uppercase
 from studio.catalog.fonts import FOLDER as FONT_FOLDER
 from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
+from studio.catalog.prompt_examples import PICTURE
 from studio.models import Brand, ProductionImage, ProductionItem, ProductionSettings, now
-from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage
+from studio.services import (
+    branding,
+    costs,
+    diagnostics,
+    direction,
+    llm,
+    motion,
+    notifications,
+    prompt_check,
+    subjects,
+    usage,
+    visual_prompts,
+)
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.colors import luminance, rgb
 from studio.services.credentials import connected_secret
@@ -43,10 +56,11 @@ class Card:
 
 
 class Visual(Tolerant):
-    visual: str = Field(max_length=900)
+    visual: str = Field(max_length=1200)
 
 
 class ArtForm(Tolerant):
+    style: str = Field(min_length=20, max_length=600)
     images: list[Visual] = Field(min_length=1, max_length=MAX_IMAGES)
 
 
@@ -144,7 +158,7 @@ def _cover(background: Image.Image, size: tuple[int, int]) -> Image.Image:
     return resized.crop((left, top, left + width, top + height))
 
 
-def _logo(logos: dict[str, Path | None], dark_panel: bool, box: tuple[int, int]) -> Image.Image | None:
+def _logo(logos: dict[str, Path | io.BytesIO | None], dark_panel: bool, box: tuple[int, int]) -> Image.Image | None:
     path = (logos.get("dark") if dark_panel else None) or logos.get("main")
     if not path:
         return None
@@ -381,10 +395,14 @@ def remove_all(session: Session, data_dir: Path, item: ProductionItem) -> None:
 # --- generowanie ---------------------------------------------------------------------------------------------
 
 
-def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: str = DEFAULT_LAYOUT) -> str:
+def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: str = DEFAULT_LAYOUT,
+               style: str = "", keep: str = "") -> str:
+    """style: styl obrazów, które projekt już ma. Nowe obrazy mają do nich pasować.
+    keep: opis zdjęć do zachowania."""
     colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items())
     slides = "\n".join(f"{i}. {card.headline} – {card.body}".strip(" –") or f"{i}. (zdjęcie bez tekstu)"
                        for i, card in enumerate(cards, 1))
+    same = f" Seria ma już styl, przepisz go bez zmian: {style}" if style else ""
     return f"""Przygotuj opisy obrazów do wygenerowania, po jednym na każdą grafikę ({len(cards)}), po angielsku.
 Materiał: {item.title}. Hak: {item.content.get('hook', '')}
 Teksty grafik (nakłada je Studio, NIE umieszczaj ich na obrazie):
@@ -392,17 +410,30 @@ Teksty grafik (nakłada je Studio, NIE umieszczaj ich na obrazie):
 Wskazówki realizacyjne: {item.content.get('notes', '')}
 Kolory marki: {colors or 'brak'}.
 
-Zasady dla każdego opisu (visual):
-- fotograficzna albo ilustracyjna scena pasująca do tekstu danej grafiki, w stylu spójnym dla całej serii;
-- żadnych napisów, liter, cyfr, logo ani znaków wodnych na obrazie;
-- {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area};
-- kolorystyka zgodna z kolorami marki; bez rozpoznawalnych osób publicznych i bez twarzy dzieci."""
+{direction.text(item)}
+
+style: wspólny styl serii po angielsku, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
+i poziom wykończenia. Do 50 słów. Kolory marki niesie już warstwa z tekstem i logo, więc nie
+muszą być w kadrze.{same}
+
+{keep}
+
+visual, po jednym na grafikę, po angielsku. Tylko to, co widać, bez powtarzania stylu. Długość i kolejność wynikają z pomysłu:
+pusty kadr wystarczy opisać dwoma zdaniami, a gęsty wymaga 150 słów. Zacznij od tego, co w obrazie najważniejsze, i opisz to
+tak, żeby dwóch ilustratorów narysowało to samo: rodzaj, materiał, liczba, skala, układ i skąd patrzymy. Resztę dodaj tylko
+wtedy, gdy zmienia obraz. Bez cudzych logo.
+Studio położy na obrazie tekst, więc: {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area}.
+Pierwszy obraz zatrzymuje przewijanie. Kolejne prowadzą pomysł: mogą się zmieniać co slajd albo celowo powtarzać ten sam kadr
+z jedną różnicą. Obraz dopowiada tekst zamiast go ilustrować słowo w słowo. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
+
+{PICTURE}"""
 
 
 def start(context: JobContext, item_id: int, only_missing: bool, image_id: int | None = None,
-          prompt: str = "") -> None:
+          prompt: str = "", own: bool = False, quality: str = "medium") -> None:
     """Grafiki w tle: wszystkie brakujące albo jedna wskazana do ponownego wygenerowania; prompt to gotowy opis
-    tła (np. z oceny wizualnej) zamiast nowego opisu od Grafika."""
+    tła (np. z oceny wizualnej) zamiast nowego opisu od Grafika. own: opis człowieka, do którego nie dopisujemy
+    stylu serii."""
     with Session(context.engine) as session:
         if connected_secret(session, context.box, "openai") is None:
             raise JobError("Podłącz OpenAI w Integracjach, żeby generować obrazy.")
@@ -431,10 +462,10 @@ def start(context: JobContext, item_id: int, only_missing: bool, image_id: int |
             session.add(image)
         session.commit()
         ids = [image.id for image in targets]
-    launch(context, _generate, item_id, ids, prompt)
+    launch(context, _generate, item_id, ids, prompt, own, quality)
 
 
-def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: str = "") -> None:
+def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: str, own: bool, quality: str) -> None:
     with Session(context.engine) as session, context.http() as http:
         item = session.get(ProductionItem, item_id)
         brand = session.get(Brand, item.brand_id)
@@ -443,11 +474,12 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         failed = 0
         try:
+            style = _series_style(session, item_id, skip=[] if prompt else image_ids)
             if prompt:
-                visuals = [prompt] * len(cards)
+                visuals = [prompt if own else visual_prompts.in_style(prompt, style)] * len(cards)
             else:
                 designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
-                visuals = _art_direction(session, brand, item, cards, designer)
+                visuals = _art_direction(session, context.data_dir, brand, item, cards, designer, style)
         except AIError as error:
             for image in images:
                 image.status, image.error = "failed", str(error)
@@ -459,7 +491,9 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
             return
         painter = OpenAIClient(connected_secret(session, context.box, "openai"), http)
         assets = _brand_assets(session, context.data_dir, brand)
-        references = branding.style_references(context.data_dir, brand.id)
+        style_images = branding.style_references(context.data_dir, brand.id)
+        kept = subjects.photos(context.data_dir, subjects.chosen(session, item), subjects.GENERATOR_SIDE)
+        calm_area = LAYOUTS[assets.layout if assets.layout in LAYOUTS else DEFAULT_LAYOUT].calm_area
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
         size = target_size(item.format, item.platform)
@@ -467,15 +501,20 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
             image.prompt = visuals[image.index] if image.index < len(visuals) else visuals[-1]
             try:
                 costs.ensure_budget(session, brand.id)
-                background, completion = painter.image(image.prompt, "1536x1024" if size[0] > size[1] else "1024x1536",
-                                                       references=references)
+                card = cards[image.index]
+                background, completion = painter.image(
+                    visual_prompts.image(image.prompt, size, calm_area if card.headline or card.body else "",
+                                         faithful=bool(kept)),
+                    "1536x1024" if size[0] > size[1] else "1024x1536", quality,
+                    references=visual_prompts.References(
+                        kept, _same_shoot(session, base, image) if kept else [], style_images))
                 usage.record(session, brand.id, "graphic_designer", "production_image", completion)
                 _remove(base, image)
                 stamp = now().strftime("%Y%m%d%H%M%S")
                 image.background = f"tlo-{image.index + 1}-{stamp}.png"
                 image.image = f"grafika-{image.index + 1}-{stamp}.png"
                 (base / image.background).write_bytes(background)
-                (base / image.image).write_bytes(_compose(background, size, cards[image.index], brand, assets))
+                (base / image.image).write_bytes(_compose(background, size, card, brand, assets))
                 image.status, image.error = "done", ""
             except (AIError, costs.BudgetExceeded) as error:
                 if isinstance(error, AIError) and error.diagnostics:
@@ -491,19 +530,40 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
         session.commit()
 
 
-def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: list[Card],
-                   designer: Brain) -> list[str]:
+def _series_style(session: Session, item_id: int, skip: list[int]) -> str:
+    """Styl gotowych obrazów projektu, żeby nowy pasował do reszty. skip: obrazy, które powstają od nowa."""
+    done = (image for image in images_of(session, item_id) if image.background and image.id not in skip)
+    return next((style for image in done if (style := visual_prompts.split(image.prompt)[1])), "")
+
+
+def _same_shoot(session: Session, base: Path, image: ProductionImage) -> list[bytes]:
+    """Gotowy obraz z tej samej serii: przy zdjęciach do zachowania kolejne kadry powstają w tym samym miejscu i świetle."""
+    done = (other for other in images_of(session, image.item_id) if other.id != image.id and other.status == "done")
+    return [(base / other.background).read_bytes() for other in done][:1]
+
+
+def _art_direction(session: Session, data_dir: Path, brand: Brand, item: ProductionItem, cards: list[Card],
+                   designer: Brain, style: str) -> list[str]:
+    direction.of(session, brand, item, "graphic_designer", designer)
     system = system_prompt(session, brand, "graphic_designer")
+    kept = subjects.chosen(session, item)
+    keep = subjects.brief(kept)
     try:
         layout = branding.kit_of(session, brand.id).graphic_layout
-        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout), "zapisz_obrazy",
+        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout, style, keep), "zapisz_obrazy",
                                              "Zapisuje opisy obrazów do wygenerowania.", ART_SCHEMA,
-                                             ArtForm.model_validate)
+                                             ArtForm.model_validate,
+                                             images=subjects.photos(data_dir, kept, subjects.READER_SIDE))
     except StructuredError as error:
         usage.record(session, brand.id, "graphic_designer", "production_art", error.completion)
         raise
     usage.record(session, brand.id, "graphic_designer", "production_art", completion)
-    return [visual.visual for visual in form.images]
+    series = style or form.style
+    shots = [prompt_check.Shot(visual.visual) for visual in form.images[:len(cards)]]
+    space = LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area
+    shots = prompt_check.improve(session, brand, "graphic_designer", designer, f"{direction.text(item)}\n\n{keep}", series, shots,
+                                 [card.headline for card in cards[:len(shots)]], space)
+    return [visual_prompts.described(shot.visual, series) for shot in shots]
 
 
 PREVIEW_CARD = Card("3 błędy, przez które espresso jest kwaśne", "Za grubo zmielona kawa, za zimna woda i za krótki "
@@ -517,9 +577,10 @@ def layout_preview(session: Session, data_dir: Path, brand: Brand, layout: str) 
     return _sample(brand, _brand_assets(session, data_dir, brand), PREVIEW_CARD, (150, 120, 95))
 
 
-def style_preview(brand: Brand, fonts: dict[str, Path | None], layout: str, headline: str) -> bytes:
+def style_preview(brand: Brand, fonts: dict[str, Path | None], layout: str, headline: str,
+                  logos: dict[str, Path | io.BytesIO] | None = None) -> bytes:
     """Podgląd stylu, zanim marka powstanie: prawdziwy układ, fonty i kolory na tle w kolorze marki."""
-    assets = Assets(fonts, {}, layout, DEFAULT_TUNING)
+    assets = Assets(fonts, logos or {}, layout, DEFAULT_TUNING)
     tint = "secondary" if layout == "statement" else "accent"  # „Hasło” barwi cały obraz: akcent zmieniłby kolor marki
     return _sample(brand, assets, Card(headline, ""), rgb(brand.colors[tint]))
 
@@ -539,12 +600,13 @@ def _sample(brand: Brand, assets: Assets, card: Card, tint: tuple[int, int, int]
 # --- animacja ------------------------------------------------------------------------------------------------
 
 
-LIVE_PROMPT = ("Subtle, slow, natural motion of this exact scene: {visual}. Static camera, keep composition, "
-               "no new objects, no text, no logos.")
+LIVE_PROMPT = ("Subtle, slow, natural motion of this exact scene: {visual} Only light, air, fabric, steam or water move, "
+               "in a gentle loop. Locked-off static camera. Keep the composition, subject, light and colors of the first "
+               "frame. No new objects, no text, no logos.")
 
 
 def _live_body(image: ProductionImage, frame_url: str) -> dict:
-    return {"image_url": frame_url, "prompt": LIVE_PROMPT.format(visual=image.prompt or "the scene"),
+    return {"image_url": frame_url, "prompt": LIVE_PROMPT.format(visual=visual_prompts.split(image.prompt)[0] or "the scene."),
             "duration": motion.LIVE_SECONDS, "sound": "off"}
 
 
