@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { STEP_PATHS, nameOf, useCatalog } from "../catalog";
 import type { Brand, BrandOverview, StepKey, SterPlan } from "../types";
+import { Icon } from "./Icon";
 import { Button, ErrorNotice, IconButton } from "./ui";
 
 type Command = { group: string; label: string; hint?: string; to: string; plan?: boolean };
@@ -241,7 +242,7 @@ function SterDialog({ brand, overview, onClose }: { brand?: Brand; overview?: Br
                   <li key={`${item.group}-${item.label}-${item.to}`} id={`ster-${index}`} role="option"
                     aria-selected={index === active} onMouseEnter={() => setActive(index)} onClick={() => choose(item)}>
                     <span className="ster-group">{item.group}</span>
-                    <strong>{item.label}</strong>
+                    <strong className="clamp-1">{item.label}</strong>
                     {item.hint && <span className="ster-hint">{item.hint}</span>}
                   </li>
                 ))}
@@ -282,10 +283,13 @@ export function Ster({ brand, overview }: { brand?: Brand; overview?: BrandOverv
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const prompt = brand ? "co dziś robimy?" : "przejdź do…";
+
   return (
     <>
-      <button type="button" className="ster-open" onClick={() => setOpen(true)} aria-haspopup="dialog">
-        Ster<span>{brand ? "co dziś robimy?" : "przejdź do…"}</span><kbd>Ctrl K</kbd>
+      <button type="button" className="ster-open" title="Ster (Ctrl K)" aria-label={`Ster: ${prompt}`} aria-haspopup="dialog"
+        onClick={() => setOpen(true)}>
+        <Icon name="helm" /><span>{prompt}</span><kbd>Ctrl K</kbd>
       </button>
       {open && <SterDialog brand={brand} overview={overview} onClose={() => setOpen(false)} />}
     </>

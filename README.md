@@ -1,4 +1,4 @@
-# DËNËGA 0.37.4
+# DËNËGA 0.37.5
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,12 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.37.4
+## Co działa w 0.37.5
+
+- Przycisk Steru ma ikonę koła sterowego zamiast napisu. Nazwa i skrót są w podpowiedzi.
+- Harbor: nazwa segmentu ma całą szerokość kafelka. Długie treści nie rozciągają listy w Sterze ani powiadomień.
+
+## Co działało w 0.37.4
 
 - Ster: przechodzenie po liście ekranów i zadań strzałkami albo myszą nie gasi już ekranu.
 
