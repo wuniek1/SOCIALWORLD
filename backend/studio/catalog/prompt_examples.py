@@ -12,18 +12,13 @@ w jeden sposób. Nie bierz z nich motywu, stylu, długości ani układu:
   grid, slice by slice browner towards the bottom right. Matte off-white ground, hairline shadows, 2D print feel.”
 - „Extreme wide shot. A salt flat, white to the edge. In the lower third, tiny, a man in a mustard raincoat pulls a grand piano
   on a sled; the track behind him is perfectly straight and very long.”
-- „Child's felt-tip drawing on squared paper, scanned: a dentist drawn far too large, with eleven arms, each holding a
-  different toothbrush. Heavy marker bleed, one arm crossed out and redrawn.”
-- „Black. Only a horizontal 2 mm line of light where a workshop door does not quite touch the floor, and dust moving
-  through it.”"""
+- „Straight-on view of a small-town pharmacy counter at noon, flat overcast daylight. Three wooden drawer fronts with brass
+  label holders, a folded prescription, a glass of water. Ordinary, slightly crowded, nothing arranged.”
+- „Five members of an amateur choir seen from behind the conductor, mouths open on the same vowel, sheet music at different
+  heights. School gym, fluorescent tubes, 28 mm, everything in focus.”
+Zwykły temat pokazany wprost jest w porządku. O jakości decydują wtedy nazwane dokładnie szczegóły i światło, które
+naprawdę mogłoby tam być."""
 
 MOTION = """Ruch też wynika z pomysłu: „Nothing moves for the whole shot except the cabin light, which goes out.” /
 „The slices turn brown one after another, left to right, in an even mechanical rhythm. Static.” / „He keeps pulling and does
 not get any closer. Slow aerial pull-back.” """
-
-WRITING = """Tekst nie musi mieć haczyka, wyjaśnienia i puenty. Tak różne bywają formy (inne marki, nie bierz ich):
-- ogłoszenie: „Oddam wiertarkę. Działa. Po prostu szwagier wreszcie przestał pytać, czy ma pożyczyć.”
-- spis: „W środku: 214 śrub, 3 sprężyny, jeden błąd z 1987 roku, którego nikt nie chce naprawić, bo dzięki niemu gra.”
-- rozmowa: „– Ile to potrwa? – A ile ma wytrzymać?”
-- instrukcja: „Krok 1. Nic nie rób przez dwa dni. Krok 2 jest trudniejszy.”
-- jedno zdanie i nic więcej: „Zamknięte, bo dojrzewa.”"""

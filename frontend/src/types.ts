@@ -128,8 +128,9 @@ export type TeamMember = {
 
 export type MemoryEntry = {
   id: number;
-  kind: "rule" | "example" | "insight" | "way";
+  kind: "rule" | "example" | "insight" | "way" | "liked" | "disliked";
   text: string;
+  reason: string | null;
   source: string;
   status: "active" | "off" | "proposed" | "rejected";
   evidence: number | null;

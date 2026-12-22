@@ -18,7 +18,7 @@ export function SubjectPhotos({ brandId, chosen, onChoose }: {
           <h3>Zdjęcia do zachowania</h3>
           <Hint>
             <p>Produkt, osoba albo miejsce, które mają wyglądać jak naprawdę. Agent i generator zobaczą te zdjęcia, a scenę
-              i światło zbudują od nowa. Wystarczy sam trudny detal, na przykład felga.</p>
+              i światło zbudują od nowa. Wystarczy sam trudny detal, na przykład wzór albo zapięcie.</p>
             <p>Zdjęcia trafią do Claude i OpenAI, a gotowe kadry rolki także do Higgsfield. Osoba na zdjęciu powinna
               zgodzić się na użycie wizerunku.</p>
           </Hint>

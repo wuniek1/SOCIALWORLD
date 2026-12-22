@@ -1,12 +1,12 @@
 """Składanie instrukcji dla agenta: rola, standard pracy, Brand DNA, ludzie marki, pamięć marki i włączone skille."""
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from studio.catalog.agents import ADVISORS, AGENTS_BY_KEY, OWN_TASKS, Agent
 from studio.catalog.process import LANGUAGES, TONES
 from studio.catalog.standards import OWN_STANDARDS, STANDARDS
 from studio.models import Brand, MemoryEntry, TeamMember
-from studio.services import branding, people, skills
+from studio.services import branding, people, samples, skills
 
 SOLID_EVIDENCE = 3  # od tylu publikacji wniosek z wyników przestaje być przypuszczeniem
 NAMES = {option.key: option.name for option in (*LANGUAGES, *TONES)}
@@ -61,7 +61,8 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
     known = skills.by_key(session, brand.id)
     chosen = [known[key] for key in (member.skills if member else agent.skills) if key in known]
     memory = session.exec(select(MemoryEntry).where(
-        MemoryEntry.brand_id == brand.id, MemoryEntry.status == "active")).all()
+        MemoryEntry.brand_id == brand.id, MemoryEntry.status == "active",
+        col(MemoryEntry.kind).not_in(samples.KINDS))).all()  # wzorce tekstów dostaje tylko ten, kto pisze i ocenia teksty
     hints = [_hint(entry) for entry in memory if _is_hint(entry)]
     rules = [entry.text for entry in memory if not _is_hint(entry)]
 

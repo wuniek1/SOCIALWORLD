@@ -7,7 +7,7 @@ from sqlmodel import Session
 from studio.catalog.agents import ADVISORS, AGENTS, AGENTS_BY_KEY, OWN_TASKS
 from studio.catalog.standards import OWN_STANDARDS, REVIEW, STANDARDS, WRITING
 from studio.models import AudienceSegment, Brand, MemoryEntry, ProductionItem, TeamMember, Topic, TopicRun
-from studio.services import direction, prompt_check, visual_prompts
+from studio.services import direction, prompt_check, samples, visual_prompts
 from studio.services.production import draft_prompt
 from studio.services.prompts import member_of, system_prompt
 from tests import fake_claude, fake_openai
@@ -128,9 +128,9 @@ def test_check_covers_motion_only_for_video():
 
 def test_rejected_idea_cannot_be_chosen():
     form = {**fake_claude.DIRECTION, "chosen": 2}
-    with pytest.raises(ValidationError, match="odrzucony"):
+    with pytest.raises(ValidationError, match="zmyślony"):
         direction.Direction.model_validate(form)
-    assert direction.Direction.model_validate({**form, "chosen": 0}).idea  # nowy pomysł, gdy żaden nie przetrwał
+    assert direction.Direction.model_validate({**form, "chosen": 0}).idea  # nowy pomysł, gdy żaden nie przeszedł
 
 
 def test_brand_way_of_telling_is_found_once_and_owner_can_switch_it_off(carousel, brand):
@@ -183,3 +183,47 @@ def test_photographer_note_reaches_the_graphic_designer(client, brand):
         session.add(member)
         session.commit()
         assert "żabiej" not in system_prompt(session, stored, "graphic_designer")
+
+
+def test_simple_idea_survives_and_repeating_one_loses_only_to_an_equally_good_one():
+    simple = {"number": 1, "message": "Najpierw podlej, potem przesadź.", "gives": "wie, od czego zacząć", "repeats": True}
+    other = {**simple, "number": 2, "repeats": False}
+    form = {**fake_claude.DIRECTION, "chosen": 1}
+    assert direction.Direction.model_validate({**form, "verdicts": [simple, {**other, "message": ""}]}).chosen == 1
+    with pytest.raises(ValidationError, match="powtarza"):
+        direction.Direction.model_validate({**form, "verdicts": [simple, other]})
+
+
+def test_owner_samples_teach_writers_but_are_not_brand_rules(carousel, brand):
+    client, item = carousel()
+    memory = f"/api/brands/{brand['id']}/memory"
+    client.post(memory, json={"kind": "liked", "text": "Zamknięte do piątku. Mama ma urodziny.", "reason": "Po ludzku."})
+    disliked = client.post(memory, json={"kind": "disliked", "text": "Kawa to podróż."}).json()
+    client.put(f"{item}/content", json={**fake_claude.DRAFT, "caption": "Mielimy grubiej, bo tak wychodzi."})
+    client.post(f"{item}/approve")
+    fake_claude.requests.clear()
+    carousel("Drugi temat")
+    for tool in ("zapisz_pomysly", "zapisz_szkic"):
+        prompt = sent(tool)[-1]
+        assert "Mama ma urodziny.” Powód: Po ludzku." in prompt and "Mielimy grubiej" in prompt, tool
+    assert sum("Kawa to podróż" in prompt for prompt in sent("zapisz_ocene")) == 1  # tylko Strażnik marki ocenia język
+    client.patch(f"{memory}/{disliked['id']}", json={"status": "off"})
+    with Session(client.app.state.engine) as session:
+        assert "Mama ma urodziny" not in system_prompt(session, session.get(Brand, brand["id"]), "copywriter")
+        assert "Kawa to podróż" not in samples.text(session, brand["id"])
+
+
+MOTIFS = ("mercedes", "samoch", "felg", "wheel", " car ", "golden hour", "złota godzina", "złotej godzin", "low sun", "85mm", "85 mm", "kaizen", "wymówk")
+
+
+@pytest.mark.parametrize("niche", ["Gabinet logopedyczny dla dzieci", "Biuro rachunkowe dla rolników",
+                                   "Pracownia ceramiki", "Wspinaczka na sztucznej ściance"])
+def test_no_favourite_example_leaks_into_other_brands(carousel, client, brand, brand_payload, niche):
+    """Ulubione materiały właściciela Studia uczą zasad. Ich motywy nie mogą trafiać do poleceń innych marek."""
+    client.put(f"/api/brands/{brand['id']}", json={**brand_payload, "niche": niche})
+    connected, item = carousel()
+    connected.post(f"{item}/images")
+    prompts = "\n".join(str(request) for request in fake_claude.requests).lower()
+    prompts += "\n".join(call["prompt"] for call in fake_openai.image_calls).lower()
+    assert niche.lower() in prompts
+    assert [motif for motif in MOTIFS if motif in prompts] == []

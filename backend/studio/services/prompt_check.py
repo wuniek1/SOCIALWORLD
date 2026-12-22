@@ -70,10 +70,10 @@ Miejsce na tekst: {space}
 {listing}
 
 Prompt jest słaby, gdy choć jedna odpowiedź brzmi „nie”:
-1. Pomysł: czy ten obraz wykonuje pomysł, czy tylko pokazuje temat? Typowe zbliżenie przedmiotu albo osoba w ładnym świetle,
-   których pomysł nie wymaga, to powrót do schematu.
+1. Pomysł: czy ten obraz wykonuje pomysł, czy tylko pokazuje temat? Prosty kadr jest dobry, gdy pomysł jest prosty. Nie
+   dokładaj dziwności.
 2. Konkret: czy dwóch ilustratorów narysowałoby to samo? Krótki opis jest dobry, jeśli niczego nie zostawia przypadkowi.
-3. Ta marka: czy ten sam obraz mógłby dać marka z innej branży po wymianie rekwizytu?
+3. Znawstwo: czy ktoś z tej branży rozpozna właściwy przedmiot, materiał i sposób pracy, bez błędów rzeczowych?
 4. Kadr: czy wiadomo, skąd patrzymy i co jest gdzie, a miejsce na tekst zostaje wolne?
 5. Wykonalność: jedna chwila, bez sprzeczności, bez napisów, bez rzeczy, których nie widać?
 6. Seria: czy obrazy razem prowadzą pomysł, a to, co powraca, ma wszędzie ten sam opis?

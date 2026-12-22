@@ -748,8 +748,8 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .memory-group summary::-webkit-details-marker { display: none; }
 .memory-group summary:hover, .memory-group details[open] summary { background: var(--glow); }
 .memory-mark { flex: none; width: 18px; font-weight: 700; text-align: center; }
-.memory-yes .memory-mark { color: var(--ok); }
-.memory-no .memory-mark { color: var(--error); }
+.memory-yes .memory-mark, .memory-liked .memory-mark { color: var(--ok); }
+.memory-no .memory-mark, .memory-disliked .memory-mark { color: var(--error); }
 .memory-off summary > :not(.muted) { opacity: 0.65; }
 .memory-details { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding: 0.4rem 0 0.6rem 1.6rem; }
 .agent-form { margin-bottom: 1.25rem; }

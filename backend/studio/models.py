@@ -70,8 +70,9 @@ class TeamMember(SQLModel, table=True):
 class MemoryEntry(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
-    kind: str  # rule | example | insight (wniosek z wyników) | way (jak marka opowiada)
+    kind: str  # rule | example | insight (wniosek z wyników) | way (jak marka opowiada) | liked, disliked (wzorce tekstów)
     text: str
+    reason: str = ""  # wzorzec tekstu: dlaczego właściciel go lubi albo nie
     source: str
     status: str = "active"  # active | off | proposed (wniosek czeka na decyzję) | rejected
     evidence: int | None = None  # na ilu publikacjach stoi wniosek z wyników

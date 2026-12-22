@@ -1,8 +1,8 @@
 """Pomysł na materiał: co się w nim dzieje i jaką ma formę. Dopiero z niego powstają tekst, obraz i ruch.
 
-Dwa kroki, raz na projekt. Najpierw agent wymyśla kilka pomysłów o różnej budowie. Potem czyta je jak ktoś obcy, odrzuca
-te, które po wymianie rekwizytów podpisałaby inna marka albo które powtarzają budowę ostatnich materiałów, i rozwija
-najlepszy. Nie ma stałych rubryk o człowieku, chwili i uczuciu: jeśli są potrzebne, wynikają z pomysłu.
+Dwa kroki, raz na projekt. Najpierw agent wymyśla kilka pomysłów, w tym jeden zupełnie prosty. Potem czyta je jak odbiorca
+i ocenia po kolei: czy pomysł jest jasny, prawdziwy i przydatny. Dopiero z tych, które przeszły, wybiera ten, który nie
+powtarza ostatnich materiałów marki. Prosta, zwyczajna myśl nie jest wadą.
 """
 
 from pydantic import Field, model_validator
@@ -10,7 +10,7 @@ from sqlmodel import Session, col, select
 
 from studio.catalog.process import FORMAT_NAMES, PLATFORM_NAMES
 from studio.models import AudienceSegment, Brand, ProductionItem, Topic
-from studio.services import people, results, storytelling, usage
+from studio.services import people, results, samples, storytelling, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
@@ -35,15 +35,19 @@ class Idea(Tolerant):
 
 
 class Ideas(Tolerant):
-    obvious: list[str] = Field(min_length=2, max_length=6)
     ideas: list[Idea] = Field(min_length=4, max_length=8)
 
 
 class Verdict(Tolerant):
     number: int
-    skeleton: str = Field(min_length=10, max_length=300)
-    other_brand: str = Field(default="", max_length=200)
+    message: str = Field(default="", max_length=300)
+    invented: str = Field(default="", max_length=300)
+    gives: str = Field(default="", max_length=300)
     repeats: bool = False
+
+    def passed(self) -> bool:
+        """Jasny (da się powiedzieć jednym zdaniem), prawdziwy (nic zmyślonego) i przydatny odbiorcy."""
+        return bool(self.message.strip() and self.gives.strip() and not self.invented.strip())
 
 
 class Direction(Tolerant):
@@ -60,12 +64,15 @@ class Direction(Tolerant):
 
     @model_validator(mode="after")
     def _survived(self):
-        """Odrzuconego pomysłu nie wolno wybrać: model dostaje błąd i poprawia wybór."""
+        """Odrzuconego pomysłu nie wolno wybrać: model dostaje błąd i poprawia wybór. Powtórka przegrywa tylko
+        z pomysłem, który też jest jasny, prawdziwy i przydatny."""
         verdict = next((verdict for verdict in self.verdicts if verdict.number == self.chosen), None)
         if self.chosen and verdict is None:
             raise ValueError("chosen wskazuje pomysł bez oceny w verdicts.")
-        if verdict and (verdict.other_brand.strip() or verdict.repeats):
-            raise ValueError("Wybrany pomysł jest odrzucony w verdicts. Wybierz inny albo zbuduj nowy i wpisz chosen 0.")
+        if verdict and not verdict.passed():
+            raise ValueError("Wybrany pomysł jest niejasny, zmyślony albo nic nie daje. Wybierz inny albo zbuduj nowy i wpisz chosen 0.")
+        if verdict and verdict.repeats and any(other.passed() and not other.repeats for other in self.verdicts):
+            raise ValueError("Wybrany pomysł powtarza ostatnie materiały, a jest inny, równie dobry. Wybierz tamten.")
         return self
 
 
@@ -126,60 +133,60 @@ def _task(session: Session, item: ProductionItem) -> str:
         f"Dla kogo: {people.describe(segment)}" if segment else "",
         f"Co da się zrobić w Studio: {CRAFT['video' if 'video' in item.format else 'graphics']}",
         _lessons(session, item),
+        samples.text(session, item.brand_id, item.id),
     ]))
 
 
 def _ideas_prompt(task: str) -> str:
-    return f"""Wymyśl, czym ma być ten materiał. Nie pisz jeszcze tekstu ani promptów: szukasz pomysłu, który sam narzuca formę.
+    return f"""Wymyśl, czym ma być ten materiał. Nie pisz jeszcze tekstu ani promptów: szukasz myśli wartej czyjegoś czasu i formy,
+która najlepiej ją pokaże.
 
 {task}
 
-obvious: 3–5 wersji, które na ten temat zrobiłby każdy w tej kategorii. Wypisz je, żeby mieć je z głowy. Należy do nich też
-to, co modele AI robią odruchowo: osoba o konkretnej godzinie w ciepłym świetle, jeden przedmiot w zbliżeniu, haczyk,
-wyjaśnienie i puenta.
-
-ideas: 5–6 pomysłów. Każdy wychodzi z innej prawdy o tej marce, jej pracy albo jej odbiorcach i ma inną budowę, a nie inne
-rekwizyty. Szukaj po pytaniach, na które zwykły post nie odpowiada:
-- kto albo co mówi i do kogo; a może nikt nie mówi?
-- z jakiej formy spoza reklamy można to pożyczyć i co ta forma robi z tematem?
-- czego celowo brakuje: człowieka, produktu, słów, wyjaśnienia, ruchu?
-- co odbiorca robi, zamiast tylko patrzeć: porównuje, zgaduje, liczy, czeka, kłóci się?
-- co by było, gdyby temat potraktować dosłownie, śmiertelnie poważnie albo na odwrót?
-Pytania mają Cię rozruszać. Nie są listą do odhaczenia i dobry pomysł może nie odpowiadać na żadne.
+ideas: 4–6 pomysłów. Zacznij od odbiorcy i tematu: co jest tu prawdą, której on nie wie, o której zapomniał albo której nikt
+mu nie powiedział wprost? Co mu to da?
+- Pierwszy pomysł jest najprostszy: myśl powiedziana albo pokazana wprost, bez zabiegów. Prosty nie znaczy zawsze taki sam:
+  to, co jest najprostsze, zależy od tematu, marki i formatu.
+- Pozostałe wychodzą z innych prawd i mają inną budowę, a nie inne rekwizyty. Forma może przyjść spoza reklamy: rozmowa,
+  spis, porównanie, dokument, sam obraz, jedno ujęcie. Bierz ją tylko wtedy, gdy ułatwia zrozumienie myśli.
+- Nie przebieraj zwykłej rzeczy w dziwną formę. Pomysł, który trzeba tłumaczyć, metafora zamiast tematu, gadające przedmioty
+  i dowcip, który zasłania treść, to nie oryginalność.
+- Nie wracaj odruchowo do schematu: osoba o konkretnej godzinie, przedmiot w zbliżeniu, haczyk, wyjaśnienie i puenta.
 Do każdego: idea (co się dzieje, tak żeby ktoś mógł go sobie opowiedzieć), form (jak to jest zbudowane od początku do końca)
-i truth (z jakiej prawdy o tej marce wynika). Pomysł musi dać się wykonać w Studio i niczego nie zmyślać o firmie."""
+i truth (z czego wiemy, że to prawda: z briefu, danych marki albo z samej pracy w tej dziedzinie). Pomysł musi dać się wykonać
+w Studio."""
 
 
 def _choice_prompt(task: str, ideas: Ideas) -> str:
     listing = "\n".join(f"{number}. {idea.idea}\n   Forma: {idea.form}\n   Prawda: {idea.truth}"
                         for number, idea in enumerate(ideas.ideas, 1))
-    return f"""Ktoś przyniósł pomysły na ten materiał. Przeczytaj je jak dyrektor kreatywny, który nie jest ich autorem.
+    return f"""Ktoś przyniósł pomysły na ten materiał. Przeczytaj je najpierw jak odbiorca, który przewija telefon, a potem jak dyrektor
+kreatywny. Nie jesteś ich autorem.
 
 {task}
-
-Oczywiste wersje, od których uciekamy: {" | ".join(ideas.obvious)}
 
 Pomysły:
 {listing}
 
-verdicts, po jednym na pomysł:
-- skeleton: sama budowa, bez branży, rekwizytów i nazw („ktoś nazywa problem, wyjaśnia przyczynę, kończy radą”);
-- other_brand: wymień rekwizyty i spróbuj sprzedać ten pomysł marce z innej branży albo konkurentowi. Jeśli się udaje,
-  wpisz, komu. Puste tylko wtedy, gdy pomysł się wtedy rozpada;
-- repeats: true, gdy budowa jest taka jak w ostatnich materiałach marki albo w oczywistych wersjach.
+verdicts, po jednym na pomysł, w tej kolejności:
+- message: co odbiorca zrozumie po jednym obejrzeniu, jednym zwykłym zdaniem. Puste, jeśli trzeba by mu to tłumaczyć;
+- invented: co w pomyśle jest zmyślone albo udawane: fakt o firmie, klient, liczba, przeżycie. Puste, gdy nic;
+- gives: co mu to daje: wiedzę, ulgę, śmiech, wzruszenie, decyzję, piękny widok. Puste, gdy nic;
+- repeats: true, gdy budowa jest taka jak w ostatnich materiałach tej marki. Prostota to nie powtórka.
 
-chosen: numer najlepszego z tych, które przetrwały. Wybieraj ten, o którym ktoś opowie znajomemu, a nie ten najbezpieczniejszy.
-Gdy nie przetrwał żaden, zbuduj nowy z tego, co w nich należy tylko do tej marki, i wpisz 0.
+chosen: numer najlepszego pomysłu z wypełnionym message i gives oraz pustym invented. Dopiero gdy kilka jest równie jasnych,
+prawdziwych i przydatnych, weź ten bardziej własny dla tej marki. Prosty pomysł wygrywa z oryginalnym, który jest mniej jasny.
+Gdy żaden nie przeszedł, zbuduj nowy, prostszy, i wpisz 0.
 
-Potem rozwiń wybrany pomysł, po polsku:
+Potem rozwiń wybrany pomysł, po polsku i zwykłymi słowami:
 - idea: co się dzieje, z konkretnym początkiem i końcem;
-- form: budowa całości: z ilu i jakich części, w jakim rytmie, kto mówi, co się powtarza, czego nie ma. Tyle części, ile
-  potrzebuje pomysł;
-- skeleton: jego budowa bez rekwizytów, jednym zdaniem;
-- truth: dlaczego u tej marki to prawda, a u innej poza;
-- voice: jak brzmi, z jednym zdaniem na próbę; gdy nikt nie mówi, napisz, co niesie materiał zamiast słów;
-- look: jak obraz i dźwięk wykonują ten pomysł: technika, światło, kolor, skala, tempo. Styl wizualny marki to punkt wyjścia,
-  a pomysł może potrzebować czegoś innego;
+- form: budowa całości: z ilu i jakich części, w jakim rytmie, kto mówi, czego nie ma. Tyle części, ile potrzebuje myśl.
+  Jedno ujęcie albo jedno zdanie też jest budową;
+- skeleton: ta budowa bez branży, rekwizytów i nazw, jednym zdaniem;
+- truth: skąd wiemy, że to prawda, i dlaczego mówi to właśnie ta marka;
+- voice: jak brzmi, z jednym zdaniem na próbę, takim, które człowiek naprawdę powiedziałby na głos; gdy nikt nie mówi, napisz,
+  co niesie materiał zamiast słów;
+- look: jak obraz i dźwięk niosą tę myśl: technika, światło, kolor, skala, tempo. Styl wizualny marki to punkt wyjścia;
 - details: rzeczy, które zna tylko ktoś z tego świata, nazwane dokładnie. Tylko te, których pomysł potrzebuje; może nie
   być żadnej;
 - avoid: co zepsułoby ten pomysł w wykonaniu.
