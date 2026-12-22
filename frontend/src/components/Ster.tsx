@@ -141,9 +141,10 @@ function SterDialog({ brand, overview, onClose }: { brand?: Brand; overview?: Br
   const input = useRef<HTMLInputElement>(null);
   const close = () => dialog.current?.close();
 
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => { dialog.current?.showModal(); }, []);
 
-  useEffect(() => document.getElementById(`ster-${active}`)?.scrollIntoView({ block: "nearest" }), [active]);
+  // Nawiasy są potrzebne: nowy Chrome zwraca ze scrollIntoView obietnicę, a React wziąłby ją za funkcję sprzątającą i zgasił ekran.
+  useEffect(() => { document.getElementById(`ster-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active]);
 
   const all = useMemo(() => commandsFor(brand, overview), [brand, overview]);
   const command = query.trim();
