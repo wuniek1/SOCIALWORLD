@@ -19,9 +19,12 @@ class Server(uvicorn.Server):
 
 
 def port_taken() -> bool:
-    with socket.socket() as probe:
-        probe.settimeout(1)
-        return probe.connect_ex((HOST, PORT)) == 0
+    """Próba zajęcia portu, a nie połączenia: na Windows odmowa połączenia przychodzi dopiero po sekundach."""
+    try:
+        socket.create_server((HOST, PORT)).close()
+    except OSError:
+        return True
+    return False
 
 
 def main() -> None:
