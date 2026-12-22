@@ -144,7 +144,7 @@ def _cover(background: Image.Image, size: tuple[int, int]) -> Image.Image:
     return resized.crop((left, top, left + width, top + height))
 
 
-def _logo(logos: dict[str, Path | None], dark_panel: bool, box: tuple[int, int]) -> Image.Image | None:
+def _logo(logos: dict[str, Path | io.BytesIO | None], dark_panel: bool, box: tuple[int, int]) -> Image.Image | None:
     path = (logos.get("dark") if dark_panel else None) or logos.get("main")
     if not path:
         return None
@@ -517,9 +517,10 @@ def layout_preview(session: Session, data_dir: Path, brand: Brand, layout: str) 
     return _sample(brand, _brand_assets(session, data_dir, brand), PREVIEW_CARD, (150, 120, 95))
 
 
-def style_preview(brand: Brand, fonts: dict[str, Path | None], layout: str, headline: str) -> bytes:
+def style_preview(brand: Brand, fonts: dict[str, Path | None], layout: str, headline: str,
+                  logos: dict[str, Path | io.BytesIO] | None = None) -> bytes:
     """Podgląd stylu, zanim marka powstanie: prawdziwy układ, fonty i kolory na tle w kolorze marki."""
-    assets = Assets(fonts, {}, layout, DEFAULT_TUNING)
+    assets = Assets(fonts, logos or {}, layout, DEFAULT_TUNING)
     tint = "secondary" if layout == "statement" else "accent"  # „Hasło” barwi cały obraz: akcent zmieniłby kolor marki
     return _sample(brand, assets, Card(headline, ""), rgb(brand.colors[tint]))
 

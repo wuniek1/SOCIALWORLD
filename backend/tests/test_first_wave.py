@@ -123,11 +123,11 @@ def test_approved_choice_becomes_a_complete_brand(client, draft):
 def test_brand_can_start_without_crew_proposal_but_not_with_a_taken_name(client, draft, brand):
     taken = client.post(f"{URL}/{draft['id']}/create", json={"choice": choice_of(draft, brand["name"])})
     assert taken.status_code == 409 and "Zmień nazwę" in taken.json()["detail"]
-    created = client.post(f"{URL}/{draft['id']}/create", json={"choice": choice_of(draft, wordmark=False)}).json()
+    created = client.post(f"{URL}/{draft['id']}/create", json={"choice": choice_of(draft)}).json()
     team = client.get(f"/api/brands/{created['brand_id']}/team").json()
     assert team and all(member["instructions"] is None for member in team)
     logos = client.get(f"/api/brands/{created['brand_id']}/branding").json()["logos"]
-    assert not any(logo["present"] for logo in logos)
+    assert all(logo["present"] for logo in logos)  # bez znaku logo to sama nazwa
 
 
 def test_own_name_is_kept_and_not_replaced(connect):

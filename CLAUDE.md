@@ -53,6 +53,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
 - First Wave (kreator nowej marki, krok przed falą, nie szósty moduł): `services/first_wave.py` + `api/first_wave.py` na szkicu
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
+- Logo: `services/logo.py` (projekt, model graficzny, ocena jurora i poprawki, wspólne dla marki i szkicu; polecenia na górze pliku)
+  i `services/logo_art.py` (SVG w rolach główny/akcent/tło, obrys obrazu, litery nazwy, złożenie `Design`, trzy wersje).
+  Z kluczem Recraft (`services/recraft.py`) Claude pisze tylko brief (`VECTOR_CRAFT`), a znaki rysuje Recraft w wybranym stylu, bez jurora. Rodzaje, próg oceny i ceny: `catalog/logo.py`.
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Publikacja: `services/publishing.py` (plan, pakiet, wyniki) i `services/delivery.py` (zgoda, wysyłka i stan przez Zernio;
@@ -69,6 +72,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   `charts.tsx` (`Sparkline`, `Bar`, `ScoreRing`), `ui.tsx` (przyciski, pola i układ ekranu).
 - Układ ekranu: `PageHeader` (małe ustawienia modułu w `meta`), `Tabs`, `Sections` (ustawienia zamiast przewijania),
   lista albo tabela, a szczegóły w `Drawer`; drobne ustawienia w `Popover`, wyjaśnienia w `Hint`, usuwanie przez `ConfirmButton`.
+- Nazwa marki na ekranie zawsze przez `components/BrandName.tsx` (logo z `branding.emblem` albo kropka).
 - Styl: `styles.css` z tokenami księgi marki, skala 15 px, kontrolki 36 px; fonty i logo w `src/assets`.
   Tekstu użytkownika nie ucinamy w polach edycji (`Field` rośnie z treścią).
 

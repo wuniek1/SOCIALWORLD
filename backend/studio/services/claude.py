@@ -1,5 +1,6 @@
 """Klient API Claude z wyszukiwaniem w sieci (narzędzie serwerowe web_search)."""
 
+import base64
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,7 +13,9 @@ from studio.services.ai import MAX_FORM_ATTEMPTS, AIError, Completion, Structure
 
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-sonnet-5-5"
+ART_MODEL = "claude-opus-5-6"  # projektowanie: logo, gdzie jakość jest ważniejsza niż cena
 LIGHT_MODEL = "claude-haiku-5-5"  # prosta praca bez twórczości: ok. 20 razy taniej niż Sonnet
+DEEP_TOKENS = 32_000  # limit odpowiedzi razem z myśleniem
 MAX_CONTINUATIONS = 3
 T = TypeVar("T")
 
@@ -84,10 +87,13 @@ class _Tally:
 
 
 class ClaudeClient:
-    def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL):
+    def __init__(self, api_key: str, http: httpx.Client, model: str = MODEL, effort: str = ""):
+        """effort: ile model ma myśleć przed odpowiedzią; pusty to ustawienie domyślne modelu."""
         self._key = api_key
         self._http = http
         self._model = model
+        self._thinking = {"output_config": {"effort": effort}, "max_tokens": DEEP_TOKENS} if effort else {}
+        self._timeout = httpx.Timeout(600.0 if effort else 180.0)
 
     @property
     def model(self) -> str:
@@ -114,24 +120,29 @@ class ClaudeClient:
         raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
-                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]:
+                   parse: Callable[[dict], T], web_search: bool = False,
+                   images: list[bytes] | None = None) -> tuple[T, Completion]:
         """Odpowiedź jako wypełniony formularz (narzędzie ze schematem JSON), sprawdzona funkcją parse.
 
         Claude wypełnia formularz bez wyszukiwania w sieci (web_search dotyczy GPT); research robi complete().
+        images: obrazy JPEG do obejrzenia, w podanej kolejności.
 
         Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
         tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.
         """
         instruction = (f"Odpowiedz wyłącznie jednym wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu. "
                        "Nie dziel danych na kilka wywołań.")
-        messages = [{"role": "user", "content": f"{prompt}\n\n{instruction}"}]
+        pictures = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                 "data": base64.b64encode(image).decode()}} for image in images or []]
+        text = f"{prompt}\n\n{instruction}"
+        messages = [{"role": "user", "content": [*pictures, {"type": "text", "text": text}] if pictures else text}]
         tools = [{"name": tool_name, "description": description, "input_schema": schema}]
         tally = _Tally()
         raw = []
         problem = "Model nie wypełnił formularza."
         for _ in range(MAX_FORM_ATTEMPTS):
             body = self._send({"model": self._model, "max_tokens": 16000, "system": _cached(system),
-                               "messages": messages, "tools": tools})
+                               "messages": messages, "tools": tools, **self._thinking})
             tally.add(body.get("usage", {}), searches=False)
             content = body.get("content", [])
             raw.append(content)
@@ -162,7 +173,7 @@ class ClaudeClient:
 
     def _send(self, payload: dict) -> dict:
         try:
-            response = self._http.post(API, json=payload, timeout=httpx.Timeout(180.0),
+            response = self._http.post(API, json=payload, timeout=self._timeout,
                                        headers={"x-api-key": self._key, "anthropic-version": "2023-06-01"})
         except httpx.HTTPError as error:
             raise ClaudeError("Brak połączenia z Claude. Sprawdź internet.") from error

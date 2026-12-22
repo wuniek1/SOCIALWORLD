@@ -49,6 +49,19 @@ class BrandDraft(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now)
 
 
+class LogoProject(SQLModel, table=True):
+    """Kreator logo marki albo szkicu marki: propozycje znaków (SVG w rolach z logo_art) i stan pracy Grafika."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    brand_id: str | None = Field(default=None, foreign_key="brand.id", unique=True)
+    draft_id: str | None = Field(default=None, foreign_key="branddraft.id", unique=True)
+    status: str = "ready"  # working | ready
+    error: str = ""
+    marks: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    usage: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # tylko szkic; przechodzi na markę
+    updated_at: datetime = Field(default_factory=now)
+
+
 class TeamMember(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("brand_id", "agent_key"),)
 

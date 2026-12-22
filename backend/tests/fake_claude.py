@@ -42,6 +42,7 @@ REPORT = {
                "platform": "Instagram"}],
     "next_steps": ["Nagraj 3 rolki z serii porad", "Obserwuj @kawa.mistrz", "Sprawdź wyniki po tygodniu"],
 }
+scores: dict[int, int] = {}  # oceny jurora; znaki spoza listy dostają 80, a 0 to rysunek z błędem
 broken_report = False
 review_passed = False
 quality_passed = True
@@ -88,6 +89,22 @@ def direction(number: int) -> dict:
             "primary": "#e07a3f", "secondary": "#FFF7EC", "accent": "#2f6f6a", "heading_font": "fraunces", "body_font": "Inter",
             "graphic_layout": "Editorial", "caption_style": "highlight", "motion_style": "calm",
             "style_note": "Poranne światło z okna, zbliżenia dłoni, bez stockowych uśmiechów."}
+
+
+CUP = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/>
+<path fill="#1F3A2E" d="M10 30h60v20a30 30 0 0 1-60 0z"/><circle cx="80" cy="45" r="12" fill="#E0A84B"/></svg>"""
+LETTERS = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000"><path fill="#1F3A2E" d="M0 -700h200v700h-200z"/>
+<circle cx="350" cy="-350" r="150" fill="#E0A84B"/></svg>"""
+MARKS = {"promise": "Dobra kawa w domu bez żargonu i bez drogiego sprzętu.", "rejected": ["filiżanka", "ziarno"],
+         "drawn": [{"kind": "wordmark", "title": "Znak 1", "idea": "K otwiera drzwi.", "svg": CUP, "letters": LETTERS, "hidden": [1]},
+                   {"kind": "monogram", "title": "Znak 2", "idea": "K jak kubek.", "svg": CUP, "upper": True, "tracking": 80},
+                   {"kind": "symbol", "title": "Znak 3", "idea": "Kubek i słońce.", "svg": CUP}],
+         "painted": [{"kind": kind, "title": f"Postać {kind}", "idea": "Ptak z ziarnem.", "prompt": "A bird holding a coffee bean"}
+                     for kind in ("wordmark", "emblem", "symbol")]}
+BRIEF = {"character": ["ciepła, ale bez ckliwości", "ekspercka, ale bez żargonu"], "problems": ["kwaśna kawa", "za dużo sprzętu"],
+         "rejected": ["filiżanka: ma ją każdy"],
+         "painted": [{"kind": kind, "title": title, "idea": "Dudek z ziarnem.", "prompt": f"A {title} hoopoe with a raised crest"}
+                     for kind, title in (("symbol", "Dudek"), ("symbol", "Skrzydło"), ("emblem", "Gniazdo"), ("monogram", "Litera K"))]}
 
 
 PLAN_DATE = "2099-01-02T18:00"
@@ -146,6 +163,17 @@ def handler(request: httpx.Request) -> httpx.Response:
             report = {"names": [{"name": name, "why": "Krótko i konkretnie."} for name in ("Zaparz", "Ziarnik", "Kubek", "Cicha Para")]}
         elif tool == "zapisz_zaloge":
             report = CREW
+        elif tool == "zapisz_znaki":
+            report = MARKS
+        elif tool == "zapisz_brief":
+            report = BRIEF
+        elif tool == "ocen_znaki":
+            count = sum(part["type"] == "image" for part in body["messages"][0]["content"])
+            report = {"verdicts": [{"number": n, **dict.fromkeys(("brand", "original", "mature", "craft", "small"), scores.get(n, 80)),
+                                    "unusable": scores.get(n) == 0, "reason": f"Uwaga {n}."} for n in range(1, count + 1)]}
+            report["verdicts"][1]["svg"] = CUP.replace("circle", "ellipse").replace('r="12"', 'rx="9" ry="14"')
+        elif tool == "zapisz_znak":
+            report = {"svg": CUP.replace('r="12"', 'r="6"'), "letters": LETTERS.replace('r="150"', 'r="90"')}
         elif tool == "zapisz_plan":
             report = {"title": "Pierwsza kawa z młynka ręcznego", "brief": "Pokaż krok po kroku mielenie i parzenie.",
                       "format": "short_video", "platform": "myspace", "segment": "nie ma takiego",

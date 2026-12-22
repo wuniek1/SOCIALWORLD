@@ -20,7 +20,7 @@ from studio.catalog.process import FORMATS, LANGUAGE_KEYS, LANGUAGES, PLATFORMS,
 from studio.catalog.skills import SKILLS_BY_KEY
 from studio.models import Brand, BrandDraft, Usage, now
 from studio.schemas import HEX_COLOR, BrandIn
-from studio.services import branding, costs, diagnostics, llm, portable, skills, usage
+from studio.services import branding, costs, diagnostics, llm, logo, logo_art, portable, skills, usage
 from studio.services.ai import AIError, Completion, StructuredError, Tolerant, tool_schema
 from studio.services.audiences import ProposedSegment
 from studio.services.colors import WHITE, luminance, readable, rgb
@@ -207,12 +207,14 @@ class Choice(BaseModel):
     caption_style: str
     motion_style: str
     style_note: str = Field(default="", max_length=1500)
-    wordmark: bool = True
+    mark: str = Field(default="", max_length=40)  # znak z kreatora logo; pusty to sama nazwa
+    logo_layout: str = "beside"
 
-    @field_validator("heading_font", "body_font", "graphic_layout", "caption_style", "motion_style")
+    @field_validator("heading_font", "body_font", "graphic_layout", "caption_style", "motion_style", "logo_layout")
     @classmethod
     def _known(cls, value: str, info) -> str:
-        known = {"graphic_layout": LAYOUTS, "caption_style": CAPTION_STYLES, "motion_style": MOTION_STYLES}
+        known = {"graphic_layout": LAYOUTS, "caption_style": CAPTION_STYLES, "motion_style": MOTION_STYLES,
+                 "logo_layout": logo_art.LAYOUTS}
         if value not in known.get(info.field_name, FONTS):
             raise ValueError("Wybierz font i styl z listy")
         return value
@@ -239,7 +241,7 @@ def view(session: Session, draft: BrandDraft) -> dict:
     prices = costs.price_table(session)
     return {**draft.model_dump(exclude={"research", "usage"}), "proposals": draft.proposals or None,
             "choice": draft.choice or None, "crew": draft.crew or None, "researched": bool(draft.research),
-            "cost_usd": round(sum(costs.cost(row, prices) for row in costs.draft_usage(draft)), 4)}
+            "cost_usd": round(sum(costs.cost(row, prices) for row in costs.draft_usage(session, draft)), 4)}
 
 
 def _save(session: Session, draft: BrandDraft) -> None:
@@ -260,6 +262,11 @@ def discard(session: Session, draft: BrandDraft) -> None:
     """Porzucony szkic traci treść, ale zapis zużycia zostaje: te koszty już powstały."""
     if draft.status == "working":
         raise JobError("Załoga jeszcze pracuje nad tą marką. Porzucisz ją, gdy skończy.")
+    logo.ensure_idle(session, draft)
+    draft.usage = [row.model_dump(mode="json", exclude={"id"}) for row in costs.draft_usage(session, draft)]
+    project = logo.project_of(session, draft)
+    project.marks, project.usage = [], []
+    session.add(project)
     draft.status, draft.error, draft.research = "discarded", "", ""
     draft.brief, draft.proposals, draft.choice, draft.crew = {}, {}, {}, {}
     _save(session, draft)
@@ -514,16 +521,18 @@ def create_brand(session: Session, data_dir: Path, draft: BrandDraft, choice: Ch
         raise JobError("Ta marka już powstała albo Załoga jeszcze nad nią pracuje.")
     if session.exec(select(Brand.id).where(Brand.name == choice.brand.name)).first():
         raise JobError(f"Masz już markę „{choice.brand.name}”. Zmień nazwę nowej marki.")
+    logo.ensure_idle(session, draft)
+    design = logo.design_of(logo.project_of(session, draft), choice.mark, choice.brand.name)
     draft.status = "created"  # razem z marką w jednej transakcji: drugie kliknięcie nie utworzy drugiej marki
-    rows = costs.draft_usage(draft)
+    rows = costs.draft_usage(session, draft)
     draft.usage, draft.brief, draft.proposals, draft.choice, draft.crew, draft.research = [], {}, {}, {}, {}, ""
     draft.updated_at = now()
     session.add(draft)
     brand, _ = portable.create_brand(session, data_dir, manifest_of(choice, crew), source="first_wave")
     for row in rows:
         session.add(Usage(**{**row.model_dump(exclude={"id"}), "brand_id": brand.id}))
+    logo.adopt(session, draft, brand)
     session.commit()
-    if choice.wordmark:
-        branding.make_wordmark(data_dir, brand, branding.kit_of(session, brand.id))
+    branding.make_logo(data_dir, brand, branding.kit_of(session, brand.id), design, choice.logo_layout)
     session.refresh(brand)
     return brand

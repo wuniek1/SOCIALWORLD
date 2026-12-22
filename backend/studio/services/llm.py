@@ -11,7 +11,7 @@ import httpx
 from sqlmodel import Session
 
 from studio.services.ai import AIError, Completion
-from studio.services.claude import LIGHT_MODEL, ClaudeClient
+from studio.services.claude import ART_MODEL, LIGHT_MODEL, ClaudeClient
 from studio.services.claude import MODEL as CLAUDE_MODEL
 from studio.services.credentials import connected_secret
 from studio.services.openai import OpenAIClient
@@ -27,7 +27,8 @@ class Brain(Protocol):
     def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion: ...
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
-                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]: ...
+                   parse: Callable[[dict], T], web_search: bool = False,
+                   images: list[bytes] | None = None) -> tuple[T, Completion]: ...
 
 
 def provider_for(session: Session, box: SecretBox, brand_id: str, agent_key: str) -> str:
@@ -53,15 +54,18 @@ def missing(session: Session, box: SecretBox, brand_id: str, agent_keys: list[st
 
 
 def brain_for(session: Session, box: SecretBox, http: httpx.Client, brand_id: str, agent_key: str,
-              light: bool = False) -> tuple[Brain, str]:
+              light: bool = False, art: bool = False) -> tuple[Brain, str]:
     """Klient modelu dla agenta i nazwa modelu do pokazania na ekranie. light: prosta praca bez twórczości
-    (np. przepisanie gotowego researchu na formularz) idzie do tańszego modelu Claude."""
+    (np. przepisanie gotowego researchu na formularz) idzie do tańszego modelu Claude.
+    art: projektowanie, w którym liczy się jakość (logo), idzie do najmocniejszego i dłużej myśli."""
     provider = provider_for(session, box, brand_id, agent_key)
     secret = connected_secret(session, box, provider)
     if secret is None:
         raise AIError(missing(session, box, brand_id, [agent_key]) or "Brak podłączonego modelu.")
     if provider == "openai":
         client = OpenAIClient(secret, http)
+    elif art:
+        client = ClaudeClient(secret, http, ART_MODEL, effort="high")
     else:
         client = ClaudeClient(secret, http, LIGHT_MODEL if light else CLAUDE_MODEL)
     return client, NAMES[provider]

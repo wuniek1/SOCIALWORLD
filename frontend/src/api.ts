@@ -1,5 +1,5 @@
 import type {
-  AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
+  AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoChoice, LogoKind, LogoProject, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DeliveryConsent, DeliveryPreview, DiscoveryProfile, IntegrationStatus, LoginState, MemoryEntry, RemoteAccount, SearchResult,
   TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
@@ -46,6 +46,9 @@ async function requestBlobUrl(path: string, init: RequestInit): Promise<string> 
   }
   return URL.createObjectURL(await response.blob());
 }
+
+/** Czyje jest logo: marki albo szkicu marki z First Wave. */
+export type LogoOwner = `/api/brands/${string}` | `/api/first-wave/${string}`;
 
 const upload = (file: File): RequestInit => {
   const form = new FormData();
@@ -177,6 +180,14 @@ export const api = {
     request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, upload(file)),
   deleteLogo: (id: string, kind: LogoKind) => request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, json("DELETE")),
   logoUrl: (id: string, kind: LogoKind, version: number) => `/api/brands/${id}/branding/logos/${kind}?v=${version}`,
+  logoProject: (owner: LogoOwner) => request<LogoProject>(`${owner}/logo`),
+  proposeLogos: (owner: LogoOwner, style?: string) => request<LogoProject>(`${owner}/logo`, json("POST", { style })),
+  refineLogo: (owner: LogoOwner, mark: string, note: string) =>
+    request<LogoProject>(`${owner}/logo/refine`, json("POST", { mark, note })),
+  logoPreviewUrl: (owner: LogoOwner, kind: LogoKind | "graphic", choice: LogoChoice) =>
+    `${owner}/logo/preview/${kind}?${new URLSearchParams(choice)}`,
+  applyLogo: (id: string, choice: LogoChoice) => request<Branding>(`/api/brands/${id}/logo`, json("PUT", choice)),
+  logoVectorUrl: (id: string, kind: LogoKind) => `/api/brands/${id}/logo/files/${kind}.svg`,
   uploadFont: (id: string, role: FontRole, file: File) =>
     request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, upload(file)),
   deleteFont: (id: string, role: FontRole) => request<Branding>(`/api/brands/${id}/branding/fonts/${role}`, json("DELETE")),
