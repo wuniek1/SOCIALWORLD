@@ -49,6 +49,7 @@ Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `f
 - Zadania w tle: `services/jobs.py` (`JobContext`, `launch`; w testach inline).
 - Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
+- Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Koszty: `services/usage.py` + `services/costs.py` (cele w `PURPOSES`, budżet marki).
 - Przypływ i Ster: `services/overview.py` (fala, praca w tle, decyzje, błędy, kalendarz), `api/overview.py` (SSE
   `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).

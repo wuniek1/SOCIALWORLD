@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
+import { memberName } from "../agents";
 import { useCatalog } from "../catalog";
 import type { BrandSkill, CustomSkillInput, TeamMember } from "../types";
 import { Badge, Button, ConfirmButton, ErrorNotice, Field } from "./ui";
@@ -16,8 +17,8 @@ const EMPTY: CustomSkillInput = { name: "", summary: "", instructions: "", agent
 export function SkillsPanel({ brandId, team, skills, onChange }: Props) {
   const { agents } = useCatalog();
   const [adding, setAdding] = useState(false);
-  const nameOf = (key: string) => agents.find((agent) => agent.key === key)?.name ?? key;
-  const usedBy = (key: string) => team.filter((m) => m.skills.includes(key)).map((m) => nameOf(m.agent_key));
+  const nameOf = (member: TeamMember) => memberName(member, agents);
+  const usedBy = (key: string) => team.filter((m) => m.skills.includes(key)).map(nameOf);
   const own = skills.filter((skill) => skill.custom);
   const studio = skills.filter((skill) => !skill.custom);
 
@@ -93,7 +94,7 @@ function StudioSkillForm({ skill, onSave }: { skill: BrandSkill; onSave: (text: 
 
 type FormProps = {
   team: TeamMember[];
-  nameOf: (key: string) => string;
+  nameOf: (member: TeamMember) => string;
   initial: CustomSkillInput;
   submitLabel: string;
   onSubmit: (skill: CustomSkillInput) => Promise<void>;
@@ -137,7 +138,7 @@ function CustomSkillForm({ team, nameOf, initial, submitLabel, onSubmit, onCance
             <input type="checkbox" checked={value.agents.includes(member.agent_key)}
               onChange={() => set({ agents: value.agents.includes(member.agent_key)
                 ? value.agents.filter((key) => key !== member.agent_key) : [...value.agents, member.agent_key] })} />
-            <span>{nameOf(member.agent_key)}</span>
+            <span>{nameOf(member)}</span>
           </label>
         ))}
       </fieldset>

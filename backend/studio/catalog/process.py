@@ -45,6 +45,8 @@ FORMATS: tuple[Option, ...] = (
 )
 
 PLATFORM_KEYS = {option.key for option in PLATFORMS}
+OTHER_PLATFORM = "other"  # konto spoza listy (blog, Threads, newsletter): nazwa i link, wyniki wpisywane ręcznie
+PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS} | {OTHER_PLATFORM: "Inne konto"}
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ PLATFORM_DATA: tuple[PlatformData, ...] = (
     PlatformData("tiktok", "Apify", True, "Dane z TikToka pobiera Apify: obserwujący i 20 ostatnich filmów z wyświetleniami, polubieniami, komentarzami i udostępnieniami."),
     PlatformData("facebook", "Apify", True, "Dane z Facebooka pobiera Apify: posty z ostatnich 60 dni z reakcjami. Facebook nie podaje liczby obserwujących strony."),
     PlatformData("linkedin", "ręcznie", False, "LinkedIn nie udostępnia statystyk cudzych profili. Konta służą do obserwacji."),
+    PlatformData(OTHER_PLATFORM, "ręcznie", False, "Studio nie pobiera danych z tego serwisu. Konto wybierzesz w High Tide, a wyniki publikacji wpiszesz ręcznie."),
 )
 FORMAT_KEYS = {option.key for option in FORMATS}
 

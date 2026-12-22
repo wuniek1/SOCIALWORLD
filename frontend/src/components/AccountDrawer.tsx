@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { APIFY_COST_HINT, profileUrl, refreshCost } from "../accounts";
+import { APIFY_COST_HINT, OTHER, profileUrl, refreshCost } from "../accounts";
 import { nameOf, useCatalog } from "../catalog";
 import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } from "../format";
 import { useLoad } from "../useLoad";
@@ -46,7 +46,7 @@ export function AccountDrawer({ brandId, channel, trend, canSync, onRefreshed, o
   return (
     <Drawer wide onClose={onClose} label={`Konto ${channel.title}`} title={channel.title || channel.external_id}
       avatar={<AccountAvatar brandId={brandId} kind="channel" account={channel} name={channel.title} />}
-      kicker={<>{nameOf(platforms, channel.platform)}
+      kicker={<>{nameOf([...platforms, OTHER], channel.platform)}
         {" · "}<a href={profileUrl(channel)} target="_blank" rel="noreferrer">{channel.handle || "Otwórz profil"}</a></>}
       footer={
         <>
@@ -78,7 +78,7 @@ export function AccountDrawer({ brandId, channel, trend, canSync, onRefreshed, o
           <p className="muted small">Dane z {formatDateTime(channel.synced_at)}.{note && ` ${note}`}</p>
           <Materials brandId={brandId} channel={channel} />
         </>
-      ) : <p className="muted">Nie ma jeszcze danych tego konta. {canSync ? "Odśwież je przyciskiem na dole." : note || "Podłącz źródło danych w Integracjach."}</p>}
+      ) : <p className="muted">{canSync ? "Nie ma jeszcze danych tego konta. Odśwież je przyciskiem na dole." : note || "Nie ma jeszcze danych tego konta. Podłącz źródło danych w Integracjach."}</p>}
     </Drawer>
   );
 }

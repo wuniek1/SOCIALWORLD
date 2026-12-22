@@ -5,13 +5,11 @@ export type Group = { key: string; name: string };
 export type Agent = {
   key: string;
   name: string;
-  name_en: string;
   group: string;
   duty: string;
   example: string;
   core: boolean;
   formats: string[];
-  collaboration: string;
   skills: string[];
   when_needed: string;
   instructions: string;
@@ -67,9 +65,17 @@ export type StepProgress = Step & { state: "done" | "todo" };
 
 export type Brand = BrandInput & { id: string; progress: StepProgress[] };
 
+/** Własny agent sprawdza każdy szkic albo pisze szkice, które mu zlecisz. */
+export type OwnTask = "check" | "author";
+export type OwnAgentInput = { name: string; duty: string; task: OwnTask; instructions: string };
+
 export type TeamMember = {
   id: number;
   agent_key: string;
+  /** Nazwa, zadanie i miejsce w pracy: tylko u własnych agentów marki. */
+  name: string;
+  duty: string;
+  task: OwnTask | "";
   enabled: boolean;
   model: string;
   collaboration: string;
@@ -429,6 +435,7 @@ export type ProductionItem = {
   status: "generating" | "to_approve" | "approved" | "failed";
   error: string;
   author: string;
+  author_name: string;
   author_model: string;
   content: Draft;
   review: DraftReview;
@@ -488,6 +495,7 @@ export type ProductionOverview = {
 };
 export type ProjectInput = {
   title: string; brief: string; format: string; platform: string; topic_id?: number; segment_id?: number | null;
+  author?: string;
 };
 export type AdTargeting = Record<string, string | string[]>;
 export type Segment = {
@@ -518,6 +526,8 @@ export type Publication = {
   format: string;
   platform: string;
   channel_id: number | null;
+  /** Serwis i konto, np. „Instagram, @marka”. */
+  place: string;
   scheduled_at: string;
   status: "planned" | "published" | "skipped";
   overdue: boolean;
@@ -538,6 +548,7 @@ export type PublicationResult = {
   title: string;
   format: string;
   platform: string;
+  place: string;
   post_url: string;
   published_at: string | null;
   source: "account" | "manual";
@@ -581,5 +592,5 @@ export type Welcome = {
   name: string;
   brands: WelcomeBrand[];
   waiting: (FlowEntry & { brand_id: string; brand: string })[];
-  upcoming: { brand_id: string; brand: string; title: string; platform: string; start: string; link: string }[];
+  upcoming: { brand_id: string; brand: string; title: string; place: string; start: string; link: string }[];
 };

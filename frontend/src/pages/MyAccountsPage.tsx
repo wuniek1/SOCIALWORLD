@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../api";
-import { canRefresh } from "../accounts";
+import { canRefresh, OTHER } from "../accounts";
 import { useCatalog } from "../catalog";
 import { AccountAvatar } from "../components/AccountAvatar";
 import { AccountDrawer, Growth, historyLabel } from "../components/AccountDrawer";
 import { Sparkline } from "../components/charts";
+import { Icon } from "../components/Icon";
 import type { BrandContext } from "../components/Layout";
 import { useOnNotification } from "../components/Notifications";
 import { PlatformMark } from "../components/PlatformMark";
@@ -16,7 +17,7 @@ import type { Channel, ChannelTrend, DataSources } from "../types";
 
 export function MyAccountsPage() {
   const { brand } = useOutletContext<BrandContext>();
-  const { platforms } = useCatalog();
+  const { platforms, platform_data } = useCatalog();
   const { data, error, reload } = useLoad(
     () => Promise.all([api.channels(brand.id, "own"), api.channelTrends(brand.id), api.integrations()]),
     [brand.id],
@@ -33,7 +34,8 @@ export function MyAccountsPage() {
   const missing = platforms.filter((p) => !accounts.some((account) => account.platform === p.key))
     .sort((a, b) => Number(used.has(b.key)) - Number(used.has(a.key)));
   const account = accounts.find((item) => item.id === opened);
-  const withoutData = accounts.some((item) => item.platform !== "linkedin" && !canRefresh(item, sources));
+  const isAutomatic = (platform: string) => platform_data.some((item) => item.key === platform && item.automatic);
+  const withoutData = accounts.some((item) => isAutomatic(item.platform) && !canRefresh(item, sources));
 
   return (
     <>
@@ -46,11 +48,13 @@ export function MyAccountsPage() {
       )}
       <div className="account-grid">
         {accounts.map((item) => (
-          <AccountTile key={item.id} brandId={brand.id} account={item} trend={trends[item.id]} onOpen={() => setOpened(item.id)} />
+          <AccountTile key={item.id} brandId={brand.id} account={item} isAutomatic={isAutomatic(item.platform)}
+            trend={trends[item.id]} onOpen={() => setOpened(item.id)} />
         ))}
         {missing.map((platform) => (
-          <AddTile key={platform.key} brandId={brand.id} platform={platform.key} name={platform.name} onAdded={reload} />
+          <AddTile key={platform.key} brandId={brand.id} platform={platform} onAdded={reload} />
         ))}
+        <AddTile brandId={brand.id} onAdded={reload} />
       </div>
       {account && (
         <AccountDrawer brandId={brand.id} channel={account} trend={trends[account.id]} canSync={canRefresh(account, sources)}
@@ -60,7 +64,9 @@ export function MyAccountsPage() {
   );
 }
 
-function AccountTile({ brandId, account, trend, onOpen }: { brandId: string; account: Channel; trend?: ChannelTrend; onOpen: () => void }) {
+function AccountTile({ brandId, account, isAutomatic, trend, onOpen }: {
+  brandId: string; account: Channel; isAutomatic: boolean; trend?: ChannelTrend; onOpen: () => void;
+}) {
   return (
     <button type="button" className="tile account-tile" onClick={onOpen} aria-label={`${account.title}: szczegóły konta`}>
       <AccountAvatar brandId={brandId} kind="channel" account={account} name={account.title} />
@@ -73,27 +79,37 @@ function AccountTile({ brandId, account, trend, onOpen }: { brandId: string; acc
           <span className="account-number"><strong>{formatCompact(account.subscribers)}</strong> <Growth value={trend?.growth ?? null} /></span>
           <Sparkline values={trend?.history ?? []} width={100} height={30} label={historyLabel(trend?.history ?? [0])} />
         </>
-      ) : <span className="muted small account-number">Bez danych</span>}
+      ) : <span className="muted small account-number">{isAutomatic ? "Bez danych" : "Wyniki wpisujesz w High Tide"}</span>}
     </button>
   );
 }
 
-function AddTile({ brandId, platform, name, onAdded }: { brandId: string; platform: string; name: string; onAdded: () => Promise<void> }) {
+/** Dodawanie konta: kafelek brakującego serwisu albo, bez wskazania, dowolny serwis (kolejne konto lub „Inne konto”). */
+function AddTile({ brandId, platform, onAdded }: { brandId: string; platform?: { key: string; name: string }; onAdded: () => Promise<void> }) {
+  const { platforms } = useCatalog();
   const [open, setOpen] = useState(false);
+  const [service, setService] = useState(platform?.key ?? platforms[0].key);
+  const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const other = service === OTHER.key;
 
   async function add(event: FormEvent) {
     event.preventDefault();
+    if (other && name.trim().length < 2) return setError("Nazwij konto, np. „Blog” albo „Threads”.");
     if (address.trim().length < 2) return setError("Wklej link do konta.");
     setBusy(true);
     setError("");
     try {
-      await api.addChannel(brandId, address, "own", platform);
+      await api.addChannel(brandId, address, "own", service, name);
       await onAdded();
+      setOpen(false);
+      setName("");
+      setAddress("");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
       setBusy(false);
     }
   }
@@ -101,14 +117,27 @@ function AddTile({ brandId, platform, name, onAdded }: { brandId: string; platfo
   if (!open) {
     return (
       <button type="button" className="tile tile-empty account-tile" onClick={() => setOpen(true)}>
-        <PlatformMark platform={platform} />
-        <span className="row-main"><strong>{name}</strong><span className="muted small">+ Dodaj konto</span></span>
+        {platform ? <PlatformMark platform={platform.key} /> : <span className="add-mark" aria-hidden><Icon name="plus" size={16} /></span>}
+        <span className="row-main">
+          <strong>{platform?.name ?? "Kolejne konto"}</strong>
+          <span className="muted small">{platform ? "+ Dodaj konto" : "Drugi profil, blog, Threads…"}</span>
+        </span>
       </button>
     );
   }
   return (
     <form className="tile tile-empty" onSubmit={add} noValidate>
-      <Field label={`Link do konta: ${name}`} value={address} onChange={setAddress} maxLength={300} autoFocus />
+      {!platform && (
+        <label className="field">
+          <span className="field-label">Serwis</span>
+          <select value={service} onChange={(e) => { setService(e.target.value); setError(""); }}>
+            {[...platforms, OTHER].map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
+          </select>
+        </label>
+      )}
+      {other && <Field label="Nazwa" value={name} onChange={setName} maxLength={60} placeholder="np. Blog, Threads, Newsletter" />}
+      <Field label={platform ? `Link do konta: ${platform.name}` : "Link do konta"} value={address} onChange={setAddress} maxLength={300}
+        hint={other ? "Bez automatycznych statystyk: wyniki publikacji wpiszesz w High Tide." : undefined} autoFocus={Boolean(platform)} />
       {error && <p className="status-error">{error}</p>}
       <div className="row">
         <Button type="submit" disabled={busy}>{busy ? "Dodaję…" : "Dodaj"}</Button>

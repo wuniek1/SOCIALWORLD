@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, connected_secret, youtube_client
-from studio.catalog.process import PLATFORM_DATA
+from studio.catalog.process import OTHER_PLATFORM, PLATFORM_DATA
 from studio.models import Channel, RefreshSettings
 from studio.services import channels as service
 from studio.services import refresh_jobs, usage
@@ -12,13 +12,14 @@ from studio.services.social import ProfileError, detect_platform
 from studio.services.youtube import YouTubeError
 
 router = APIRouter(prefix="/api/brands/{brand_id}/channels", tags=["channels"])
-NOTES = {item.key: item.note for item in PLATFORM_DATA}
+MANUAL = {item.key: item.note for item in PLATFORM_DATA if not item.automatic}
 
 
 class ChannelIn(BaseModel):
     address: str = Field(min_length=2, max_length=300)
     role: str = Field(pattern="^(own|competitor)$")
-    platform: str | None = Field(default=None, pattern="^(youtube|instagram|tiktok|facebook|linkedin)$")
+    platform: str | None = Field(default=None, pattern="^(youtube|instagram|tiktok|facebook|linkedin|other)$")
+    name: str = Field(default="", max_length=60)
 
 
 class ChannelIds(BaseModel):
@@ -48,13 +49,17 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
     platform = data.platform or detect_platform(data.address)
     if platform is None:
         raise HTTPException(422, "Nie rozpoznaję serwisu. Wklej pełny link do profilu albo wybierz serwis.")
+    name = data.name.strip()
+    if platform == OTHER_PLATFORM and (data.role != "own" or len(name) < 2):
+        raise HTTPException(422, "Nazwij konto, np. „Blog” albo „Threads”." if data.role == "own"
+                            else "Do obserwowania dodasz konta z serwisów z listy.")
     try:
         if platform == "youtube" and connected_secret(session, box, "youtube"):
             with youtube_client(request, session, box) as youtube:
                 channel = service.add_channel(session, brand, data.address, data.role, youtube)
                 usage.record_clients(session, brand.id, "channel_add", youtube=youtube)
         else:
-            channel = service.add_profile(session, brand, platform, data.address, data.role)
+            channel = service.add_profile(session, brand, platform, data.address, data.role, name)
     except (YouTubeError, ProfileError) as error:
         raise HTTPException(422, str(error)) from error
     session.commit()
@@ -82,8 +87,8 @@ def sync_all(brand: BrandDep, session: SessionDep, request: Request, box: Secret
 @router.post("/{channel_id}/sync")
 def sync_one(channel_id: int, brand: BrandDep, session: SessionDep, request: Request, box: SecretBoxDep) -> Channel:
     channel = _channel(session, brand.id, channel_id)
-    if channel.platform == "linkedin":
-        raise HTTPException(409, NOTES["linkedin"])
+    if channel.platform in MANUAL:
+        raise HTTPException(409, MANUAL[channel.platform])
     notes = _sync(session, request, box, brand.id, [channel])
     if notes:
         raise HTTPException(409, notes[0])

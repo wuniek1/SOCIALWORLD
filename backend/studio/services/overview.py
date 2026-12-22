@@ -27,6 +27,7 @@ from studio.models import (
 )
 from studio.services.jobs import aware
 from studio.services.progress import brand_progress
+from studio.services.publishing import place
 
 PATHS = {"brand": "marka", "analysis": "analiza", "topics": "tematy", "production": "produkcja",
          "publishing": "publikacja"}
@@ -171,7 +172,7 @@ def _calendar(session: Session, brand: Brand, board: Board, monday: date) -> lis
         moment = publication.published_at if publication.status == "published" else publication.scheduled_at
         if inside(moment):
             done = " · opublikowano" if publication.status == "published" else ""
-            events.append(Event("publish", title, aware(moment), 30, f"{publication.platform}{done}",
+            events.append(Event("publish", title, aware(moment), 30, f"{place(session, publication)}{done}",
                                 _link(brand, "publishing"), None if done else publication.id))
 
     def daily(when: str, weekday: int, title: str, minutes: int, link: str) -> None:

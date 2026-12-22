@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { nameOf, useCatalog } from "../catalog";
 import fala from "../assets/brand/fala.jpg";
 import { Button, ErrorNotice, Loading } from "../components/ui";
 import type { Welcome, WaveState } from "../types";
@@ -58,7 +57,6 @@ function NameForm({ initial, onSaved }: { initial: string; onSaved: () => void }
 
 export function Home() {
   const { data, error, reload } = useLoad(() => api.welcome(), []);
-  const catalog = useCatalog();
   const [renaming, setRenaming] = useState(false);
 
   if (error) return <ErrorNotice message={error} />;
@@ -108,7 +106,7 @@ export function Home() {
                 {data.upcoming.map((event) => (
                   <li key={event.link + event.start + event.title}>
                     <Link to={event.link}><strong className="clamp-2" title={event.title}>{event.title}</strong></Link>
-                    <span className="muted">{event.brand} · {nameOf(catalog.platforms, event.platform)} · {when.format(new Date(event.start))}</span>
+                    <span className="muted">{event.brand} · {event.place} · {when.format(new Date(event.start))}</span>
                   </li>
                 ))}
               </ul>

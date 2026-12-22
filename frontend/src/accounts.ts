@@ -1,11 +1,15 @@
 import type { Channel, DataSources } from "./types";
 
+/** Konto spoza listy serwisów (blog, Threads, newsletter): nazwa i link, bez pobierania danych. */
+export const OTHER = { key: "other", name: "Inne konto" };
+
 const PROFILE_URL: Record<string, (id: string) => string> = {
   youtube: (id) => `https://www.youtube.com/channel/${id}`,
   instagram: (id) => `https://www.instagram.com/${id}/`,
   tiktok: (id) => `https://www.tiktok.com/@${id}`,
   facebook: (id) => `https://www.facebook.com/${id}`,
   linkedin: (id) => `https://www.linkedin.com/company/${id}/`,
+  other: (id) => id,
 };
 
 export const profileUrl = (channel: Channel) =>

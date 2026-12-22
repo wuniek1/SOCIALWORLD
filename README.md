@@ -1,4 +1,4 @@
-# DËNËGA 0.37.6
+# DËNËGA 0.38.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,15 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.37.6
+## Co działa w 0.38.0
+
+- Moje konta: dowolna liczba kont w każdym serwisie i „Inne konto” (nazwa i link, np. blog, Threads, newsletter).
+  Inne konto wybierzesz w High Tide, a wyniki jego publikacji wpiszesz ręcznie.
+- High Tide i ekran powitalny pokazują, na które konto idzie materiał.
+- Załoga: „Dodaj agenta” tworzy własnego agenta marki. Agent sprawdza każdy nowy szkic albo pisze szkice, które mu zlecisz.
+  Ma instrukcję, model i skille, można go wyłączyć i usunąć, a do 10 własnych agentów przenosi się z marką w pliku ZIP.
+
+## Co działało w 0.37.6
 
 - Zdjęcia profilowe przy kontach: Virtual Hunter, wyniki wyszukiwania, Moje Konta, partnerzy w Harbor i panele szczegółów.
   Bez zdjęcia widać inicjał, a znaczek serwisu jest w rogu.

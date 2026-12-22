@@ -10,13 +10,12 @@ from typing import Protocol, TypeVar
 import httpx
 from sqlmodel import Session
 
-from studio.catalog.agents import AGENTS_BY_KEY
 from studio.services.ai import AIError, Completion
 from studio.services.claude import LIGHT_MODEL, ClaudeClient
 from studio.services.claude import MODEL as CLAUDE_MODEL
 from studio.services.credentials import connected_secret
 from studio.services.openai import OpenAIClient
-from studio.services.prompts import member_of
+from studio.services.prompts import agent_of, member_of
 from studio.services.secrets import SecretBox
 
 T = TypeVar("T")
@@ -46,7 +45,7 @@ def missing(session: Session, box: SecretBox, brand_id: str, agent_keys: list[st
     for agent_key in agent_keys:
         provider = provider_for(session, box, brand_id, agent_key)
         if connected_secret(session, box, provider) is None:
-            name = AGENTS_BY_KEY[agent_key].name
+            name = agent_of(member_of(session, brand_id, agent_key), agent_key).name
             if provider == "openai":
                 return f"{name} ma ustawiony model GPT. Podłącz OpenAI w Integracjach albo zmień model w Zespole."
             return f"Podłącz Claude w Integracjach, żeby {name} mógł pracować."

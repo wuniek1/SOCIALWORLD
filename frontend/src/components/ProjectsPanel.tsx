@@ -24,7 +24,6 @@ type Filter = "all" | ProductionItem["status"];
 const FILTERS: [Filter, string][] = [
   ["all", "Wszystkie"], ["to_approve", "Do akceptacji"], ["generating", "W toku"], ["approved", "Zatwierdzone"], ["failed", "Nieudane"],
 ];
-const AUTHORS: Record<string, string> = { scriptwriter: "Scenarzysta", copywriter: "Copywriter" };
 const isVideo = (format: string) => format === "short_video" || format === "long_video";
 
 export function ProjectsPanel({ brand, onBrandChange }: { brand: Brand; onBrandChange: () => Promise<void> }) {
@@ -157,7 +156,7 @@ function ApprovalSettings({ brandId, data, onChange }: {
           : `${clean} z ostatnich ${approved} zatwierdzonych materiałów przeszło bez Twoich poprawek.`}
         {data.approval === "manual" && ready && " Agenci piszą już w stylu marki: możesz spróbować akceptacji automatycznej."}
       </p>
-      <p className="muted small">Automat zatwierdza tylko materiały, do których Strażnik marki i Kontrola jakości nie mają uwag. Pozostałe czekają na Ciebie.</p>
+      <p className="muted small">Automat zatwierdza tylko materiały, do których nikt z kontroli nie ma uwag. Pozostałe czekają na Ciebie.</p>
       {error && <ErrorNotice message={error} />}
     </Popover>
   );
@@ -201,10 +200,27 @@ function SegmentSelect({ brandId, value, onChange }: { brandId: string; value: n
   );
 }
 
+/** Kto pisze szkic. Widać dopiero, gdy marka ma w Załodze własnego autora. */
+function AuthorSelect({ brandId, value, onChange }: { brandId: string; value: string; onChange: (key: string) => void }) {
+  const { data } = useLoad(() => api.team(brandId), [brandId]);
+  const own = (data ?? []).filter((member) => member.task === "author" && member.enabled);
+  if (own.length === 0) return null;
+  return (
+    <label className="field">
+      <span className="field-label">Kto pisze</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Automatycznie: Scenarzysta albo Copywriter</option>
+        {own.map((member) => <option key={member.agent_key} value={member.agent_key}>{member.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; onCreate: (input: ProjectInput) => Promise<void> }) {
   const [format, setFormat] = useState(brand.formats[0]);
   const [platform, setPlatform] = useState(brand.platforms[0]);
   const [segment, setSegment] = useState<number | null>(null);
+  const [author, setAuthor] = useState("");
   const [busy, setBusy] = useState(false);
   const brief = [topic.summary, topic.why_now && `Dlaczego teraz: ${topic.why_now}`, topic.idea?.hook && `Pomysł: ${topic.idea.hook}`]
     .filter(Boolean).join("\n");
@@ -219,9 +235,10 @@ function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; 
       <Popover align="right" className="button button-secondary" label="Napisz szkic">
         <FormatPlatform brand={brand} format={format} platform={platform} onFormat={setFormat} onPlatform={setPlatform} />
         <SegmentSelect brandId={brand.id} value={segment} onChange={setSegment} />
+        <AuthorSelect brandId={brand.id} value={author} onChange={setAuthor} />
         <Button disabled={busy} onClick={async () => {
           setBusy(true);
-          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id, segment_id: segment });
+          await onCreate({ title: topic.title, brief, format, platform, topic_id: topic.id, segment_id: segment, author });
           setBusy(false);
         }}>{busy ? "Zlecam…" : "Zleć szkic"}</Button>
       </Popover>
@@ -256,6 +273,7 @@ function NewProject({ brand, onCreate }: { brand: Brand; onCreate: (input: Proje
             <FormatPlatform brand={brand} format={value.format} platform={value.platform}
               onFormat={(format) => setValue({ ...value, format })} onPlatform={(platform) => setValue({ ...value, platform })} />
             <SegmentSelect brandId={brand.id} value={value.segment_id ?? null} onChange={(segment_id) => setValue({ ...value, segment_id })} />
+            <AuthorSelect brandId={brand.id} value={value.author ?? ""} onChange={(author) => setValue({ ...value, author })} />
             {error && <ErrorNotice message={error} />}
             <Button type="submit">Napisz szkic</Button>
           </form>
@@ -330,7 +348,7 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
             <h2>{item.title}</h2>
             <p className="muted">
               {nameOf(catalog.formats, item.format)} · {nameOf(catalog.platforms, item.platform)}
-              {item.author && ` · pisze: ${AUTHORS[item.author] ?? item.author}`}
+              {item.author && ` · pisze: ${item.author_name}`}
               {item.author_model && ` (${item.author_model})`}
               {item.edited && " · poprawiony przez Ciebie"}
             </p>
@@ -396,7 +414,7 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
           </section>
         )}
       </article>
-      <CrewPlan item={item} brandId={brandId} video={isVideo(item.format)} author={AUTHORS[item.author] ?? "Autor"} />
+      <CrewPlan item={item} brandId={brandId} video={isVideo(item.format)} author={item.author_name} />
     </div>
   );
 }

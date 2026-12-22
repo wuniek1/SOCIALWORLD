@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { OTHER } from "../accounts";
 import { nameOf, useCatalog } from "../catalog";
 import { Bar } from "../components/charts";
 import { Icon } from "../components/Icon";
@@ -113,7 +114,7 @@ function Calendar({ brand, onPublished }: { brand: Brand; onPublished: () => Pro
                 <PlatformMark platform={item.platform} />
                 <div>
                   <strong>{item.title}</strong>
-                  <span className="muted"> · {item.published_at && formatDateTime(item.published_at)}</span>
+                  <span className="muted"> · {item.place}{item.published_at && ` · ${formatDateTime(item.published_at)}`}</span>
                 </div>
                 <a href={item.post_url} target="_blank" rel="noreferrer">Zobacz post</a>
               </li>
@@ -134,6 +135,12 @@ function ScheduleCard({ brand, item, accounts, onSchedule }: {
   const [when, setWhen] = useState(tomorrowEvening());
   const [account, setAccount] = useState("");
   const options = accounts[platform] ?? [];
+  const other = accounts[OTHER.key] ?? [];
+
+  function choosePlatform(key: string) {
+    setPlatform(key);
+    setAccount(key === OTHER.key ? String(other[0].id) : "");
+  }
 
   return (
     <article className="tile publish-card">
@@ -145,13 +152,14 @@ function ScheduleCard({ brand, item, accounts, onSchedule }: {
         </div>
       </div>
       <div className="publish-fields">
-        <select aria-label="Serwis" value={platform} onChange={(e) => { setPlatform(e.target.value); setAccount(""); }}>
+        <select aria-label="Serwis" value={platform} onChange={(e) => choosePlatform(e.target.value)}>
           {brand.platforms.map((key) => <option key={key} value={key}>{nameOf(catalog.platforms, key)}</option>)}
+          {other.length > 0 && <option value={OTHER.key}>{OTHER.name}</option>}
         </select>
         <input aria-label="Termin" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
         {options.length > 0 && (
           <select aria-label="Konto" value={account} onChange={(e) => setAccount(e.target.value)}>
-            <option value="">Konto marki</option>
+            {platform !== OTHER.key && <option value="">Konto marki</option>}
             {options.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
           </select>
         )}
@@ -179,6 +187,7 @@ function PlannedRow({ brandId, item, act, onPublished }: {
       <PlatformMark platform={item.platform} />
       <div className="publish-main">
         <strong>{new Date(item.scheduled_at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })} · {item.title}</strong>
+        <span className="muted small"> {item.place}</span>
         {item.overdue && <Badge tone="warn">Czas minął</Badge>}
         {mode === "publish" && (
           <form className="row" onSubmit={(e) => { e.preventDefault(); act(async () => {
@@ -313,7 +322,7 @@ function ResultRow({ brandId, row, best, onSaved }: {
         <PlatformMark platform={row.platform} />
         <div>
           <strong>{row.title}</strong>
-          <span className="muted"> · {row.published_at && formatDateTime(row.published_at)} · <a href={row.post_url} target="_blank" rel="noreferrer">post</a></span>
+          <span className="muted"> · {row.place} · {row.published_at && formatDateTime(row.published_at)} · <a href={row.post_url} target="_blank" rel="noreferrer">post</a></span>
         </div>
         {row.vs_median !== null && (
           <span className="result-ratio" title="Wynik względem mediany konta">

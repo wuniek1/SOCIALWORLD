@@ -39,7 +39,7 @@ function stepsOf(item: ProductionItem, brandId: string, author: string, video: b
       detail: writing ? "Pisze szkic" : item.status === "failed" ? item.error : item.author_model || "Szkic gotowy",
     },
     {
-      who: "Strażnik marki i Kontrola jakości", task: "Zgodność z marką, fakty, wymogi formatu", target: "kontrola",
+      who: review.checks?.map((check) => check.name).join(", ") || "Strażnik marki i Kontrola jakości", task: "Zgodność z marką, fakty, wymogi formatu", target: "kontrola",
       state: review.score === undefined ? (writing ? "running" : "todo") : "done",
       detail: review.score === undefined ? "Sprawdzą szkic, gdy będzie gotowy"
         : `${review.score}/100 · ${review.passed ? "bez uwag" : "są uwagi"}`,

@@ -6,6 +6,7 @@ from statistics import median
 
 from sqlmodel import Session, delete, func, select
 
+from studio.catalog.process import PLATFORM_NAMES
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
 from studio.services import apify, avatars, costs, usage
 from studio.services.apify import ApifyClient, ApifyError, PostInfo, ProfileData
@@ -24,17 +25,18 @@ def channels_of(session: Session, brand_id: str, platform: str | None = None) ->
     return list(session.exec(query.order_by(Channel.role.desc(), Channel.created_at)).all())
 
 
-def add_profile(session: Session, brand: Brand, platform: str, text: str, role: str) -> Channel:
-    """Profil zapisany bez pobierania danych: inne serwisy albo YouTube bez podłączonego klucza."""
+def add_profile(session: Session, brand: Brand, platform: str, text: str, role: str, name: str = "") -> Channel:
+    """Profil zapisany bez pobierania danych: inne serwisy albo YouTube bez podłączonego klucza. Własna nazwa
+    opisuje konto spoza listy serwisów."""
     profile = parse_profile(platform, text)
     duplicate = session.exec(select(Channel).where(
         Channel.brand_id == brand.id, Channel.platform == platform, Channel.external_id == profile.external_id)).first()
     if duplicate:
         raise ProfileError(f"Profil {profile.handle} jest już na liście.")
     channel = Channel(brand_id=brand.id, platform=platform, role=role, external_id=profile.external_id,
-                      handle=profile.handle, title=profile.handle)
+                      handle=profile.handle, title=name or profile.handle)
     session.add(channel)
-    session.add(ChangeLog(brand_id=brand.id, area="channels", summary=f"Dodano profil {platform}: {profile.handle}"))
+    session.add(ChangeLog(brand_id=brand.id, area="channels", summary=f"Dodano profil {PLATFORM_NAMES[platform]}: {channel.title}"))
     session.flush()
     return channel
 

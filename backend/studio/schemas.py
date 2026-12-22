@@ -4,7 +4,7 @@ import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from studio.catalog.agents import COLLABORATION, MODEL_CHOICES
+from studio.catalog.agents import COLLABORATION, MODEL_CHOICES, OWN_TASKS
 from studio.catalog.process import FORMAT_KEYS, LANGUAGE_KEYS, PLATFORM_KEYS, TONE_KEYS
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -126,3 +126,24 @@ class CredentialIn(BaseModel):
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
+
+
+class OwnAgentIn(BaseModel):
+    """Własny agent marki: kim jest, jak pracuje i czy pisze szkice, czy je sprawdza."""
+
+    name: str = Field(min_length=2, max_length=60)
+    duty: str = Field(min_length=5, max_length=200)
+    task: str
+    instructions: str = Field(min_length=20, max_length=4000)
+
+    @field_validator("name", "duty", "instructions", mode="before")
+    @classmethod
+    def _stripped(cls, value: str) -> str:
+        return str(value or "").strip()
+
+    @field_validator("task")
+    @classmethod
+    def _task(cls, value: str) -> str:
+        if value not in OWN_TASKS:
+            raise ValueError("Nieznane zadanie")
+        return value

@@ -166,3 +166,28 @@ def test_sync_and_remove_only_chosen_channels(youtube, brand):
     assert len(youtube.get(url).json()) == 2
     assert youtube.post(f"{url}/remove", json={"ids": [first["id"]]}).status_code == 204
     assert [c["id"] for c in youtube.get(url).json()] == [second["id"]]
+
+
+def test_several_own_accounts_in_one_platform(client, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+    for address in ("https://www.instagram.com/kawa.pl", "https://www.instagram.com/kawa.sklep"):
+        assert client.post(url, json={"address": address, "role": "own", "platform": "instagram"}).status_code == 201
+    assert len(client.get(f"{url}?role=own&platform=instagram").json()) == 2
+
+
+def test_other_account_needs_name_and_safe_link(client, brand):
+    url = f"/api/brands/{brand['id']}/channels"
+
+    def add(address, **extra):
+        return client.post(url, json={"address": address, "role": "own", "platform": "other", "name": "Threads", **extra})
+
+    saved = add("www.Threads.net/@Kawa.PL/").json()
+    assert (saved["title"], saved["handle"], saved["external_id"]) == (
+        "Threads", "threads.net/@Kawa.PL", "https://www.threads.net/@Kawa.PL")
+    assert add("https://www.threads.net/@Kawa.PL").status_code == 422
+    assert add("https://blog.pl", name=" ").status_code == 422
+    assert add("https://blog.pl", role="competitor").status_code == 422
+    for address in ("javascript:alert(1)", "ftp://blog.pl", "to nie link", "http://["):
+        assert add(address).status_code == 422
+    assert "Instagram" in add("https://www.instagram.com/kawa").json()["detail"]
+    assert client.post(f"{url}/{saved['id']}/sync").status_code == 409

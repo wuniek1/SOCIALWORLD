@@ -218,3 +218,46 @@ def test_two_proposals_to_choose_from(connect, url, brand):
 
 def fetch(client, url, item_id):
     return next(item for item in client.get(url).json()["items"] if item["id"] == item_id)
+
+
+def own_agent(client, brand, **extra):
+    data = {"name": "Radca prawny", "duty": "Pilnuje granic porady prawnej.", "task": "check",
+            "instructions": "Sprawdź, czy materiał odsyła do prawnika i nic nie obiecuje.", **extra}
+    return client.post(f"/api/brands/{brand['id']}/team", json=data).json()["agent_key"]
+
+
+def test_own_checker_reviews_every_draft_until_switched_off(connect, url, brand):
+    client = connect("anthropic")
+    key = own_agent(client, brand)
+    item = client.post(url, json=project()).json()
+    assert [check["name"] for check in item["review"]["checks"]] == ["Strażnik marki", "Kontrola jakości", "Radca prawny"]
+    request = [r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_ocene"][-1]
+    assert "Jesteś agentem „Radca prawny”" in fake_claude.system_text(request)
+    assert "Pilnuje granic" in fake_claude.system_text(request) and "odsyła do prawnika" in fake_claude.system_text(request)
+
+    client.patch(f"/api/brands/{brand['id']}/team/{key}", json={"enabled": False})
+    second = client.post(url, json=project(title="Drugi materiał")).json()
+    assert len(second["review"]["checks"]) == 2
+
+
+def test_own_checker_blocks_automatic_approval(connect, url, brand, monkeypatch):
+    client = connect("anthropic")
+    client.put(f"{url}/settings/approval", json={"approval": "auto"})
+    own_agent(client, brand)
+    monkeypatch.setattr(fake_claude, "review_passed", False)
+    assert client.post(url, json=project()).json()["status"] == "to_approve"
+
+
+def test_own_author_writes_the_draft_and_can_be_removed_later(connect, url, brand):
+    client = connect("anthropic")
+    key = own_agent(client, brand, name="Tata z bloga", task="author")
+    item = client.post(url, json=project(author=key)).json()
+    draft = next(r for r in fake_claude.requests if r["tools"][0]["name"] == "zapisz_szkic")
+    assert item["author"] == key and "„Tata z bloga”" in fake_claude.system_text(draft)
+    assert client.get(url).json()["items"][0]["author_name"] == "Tata z bloga"
+    assert client.post(url, json=project(author="wlasny-nieznany")).status_code == 409
+
+    client.delete(f"/api/brands/{brand['id']}/team/{key}")
+    assert client.get(url).json()["items"][0]["author_name"] == "Usunięty agent"
+    revised = client.post(f"{url}/{item['id']}/revise", json={"feedback": "Krócej, proszę"}).json()
+    assert revised["author"] == "scriptwriter" and revised["status"] == "to_approve"

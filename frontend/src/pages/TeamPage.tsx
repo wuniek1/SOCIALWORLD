@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
+import { ownAgent } from "../agents";
 import { api } from "../api";
 import { useCatalog } from "../catalog";
 import type { BrandContext } from "../components/Layout";
-import { Badge, Button, Drawer, ErrorNotice, IconButton, Loading, PageHeader, Tabs, Toggle } from "../components/ui";
+import { Icon } from "../components/Icon";
+import { EMPTY_AGENT, OwnAgentForm } from "../components/OwnAgentForm";
+import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, IconButton, Loading, PageHeader, Tabs, Toggle } from "../components/ui";
 import { useLoad } from "../useLoad";
 import { SkillsPanel } from "../components/SkillsPanel";
-import type { Agent, BrandSkill, TeamMember } from "../types";
+import type { Agent, BrandSkill, OwnAgentInput, TeamMember } from "../types";
 
 export function TeamPage() {
   const { brand } = useOutletContext<BrandContext>();
@@ -14,6 +17,7 @@ export function TeamPage() {
   const { data: team, setData: setTeam, error, reload: reloadTeam } = useLoad(() => api.team(brand.id), [brand.id]);
   const { data: skills, setData: setSkills, error: skillsError } = useLoad(() => api.skills(brand.id), [brand.id]);
   const [actionError, setActionError] = useState("");
+  const [adding, setAdding] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get("widok") === "skille" ? "skille" : "zespol";
 
@@ -33,6 +37,7 @@ export function TeamPage() {
   }
 
   const memberOf = (key: string) => team.find((member) => member.agent_key === key);
+  const own = team.flatMap((member) => (member.task ? [ownAgent(member, member.task)] : []));
   const active = team.filter((member) => member.enabled).length;
 
   return (
@@ -40,7 +45,18 @@ export function TeamPage() {
       <PageHeader title="Załoga"
         lead={`${active} z ${team.length} agentów pracuje dla marki ${brand.name}. Rdzeń działa zawsze.`} />
       <Tabs label="Zespół" tabs={[["zespol", "Zespół", team.length], ["skille", "Skille", skills.length]]} value={view}
-        onChange={(key) => setParams({ widok: key })} />
+        onChange={(key) => setParams({ widok: key })}>
+        {view === "zespol" && <Button onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Dodaj agenta</Button>}
+      </Tabs>
+      {adding && (
+        <Drawer wide label="Nowy agent" title="Nowy agent" kicker={`Dla marki ${brand.name}`} onClose={() => setAdding(false)}>
+          <OwnAgentForm initial={EMPTY_AGENT} submitLabel="Dodaj do Załogi" examples onSubmit={async (data) => {
+            const added = await api.addOwnAgent(brand.id, data);
+            setTeam([...team, added]);
+            setAdding(false);
+          }} />
+        </Drawer>
+      )}
       {actionError && <ErrorNotice message={actionError} />}
 
       {view === "skille" && (
@@ -51,12 +67,22 @@ export function TeamPage() {
         <section key={group.key} className="card">
           <h2>{group.name}</h2>
           <ul className="agent-list">
-            {agents.filter((agent) => agent.group === group.key).map((agent) => {
+            {[...agents, ...own].filter((agent) => agent.group === group.key).map((agent) => {
               const member = memberOf(agent.key);
               return member ? (
                 <AgentRow key={agent.key} member={member} agent={agent} skills={skills}
                   onChange={(change) => run(() => api.updateAgent(brand.id, agent.key, change), replace)}
-                  onReset={() => run(() => api.resetAgent(brand.id, agent.key), replace)} />
+                  onReset={() => run(() => api.resetAgent(brand.id, agent.key), replace)}
+                  onEdit={async (data) => replace(await api.editOwnAgent(brand.id, agent.key, data))}
+                  onDelete={async () => {
+                    setActionError("");
+                    try {
+                      await api.deleteOwnAgent(brand.id, agent.key);
+                      setTeam(team.filter((item) => item.agent_key !== agent.key));
+                    } catch (e) {
+                      setActionError((e as Error).message);
+                    }
+                  }} />
               ) : (
                 <AvailableRow key={agent.key} agent={agent}
                   onAdd={() => run(() => api.addAgent(brand.id, agent.key), (added) => setTeam([...team, added]))} />
@@ -92,6 +118,9 @@ type RowProps = {
   skills: BrandSkill[];
   onChange: (change: Partial<TeamMember>) => void;
   onReset: () => void;
+  /** Tylko własny agent: zmiana opisu i usunięcie. */
+  onEdit: (data: OwnAgentInput) => Promise<void>;
+  onDelete: () => void;
 };
 
 const COLLABORATION_HINTS: Record<string, string> = {
@@ -100,9 +129,9 @@ const COLLABORATION_HINTS: Record<string, string> = {
   two_proposals: "Agent pisze dwie propozycje z innym hakiem i budową; obie przechodzą kontrolę, a w projekcie wybierasz lepszą.",
 };
 
-function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
+function AgentRow({ agent, member, skills, onChange, onReset, onEdit, onDelete }: RowProps) {
   const { models, collaboration, collaborative } = useCatalog();
-  const canCollaborate = collaborative.includes(agent.key);
+  const canCollaborate = collaborative.includes(agent.key) || member.task === "author";
   const [open, setOpen] = useState(false);
   const assigned = member.skills.map((key) => skills.find((skill) => skill.key === key)).filter((s) => s !== undefined);
 
@@ -110,7 +139,7 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
     <li className={`agent-row ${member.enabled ? "" : "agent-off"}`}>
       <div className="agent-main">
         <strong>
-          {agent.name} {agent.core && <Badge>Rdzeń</Badge>} {member.instructions && <Badge tone="warn">Własna instrukcja</Badge>}
+          {agent.name} {agent.core && <Badge>Rdzeń</Badge>} {member.task ? <Badge tone="ok">Twój agent</Badge> : member.instructions && <Badge tone="warn">Własna instrukcja</Badge>}
         </strong>
         <span className="clamp-1" title={agent.duty}>{agent.duty}</span>
       </div>
@@ -120,8 +149,14 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
 
       {open && (
         <Drawer wide label={`Ustawienia: ${agent.name}`} title={agent.name} kicker={agent.duty} onClose={() => setOpen(false)}
-          footer={<Button variant="quiet" onClick={onReset}>Przywróć wszystkie ustawienia domyślne</Button>}>
-          <p className="highlight"><strong>Przykład pracy:</strong> {agent.example}</p>
+          footer={member.task
+            ? <ConfirmButton label="Usuń agenta" question="Usunąć agenta z Załogi?" onConfirm={onDelete} />
+            : <Button variant="quiet" onClick={onReset}>Przywróć wszystkie ustawienia domyślne</Button>}>
+          {agent.example && <p className="highlight"><strong>Przykład pracy:</strong> {agent.example}</p>}
+          {member.task && (
+            <OwnAgentForm submitLabel="Zapisz zmiany" onSubmit={onEdit}
+              initial={{ name: member.name, duty: member.duty, task: member.task, instructions: member.instructions ?? "" }} />
+          )}
           <div className="settings-grid">
             <label className="field">
               <span className="field-label">Model</span>
@@ -148,7 +183,10 @@ function AgentRow({ agent, member, skills, onChange, onReset }: RowProps) {
           </div>
           <AgentSkills agent={agent} assigned={assigned} skills={skills}
             onChange={(keys) => onChange({ skills: keys })} />
-          <InstructionsEditor key={member.instructions ?? "studio"} agent={agent} member={member} onSave={(instructions) => onChange({ instructions })} />
+          {!member.task && (
+            <InstructionsEditor key={member.instructions ?? "studio"} agent={agent} member={member}
+              onSave={(instructions) => onChange({ instructions })} />
+          )}
         </Drawer>
       )}
     </li>

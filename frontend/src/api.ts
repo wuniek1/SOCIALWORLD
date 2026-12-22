@@ -1,6 +1,6 @@
 import type {
   AccountInput, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -94,6 +94,10 @@ export const api = {
 
   team: (id: string) => request<TeamMember[]>(`/api/brands/${id}/team`),
   addAgent: (id: string, agent: string) => request<TeamMember>(`/api/brands/${id}/team/${agent}`, json("POST")),
+  addOwnAgent: (id: string, data: OwnAgentInput) => request<TeamMember>(`/api/brands/${id}/team`, json("POST", data)),
+  editOwnAgent: (id: string, agent: string, data: OwnAgentInput) =>
+    request<TeamMember>(`/api/brands/${id}/team/${agent}`, json("PUT", data)),
+  deleteOwnAgent: (id: string, agent: string) => request<void>(`/api/brands/${id}/team/${agent}`, json("DELETE")),
   updateAgent: (id: string, agent: string, change: Partial<TeamMember>) =>
     request<TeamMember>(`/api/brands/${id}/team/${agent}`, json("PATCH", change)),
   resetAgent: (id: string, agent: string) =>
@@ -109,8 +113,8 @@ export const api = {
 
   channels: (id: string, role?: "own" | "competitor") =>
     request<Channel[]>(`/api/brands/${id}/channels${role ? `?role=${role}` : ""}`),
-  addChannel: (id: string, address: string, role: string, platform?: string) =>
-    request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role, platform: platform || null })),
+  addChannel: (id: string, address: string, role: string, platform = "", name = "") =>
+    request<Channel>(`/api/brands/${id}/channels`, json("POST", { address, role, platform: platform || null, name })),
   channelTrends: (id: string) => request<Record<number, ChannelTrend>>(`/api/brands/${id}/channels/trends`),
   syncChannels: (id: string, role: "own" | "competitor", ids: number[]) =>
     request<{ notes: string[] }>(`/api/brands/${id}/channels/sync?role=${role}`, json("POST", { ids })),

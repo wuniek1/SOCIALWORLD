@@ -8,19 +8,17 @@ from datetime import datetime
 from pydantic import Field
 from sqlmodel import Session, select
 
-from studio.catalog.agents import AGENTS_BY_KEY
-from studio.catalog.process import FORMATS, PLATFORMS
+from studio.catalog.process import FORMATS, PLATFORM_NAMES
 from studio.models import Brand, Report
 from studio.services import costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.audiences import segments_of
 from studio.services.llm import Brain
-from studio.services.production import CHECK_NAMES, VIDEO, author_for
-from studio.services.prompts import system_prompt
+from studio.services.production import VIDEO, author_for, checkers
+from studio.services.prompts import agent_of, member_of, system_prompt
 
 WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 FORMAT_NAMES = {option.key: option.name for option in FORMATS}
-PLATFORM_NAMES = {option.key: option.name for option in PLATFORMS}
 
 
 class PlanForm(Tolerant):
@@ -56,8 +54,10 @@ def _last_report(session: Session, brand: Brand) -> str:
 
 def steps(session: Session, brand: Brand, format_key: str, publish_at: datetime | None) -> list[dict]:
     """Kolejne kroki Załogi dla planu – te same, które Produkcja wykona po zleceniu."""
-    author = AGENTS_BY_KEY[author_for(session, brand.id, format_key)].name
-    checks = " i ".join(CHECK_NAMES.values())
+    author_key = author_for(session, brand.id, format_key)
+    author = agent_of(member_of(session, brand.id, author_key), author_key).name
+    *others, last = checkers(session, brand.id).values()
+    checks = f"{', '.join(others)} i {last}"
     media = ("Wideo: plan ujęć, kadry w stylu marki, klipy, lektor, muzyka i montaż – z wyceną przed zleceniem"
              if format_key in VIDEO else "Grafiki w stylu marki – z kosztem przed zleceniem")
     when = (f"{WEEKDAYS[publish_at.weekday()]} {publish_at:%d.%m, %H:%M}" if publish_at
