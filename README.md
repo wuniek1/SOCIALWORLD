@@ -1,4 +1,4 @@
-# DËNËGA 0.50.0
+# DËNËGA 0.51.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,17 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.50.0
+## Co działa w 0.51.0
+
+- **Edytor wideo.** Gotową rolkę otwierasz w Wave Studio przyciskiem „Otwórz w edytorze”. Tniesz, skracasz, przestawiasz
+  i zamieniasz ujęcia na osi czasu, a lektor, napisy i teksty jadą razem ze swoim ujęciem.
+- **Warstwy.** Na ujęcia kładziesz tekst, zdjęcia, grafiki, logo i filmy: z ramką, kryciem, efektem koloru i sposobem wejścia.
+  Przezroczyste PNG zostaje przezroczyste. Do ujęć są przejścia, przybliżenie i ruch kadru.
+- **Dźwięk.** Osobna głośność lektora, muzyki i każdego nagrania, własna muzyka z Materiałów. Napisy można poprawić albo wyłączyć.
+- **Bez kosztów i bez ryzyka.** Zmiany zapisują się same i nic nie kosztują, a „Cofnij” działa krok po kroku. Nowy plik powstaje
+  dopiero po „Zapisz nową wersję”, a wersja Załogi czeka obok.
+
+## Co działało w 0.50.0
 
 - **Własne nagranie w rolce.** Do każdej sceny możesz wstawić film z Materiałów, od wybranej do wybranej sekundy, z oryginalnym
   dźwiękiem albo pod lektorem. Wybrane przed zleceniem oszczędza klip AI, a w gotowej rolce nic nie kosztuje. Napisy powstają

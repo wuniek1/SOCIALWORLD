@@ -72,6 +72,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   obrazu wysłanego do generatora nazywa `visual_prompts.References`; wzorce stylu z Brandingu niosą tylko smak.
 - Własne nagrania w rolce (`services/recordings.py`): fragment w sekundach źródła w `ProductionItem.recordings`, a po planie
   w `scenes[].recording`. Długość sceny w rolce liczy `recordings.length`; `scene["duration"]` to zawsze czas zdania lektora.
+- Montaż rolki: jeden zapis `Edit` (`services/editing.py`) dla rolki Załogi (`crew`) i poprawionej w edytorze (`plan["edit"]`,
+  `api/editor.py`), jeden montaż w `montage.render`. Podgląd w przeglądarce (`frontend/src/editor/Stage.tsx`) używa tych samych
+  obrazów z serwera i liczb z `catalog/editing.py`: zmiana wyglądu w montażu wymaga tej samej zmiany w podglądzie.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Publikacja: `services/publishing.py` (plan, pakiet, wyniki) i `services/delivery.py` (zgoda, wysyłka i stan przez Zernio;
   klient w `zernio.py`, łączenie kont w `api/connect.py`). Jeden klucz obsługuje wiele marek: konta każdej leżą w jej
@@ -84,7 +87,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 
 **Frontend** (`frontend/src`, React 18 + React Router 7 + Vite 8, bez biblioteki UI):
 - `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek (Koszty, Integracje i Przenieś markę działają w marce i poza nią, więc w marce linkuj względnie: `../ustawienia`); `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
-- Ekrany: `pages/Home.tsx` (powitanie), `pages/NewBrandPage.tsx` (trzy drogi do marki), `pages/FirstWavePage.tsx` (kreator), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
+- Ekrany: `pages/Home.tsx` (powitanie), `pages/NewBrandPage.tsx` (trzy drogi do marki), `pages/FirstWavePage.tsx` (kreator), `pages/FlowPage.tsx` (Przypływ), `pages/EditorPage.tsx` (edytor wideo na całym ekranie; części w `editor/`, zmiany montażu w czystym `edit.ts`), moduły w `pages/*Page.tsx`.
 - Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`,
   `charts.tsx` (`Sparkline`, `Bar`, `ScoreRing`), `ui.tsx` (przyciski, pola i układ ekranu).
 - Układ ekranu: `PageHeader` (małe ustawienia modułu w `meta`), `Tabs`, `Sections` (ustawienia zamiast przewijania),

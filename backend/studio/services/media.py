@@ -149,6 +149,8 @@ def assets_of(session: Session, brand_id: str, kind: str = "", query: str = "") 
 def remove(session: Session, data_dir: Path, asset: MediaAsset) -> None:
     path_of(data_dir, asset).unlink(missing_ok=True)
     thumb_of(data_dir, asset).unlink(missing_ok=True)
+    for copy in (folder(data_dir, asset.brand_id) / "podglad").glob(f"{Path(asset.stored).stem}.*"):  # kopie z edytora wideo
+        copy.unlink()
     session.delete(asset)
     session.commit()
 

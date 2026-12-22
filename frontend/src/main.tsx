@@ -9,6 +9,7 @@ import { BrandPage } from "./pages/BrandPage";
 import { BrandWizard } from "./pages/BrandWizard";
 import { BrandingPage } from "./pages/BrandingPage";
 import { CostsPage } from "./pages/CostsPage";
+import { EditorPage } from "./pages/EditorPage";
 import { FirstWavePage } from "./pages/FirstWavePage";
 import { FlowPage } from "./pages/FlowPage";
 import { Home } from "./pages/Home";
@@ -42,6 +43,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="koszty" element={<CostsPage />} />
               <Route path="przenies" element={<TransferPage />} />
             </Route>
+            <Route path="marka/:brandId/produkcja/:itemId/montaz" element={<EditorPage />} />
             <Route path="marka/:brandId" element={<BrandLayout />}>
               <Route index element={<Navigate to="przyplyw" replace />} />
               <Route path="przyplyw" element={<FlowPage />} />
