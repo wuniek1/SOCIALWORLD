@@ -516,7 +516,7 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
     style = montage.caption_style(kit.caption_style, tuning)
     captions = montage.chunk_words(words_of(video.plan), style)
     titles = _titles(item, video.plan["scenes"]) if tuning.screen_text else []
-    font = branding.folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
+    font = branding.font_path(data_dir, kit, "heading")
     logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
     work = base / "montaz"
     shutil.rmtree(work, ignore_errors=True)

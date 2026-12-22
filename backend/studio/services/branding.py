@@ -5,14 +5,15 @@ import re
 import secrets
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 from sqlmodel import Session
 
 from studio.catalog.design import Tuning
-from studio.catalog.fonts import FONTS
+from studio.catalog.fonts import FONTS, font_file
 from studio.catalog.layouts import LAYOUTS
 from studio.catalog.voice import VOICE_PRESETS, VoiceSettings
 from studio.models import Brand, BrandKit
+from studio.services.colors import INK, WHITE, contrast
 from studio.services.montage import CAPTION_STYLES, caption_image, caption_style
 from studio.services.motion import MOTION_STYLES
 
@@ -59,6 +60,27 @@ def save_logo(data_dir: Path, brand_id: str, kind: str, content: bytes) -> None:
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise BrandingError("To nie jest obraz. Wgraj logo jako PNG (najlepiej z przezroczystym tłem), "
                             "JPG albo WebP.") from error
+    _save_png(data_dir, brand_id, kind, picture)
+
+
+def make_wordmark(data_dir: Path, brand: Brand, kit: BrandKit) -> None:
+    """Logotyp na start, bez kosztów: nazwa złożona fontem i kolorami marki oraz sygnet z pierwszą literą."""
+    font = ImageFont.truetype(str(font_path(data_dir, kit, "heading") or font_file(FONTS[0], "heading")), 240)
+    primary, light = brand.colors.get("primary", INK), brand.colors.get("secondary", WHITE)
+    light = light if contrast(light, primary) >= 3 else WHITE if contrast(WHITE, primary) >= 3 else INK
+    left, top, right, bottom = font.getbbox(brand.name)
+    for kind, color in (("main", primary if contrast(primary, WHITE) >= 3 else INK), ("dark", light)):
+        picture = Image.new("RGBA", (right - left, bottom - top), (0, 0, 0, 0))
+        ImageDraw.Draw(picture).text((-left, -top), brand.name, font=font, fill=color)
+        _save_png(data_dir, brand.id, kind, picture)
+    icon = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(icon)
+    draw.rounded_rectangle((0, 0, 511, 511), radius=112, fill=primary)
+    draw.text((256, 256), brand.name[0].upper(), font=font.font_variant(size=320), fill=light, anchor="mm")
+    _save_png(data_dir, brand.id, "icon", icon)
+
+
+def _save_png(data_dir: Path, brand_id: str, kind: str, picture: Image.Image) -> None:
     picture.thumbnail((MAX_LOGO_SIDE, MAX_LOGO_SIDE))
     target = folder(data_dir, brand_id)
     target.mkdir(parents=True, exist_ok=True)
@@ -117,9 +139,8 @@ def caption_preview(data_dir: Path, brand: Brand, kit: BrandKit, style_key: str)
     """Podgląd stylu napisów fontem i kolorami marki na ciemnym tle (jak w kadrze rolki)."""
     if style_key not in CAPTION_STYLES:
         raise BrandingError("Nie ma takiego stylu napisów.")
-    font = folder(data_dir, brand.id) / kit.heading_file if kit.heading_file else None
     style = caption_style(style_key, tuning_of(kit))
-    caption = caption_image(PREVIEW_WORDS[:style.words], 1080, font, style, active=1,
+    caption = caption_image(PREVIEW_WORDS[:style.words], 1080, font_path(data_dir, kit, "heading"), style, active=1,
                             accent=brand.colors.get("accent", ""), panel=brand.colors.get("primary", ""))
     background = Image.new("RGB", (1080, 420), (58, 52, 48))
     gradient = Image.linear_gradient("L").resize((1080, 420)).convert("RGB")
@@ -160,6 +181,12 @@ def save_font(data_dir: Path, kit: BrandKit, role: str, filename: str, content: 
     (target / f"font-{role}{suffix}").write_bytes(content)
     setattr(kit, f"{role}_file", f"font-{role}{suffix}")
     setattr(kit, f"{role}_font", Path(filename).stem.replace("_", " ").replace("-", " ").strip()[:60] or "Własny font")
+
+
+def font_path(data_dir: Path, kit: BrandKit, role: str) -> Path | None:
+    """Plik fontu marki do grafik i napisów: wgrany przez użytkownika albo font z listy."""
+    own = getattr(kit, f"{role}_file")
+    return folder(data_dir, kit.brand_id) / own if own else font_file(getattr(kit, f"{role}_font"), role)
 
 
 def remove_font(data_dir: Path, kit: BrandKit, role: str) -> None:

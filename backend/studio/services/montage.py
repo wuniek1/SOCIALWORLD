@@ -11,8 +11,8 @@ import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageFont
 
 from studio.catalog.design import Tuning, uppercase
+from studio.catalog.fonts import FOLDER as FONT_FOLDER
 
-FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FPS = 30
 MUSIC_VOLUME = 0.12  # muzyka pod lektorem: wyraźnie ciszej niż głos
 TARGET_LOUDNESS = -14  # LUFS, poziom zalecany przez serwisy wideo
@@ -66,7 +66,7 @@ def _font(path: Path | None, size: int) -> ImageFont.FreeTypeFont:
             return ImageFont.truetype(str(path), size)
         except OSError:
             pass
-    return ImageFont.truetype(str(FONTS / "DMSans-Bold.ttf"), size)
+    return ImageFont.truetype(str(FONT_FOLDER / "DMSans-Bold.ttf"), size)
 
 
 @dataclass(frozen=True)

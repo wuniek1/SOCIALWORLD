@@ -150,3 +150,12 @@ def test_designer_proposes_a_style_that_is_applied_only_on_approval(connect, bra
 
 def test_proposal_needs_a_model(client, brand):
     assert client.post(f"{url(brand)}/proposal").status_code == 409
+
+
+def test_font_from_the_list_changes_graphics_and_captions(client, brand):
+    def previews():
+        return [client.get(f"{url(brand)}/{path}").content for path in ("layout-preview/panel", "caption-preview/highlight")]
+
+    before = previews()
+    client.put(url(brand), json={"colors": brand["colors"], "heading_font": "Playfair Display", "body_font": "Lora"})
+    assert all(old != new for old, new in zip(before, previews(), strict=True))

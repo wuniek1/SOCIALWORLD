@@ -4,6 +4,7 @@ import { api } from "../api";
 import { ColorsEditor } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
 import { Button, ErrorNotice, Field, Hint, Loading, PageHeader, Sections, type Section } from "../components/ui";
+import { fontFamily } from "../fonts";
 import { useLoad } from "../useLoad";
 import type { Branding, DesignProposal, FontRole, LogoKind, StyleOption, TextCase, Tuning, Voice } from "../types";
 
@@ -86,6 +87,8 @@ export function BrandingPage() {
 function BrandBoard({ brandId, branding, onChange, onOpen }: ChoiceProps & { onOpen: (key: SectionKey) => void }) {
   const [version] = useState(Date.now);
   const logo = branding.logos.find((item) => item.present);
+  const heading = fontName(branding, "heading");
+  const headingFont = branding.font_choices.includes(heading) ? fontFamily(heading, "heading") : undefined;
   const tile = (key: SectionKey, label: string, children: ReactNode, className = "") => (
     <button type="button" className={`tile board-tile ${className}`} onClick={() => onOpen(key)}>
       <span className="board-visual">{children}</span>
@@ -103,7 +106,7 @@ function BrandBoard({ brandId, branding, onChange, onOpen }: ChoiceProps & { onO
           <span key={key} className="board-color" style={{ background: branding.colors[key] }} />
         )), "board-colors")}
         {tile("kolory", "Fonty", (
-          <span className="board-fonts"><strong>Aa</strong><span>{fontName(branding, "heading")}</span><span className="muted">{fontName(branding, "body")}</span></span>
+          <span className="board-fonts"><strong style={{ fontFamily: headingFont }}>Aa</strong><span>{fontName(branding, "heading")}</span><span className="muted">{fontName(branding, "body")}</span></span>
         ))}
         {tile("grafiki", `Grafiki: ${labelOf(branding.graphic_layouts, branding.graphic_layout)}`,
           <img src={api.layoutPreviewUrl(brandId, branding.graphic_layout, previewVersion(branding))} alt="Podgląd grafiki" />)}

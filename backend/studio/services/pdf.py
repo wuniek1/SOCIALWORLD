@@ -14,10 +14,10 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from studio.catalog.fonts import FOLDER as FONT_FOLDER
 from studio.models import Brand
 from studio.services.analysis_report import ReportContent
 
-FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 INK = colors.HexColor("#1d2733")
 MUTED = colors.HexColor("#4a5866")
 LINE = colors.HexColor("#dcd9d0")
@@ -25,8 +25,8 @@ LINE = colors.HexColor("#dcd9d0")
 
 def _register_fonts() -> None:
     if "DMSans" not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont("DMSans", FONTS / "DMSans-Regular.ttf"))
-        pdfmetrics.registerFont(TTFont("DMSans-Bold", FONTS / "DMSans-Bold.ttf"))
+        pdfmetrics.registerFont(TTFont("DMSans", FONT_FOLDER / "DMSans-Regular.ttf"))
+        pdfmetrics.registerFont(TTFont("DMSans-Bold", FONT_FOLDER / "DMSans-Bold.ttf"))
 
 
 def _styles(accent: colors.Color) -> dict[str, ParagraphStyle]:
