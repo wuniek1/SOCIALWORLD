@@ -5,6 +5,7 @@ import pytest
 from sqlmodel import Session
 
 from studio.models import ProductionItem, Topic, TopicRun, now
+from studio.services.jobs import STARTED_AT
 from tests import fake_claude
 
 
@@ -134,7 +135,7 @@ def test_interrupted_draft_is_marked_failed_and_listed(connect, url, brand):
     client = connect("anthropic")
     with Session(client.app.state.engine) as session:
         session.add(ProductionItem(brand_id=brand["id"], title="Przerwany", format="graphics", platform="instagram",
-                                   updated_at=now() - timedelta(hours=1)))
+                                   updated_at=STARTED_AT - timedelta(seconds=1)))
         session.commit()
     items = client.get(url).json()["items"]
     assert items[0]["title"] == "Przerwany" and items[0]["status"] == "failed" and "zamknięte" in items[0]["error"]

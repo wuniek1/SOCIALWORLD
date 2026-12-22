@@ -82,9 +82,12 @@ def folder(data_dir: Path, item: ProductionItem) -> Path:
 def images_of(session: Session, item_id: int) -> list[ProductionImage]:
     images = list(session.exec(select(ProductionImage).where(ProductionImage.item_id == item_id)
                                .order_by(col(ProductionImage.index))).all())
-    stale = [image for image in images if image.status == "generating" and is_stale(image.updated_at)]
+    stale = [image for image in images if "generating" in (image.status, image.motion_status) and is_stale(image.updated_at)]
     for image in stale:
-        image.status, image.error = "failed", STOPPED
+        if image.status == "generating":
+            image.status, image.error = "failed", STOPPED
+        else:
+            image.motion_status, image.motion_error = "failed", STOPPED
         session.add(image)
     if stale:
         session.commit()
@@ -590,7 +593,7 @@ def animate(context: JobContext, item_id: int, image_id: int, live: bool = False
         current = session.get(ProductionImage, image_id)
         paid = live and (new_clip or not (current and current.motion_clip))
         _, image = _animatable(session, context, item_id, image_id, paid)
-        image.motion_status, image.motion_error = "generating", ""
+        image.motion_status, image.motion_error, image.updated_at = "generating", "", now()
         session.add(image)
         session.commit()
     launch(context, _animate, item_id, image_id, live, paid)

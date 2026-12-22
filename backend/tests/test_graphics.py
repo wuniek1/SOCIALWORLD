@@ -1,9 +1,13 @@
 import io
 import zipfile
+from datetime import timedelta
 
 import pytest
 from PIL import Image
+from sqlmodel import Session
 
+from studio.models import ProductionImage
+from studio.services.jobs import STARTED_AT
 from tests import fake_claude, fake_media, fake_openai
 
 SLIDES = [{"headline": "Błąd 1: mielenie", "body": "Za grubo zmielona kawa."},
@@ -216,6 +220,19 @@ def test_free_animation_and_paid_live_background(ready, url, brand, monkeypatch)
     assert redone["motion"] == "" and redone["motion_clip"] == live["motion_clip"]
     again = client.post(f"{url}/{item['id']}/images/{first}/animate", json={"live": True}).json()["images"][0]
     assert again["motion_status"] == "done" and len(fake_media.higgsfield_calls) == 1
+
+
+def test_animation_interrupted_by_closing_studio_can_start_again(ready, url):
+    client, item = ready
+    first = client.post(f"{url}/{item['id']}/images").json()["images"][0]["id"]
+    with Session(client.app.state.engine) as session:
+        image = session.get(ProductionImage, first)
+        image.motion_status, image.updated_at = "generating", STARTED_AT - timedelta(seconds=1)
+        session.add(image)
+        session.commit()
+    shown = client.get(url).json()["items"][0]["images"][0]
+    assert shown["status"] == "done" and shown["motion_status"] == "failed" and "zamknięte" in shown["motion_error"]
+    assert client.post(f"{url}/{item['id']}/images/{first}/animate", json={}).json()["images"][0]["motion_status"] == "done"
 
 
 def test_brand_motion_style(client, brand):

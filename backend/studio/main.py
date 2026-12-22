@@ -1,5 +1,7 @@
 """Punkt wejścia: składa API i serwuje zbudowany interfejs."""
 
+import asyncio
+
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -47,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     engine = make_engine(settings.database_url)
     app.state.engine = engine
+    app.state.stopping = asyncio.Event()  # zamykanie Studia kończy otwarte strumienie zmian
     app.state.get_session = session_factory(engine)
     app.state.secret_box = SecretBox(settings.secret_key_file)
     app.state.http = lambda: httpx.Client(timeout=httpx.Timeout(15.0))
