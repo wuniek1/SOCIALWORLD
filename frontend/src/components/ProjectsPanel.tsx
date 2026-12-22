@@ -12,6 +12,7 @@ import { CrewPlan } from "./CrewPlan";
 import { Icon } from "./Icon";
 import { useOnNotification } from "./Notifications";
 import { PlatformMark } from "./PlatformMark";
+import { SubjectPhotos } from "./SubjectPhotos";
 import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Field, Hint, Loading, Popover } from "./ui";
 
 const STATUS: Record<ProductionItem["status"], { label: string; tone: "neutral" | "ok" | "warn" | "error" }> = {
@@ -379,6 +380,10 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
             onSave={(draft) => act(async () => { await api.editProject(brandId, item.id, draft); setEditing(false); })} />
         ) : <DraftView brandId={brandId} draft={content} video={isVideo(item.format)} />)}
 
+        {ready && !editing && (
+          <SubjectPhotos brandId={brandId} chosen={item.subjects}
+            onChoose={(assets) => act(() => api.chooseSubjects(brandId, item.id, assets))} />
+        )}
         {ready && !editing && (isVideo(item.format)
           ? <Video brandId={brandId} item={item} act={act} quality={quality} onQuality={onQuality} />
           : <Graphics brandId={brandId} item={item} act={act} />)}

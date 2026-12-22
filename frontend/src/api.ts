@@ -212,6 +212,8 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production`, json("POST", data)),
   editProject: (id: string, item: number, content: Draft) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/content`, json("PUT", content)),
+  chooseSubjects: (id: string, item: number, assets: number[]) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/subjects`, json("PUT", { asset_ids: assets })),
   reviseProject: (id: string, item: number, feedback: string) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/revise`, json("POST", { feedback })),
   approveProject: (id: string, item: number) =>

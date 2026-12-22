@@ -27,6 +27,7 @@ from studio.services import (
     notifications,
     production,
     prompt_check,
+    subjects,
     usage,
     visual_prompts,
 )
@@ -42,6 +43,7 @@ VIDEO_FORMATS = {"short_video", "long_video"}
 # Z podłączonym OpenAI każda scena dostaje najpierw kadr w stylu marki (wzorce z Brandingu), który Kling ożywia:
 # ujęcia wyglądają spójnie i jak marka, a nie jak przypadkowe klipy z opisu.
 FRAME_TOKENS = {"input": 1200, "output": 1600}  # do wyceny kadru: wzorce stylu na wejściu, obraz 1024×1536
+SUBJECT_TOKENS = 1600  # do wyceny: jedno zdjęcie do zachowania na wejściu
 MIN_SCENE, MAX_CLIP = 1.5, 15
 SILENT_SCENE = 4.0  # długość sceny w rolce bez lektora
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
@@ -135,6 +137,8 @@ def _require(session: Session, box, item: ProductionItem) -> None:
     for provider, name in (("elevenlabs", "ElevenLabs (lektor i muzyka)"), ("higgsfield", "Higgsfield (klipy AI)")):
         if not problem and connected_secret(session, box, provider) is None:
             problem = f"Podłącz {name} w Integracjach, żeby przygotować wideo."
+    if not problem and subjects.chosen(session, item) and connected_secret(session, box, "openai") is None:
+        problem = "Podłącz OpenAI w Integracjach: bez niego rolka nie zachowa produktu ani osoby ze zdjęć."
     if problem:
         raise JobError(problem)
     video = video_of(session, item.id)
@@ -169,7 +173,8 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         quality = production.settings_for(session, item.brand_id).video_quality
         framed = connected_secret(session, context.box, "openai") is not None
         model = (IMAGE_TO_VIDEO if framed else TEXT_TO_VIDEO)[quality]
-        frame_usd = (FRAME_TOKENS["input"] * prices.get(f"{IMAGE_MODEL}:input", 0)
+        frame_input = FRAME_TOKENS["input"] + SUBJECT_TOKENS * len(subjects.chosen(session, item))
+        frame_usd = (frame_input * prices.get(f"{IMAGE_MODEL}:input", 0)
                      + FRAME_TOKENS["output"] * prices.get(f"{IMAGE_MODEL}:output", 0))
         clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
         estimates: dict[int, float] = {}
@@ -206,9 +211,10 @@ def _speech_durations(scenes: list[dict]) -> list[float]:
     return durations
 
 
-def _clip_body(item: ProductionItem, visual: str, movement: str, duration: float, frame_url: str = "") -> dict:
+def _clip_body(item: ProductionItem, visual: str, movement: str, duration: float, frame_url: str = "",
+               faithful: bool = False) -> dict:
     """Klip z opisu albo, z kadrem, ożywienie kadru: proporcje i wygląd wynikają wtedy z samego kadru."""
-    body = {"prompt": visual_prompts.clip(visual, movement, bool(frame_url)),
+    body = {"prompt": visual_prompts.clip(visual, movement, bool(frame_url), faithful),
             "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "sound": "off"}
     if frame_url:
         return {**body, "image_url": frame_url}
@@ -246,7 +252,7 @@ def produce(context: JobContext, video_id: int) -> None:
             if not video.plan.get("scenes"):
                 _stage(session, video, "Reżyser wideo planuje ujęcia")
                 director, _ = llm.brain_for(session, context.box, http, brand.id, "video_director")
-                video.plan = plan_video(session, brand, item, director)
+                video.plan = plan_video(session, context.data_dir, brand, item, director)
                 _save(session, video)
             voices = ElevenLabsClient(connected_secret(session, context.box, "elevenlabs"), http)
             if not video.voice_file:
@@ -255,7 +261,8 @@ def produce(context: JobContext, video_id: int) -> None:
             pending = [s["index"] for s in video.plan["scenes"] if not s.get("clip_file")]
             if pending:
                 tools = Tools(HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http),
-                              _painter(session, context, http), branding.style_references(context.data_dir, brand.id))
+                              _painter(session, context, http), branding.style_references(context.data_dir, brand.id),
+                              subjects.photos(context.data_dir, subjects.chosen(session, item), subjects.GENERATOR_SIDE))
                 for index in pending:
                     _stage(session, video, f"Ujęcie {index + 1} z {len(video.plan['scenes'])}")
                     _clip(session, context, brand, item, video, index, tools, base)
@@ -303,7 +310,7 @@ def _room(scenes: list[dict]) -> str:
     return "leaves space for a voice-over" if _narration(scenes) else "carries the film on its own, no voice-over"
 
 
-def plan_prompt(session: Session, item: ProductionItem) -> str:
+def plan_prompt(session: Session, item: ProductionItem, keep: str = "") -> str:
     scenes = item.content.get("script", [])
     lines = [f"{i}. [{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')} | "
              f"Napis: {s.get('on_screen', '')}" for i, s in enumerate(scenes, 1)]
@@ -319,6 +326,9 @@ Każde ujęcie powstaje w dwóch krokach: generator obrazów rysuje pierwszy kad
 
 style: wspólny styl rolki, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
 i wykończenie. Do 50 słów.
+
+{keep}
+
 Dla każdej sceny:
 - visual: pierwszy kadr, chwila tuż przed ruchem, bez powtarzania stylu. Tak długi, jak potrzebuje pomysł (od dwóch zdań do
   150 słów), i tak dokładny, żeby dwóch ilustratorów narysowało to samo: rodzaj, liczba, skala, układ, skąd patrzymy. Osoba albo
@@ -349,15 +359,18 @@ Biblioteka marki:
 {library}"""
 
 
-def plan_video(session: Session, brand: Brand, item: ProductionItem, director: llm.Brain) -> dict:
+def plan_video(session: Session, data_dir: Path, brand: Brand, item: ProductionItem, director: llm.Brain) -> dict:
     script = item.content.get("script", [])
     if not script:
         raise AIError("Projekt nie ma scenariusza w scenach. Poproś agentów o poprawkę szkicu.")
     direction.of(session, brand, item, "video_director", director)
+    kept = subjects.chosen(session, item)
+    keep = subjects.brief(kept)
     try:
         form, completion = director.structured(system_prompt(session, brand, "video_director"),
-                                               plan_prompt(session, item), "zapisz_plan_wideo",
-                                               "Zapisuje plan ujęć rolki.", PLAN_SCHEMA, VideoPlanForm.model_validate)
+                                               plan_prompt(session, item, keep), "zapisz_plan_wideo",
+                                               "Zapisuje plan ujęć rolki.", PLAN_SCHEMA, VideoPlanForm.model_validate,
+                                               images=subjects.photos(data_dir, kept, subjects.READER_SIDE))
     except StructuredError as error:
         usage.record(session, brand.id, "video_director", "video_plan", error.completion)
         raise
@@ -365,7 +378,7 @@ def plan_video(session: Session, brand: Brand, item: ProductionItem, director: l
     known = {a.id: a for a in media.assets_of(session, brand.id) if a.kind in {"video", "image"}}
     scenes = []
     planned = [form.shots[min(index, len(form.shots) - 1)] for index in range(len(script))]
-    checked = prompt_check.improve(session, brand, "video_director", director, direction.text(item), form.style,
+    checked = prompt_check.improve(session, brand, "video_director", director, f"{direction.text(item)}\n\n{keep}", form.style,
                                    [prompt_check.Shot(shot.visual, shot.motion) for shot in planned],
                                    [str(part.get("voice", "")) for part in script], CAPTION_SPACE)
     for index, (part, shot, final) in enumerate(zip(script, planned, checked, strict=True)):
@@ -489,7 +502,8 @@ def _update_scene(session: Session, video: ProductionVideo, index: int, **fields
 class Tools:
     clips: HiggsfieldClient
     painter: OpenAIClient | None  # bez OpenAI klipy powstają z samego opisu
-    references: list[bytes]
+    style: list[bytes]
+    subjects: list[bytes]  # zdjęcia do zachowania w każdym kadrze
 
 
 def _painter(session: Session, context: JobContext, http) -> OpenAIClient | None:
@@ -497,13 +511,15 @@ def _painter(session: Session, context: JobContext, http) -> OpenAIClient | None
     return OpenAIClient(key, http) if key else None
 
 
-def _frame(session: Session, brand: Brand, item: ProductionItem, index: int, visual: str, tools: Tools,
-           base: Path) -> tuple[str, str]:
+def _frame(session: Session, brand: Brand, item: ProductionItem, video: ProductionVideo, index: int, visual: str,
+           tools: Tools, base: Path) -> tuple[str, str]:
     """Pierwszy kadr sceny w stylu marki: nazwa pliku i publiczny adres kadru w Higgsfield."""
     size, _ = size_of(item)
-    picture, completion = tools.painter.image(visual_prompts.first_frame(visual, size),
+    ready = [s["frame_file"] for s in video.plan["scenes"] if s["index"] != index and s.get("frame_file")]
+    series = [(base / ready[0]).read_bytes()] if tools.subjects and ready else []
+    picture, completion = tools.painter.image(visual_prompts.first_frame(visual, size, bool(tools.subjects)),
                                               "1536x1024" if size[0] > size[1] else "1024x1536",
-                                              references=tools.references)
+                                              references=visual_prompts.References(tools.subjects, series, tools.style))
     usage.record(session, brand.id, "video_director", "video_frame", completion)
     name = f"kadr-{index + 1}-{now():%Y%m%d%H%M%S}.png"
     (base / name).write_bytes(picture)
@@ -528,8 +544,8 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
     try:
         costs.ensure_budget(session, brand.id)
         visual = visual_prompts.in_style(scene["visual"], video.plan.get("style", ""))
-        frame, frame_url = _frame(session, brand, item, index, visual, tools, base) if tools.painter else ("", "")
-        body = _clip_body(item, visual, scene.get("motion", ""), scene["duration"], frame_url)
+        frame, frame_url = _frame(session, brand, item, video, index, visual, tools, base) if tools.painter else ("", "")
+        body = _clip_body(item, visual, scene.get("motion", ""), scene["duration"], frame_url, bool(tools.subjects))
         price, answer = clips.estimate(model, body)
         if price <= 0:  # bez ceny klip nie trafiłby do Kosztów: zapisujemy odpowiedź, żeby poprawić odczyt
             diagnostics.save(context.log_dir, "wycena-higgsfield", f"model: {model}\nodpowiedź /estimate: {answer}")

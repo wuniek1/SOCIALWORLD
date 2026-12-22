@@ -396,6 +396,7 @@ class ProductionItem(SQLModel, table=True):
     direction: dict = Field(default_factory=dict, sa_column=Column(JSON))  # pomysł na materiał i jego forma
     alternative: dict = Field(default_factory=dict, sa_column=Column(JSON))  # druga propozycja: content i review
     segment_id: int | None = Field(default=None, foreign_key="audiencesegment.id")  # dla kogo jest materiał
+    subjects: list = Field(default_factory=list, sa_column=Column(JSON))  # zdjęcia do zachowania (id materiałów)
     edited: bool = False
     auto_approved: bool = False
     created_at: datetime = Field(default_factory=now)

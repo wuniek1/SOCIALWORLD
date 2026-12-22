@@ -63,6 +63,8 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 - First Wave (kreator nowej marki, krok przed falą, nie szósty moduł): `services/first_wave.py` + `api/first_wave.py` na szkicu
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
+- Zdjęcia do zachowania (`services/subjects.py`, `ProductionItem.subjects`): prawdziwy produkt, osoba albo miejsce. Rolę każdego
+  obrazu wysłanego do generatora nazywa `visual_prompts.References`; wzorce stylu z Brandingu niosą tylko smak.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
 - Pętla uczenia: `services/results.py` (wyniki publikacji i ich siła), `services/lessons.py` (cotygodniowe propozycje wniosków).
   Do agentów trafia tylko wniosek zatwierdzony (`MemoryEntry.status`), a liczbę dowodów liczy kod, nie model.

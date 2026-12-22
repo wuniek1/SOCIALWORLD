@@ -27,6 +27,7 @@ from studio.services import (
     motion,
     notifications,
     prompt_check,
+    subjects,
     usage,
     visual_prompts,
 )
@@ -395,12 +396,13 @@ def remove_all(session: Session, data_dir: Path, item: ProductionItem) -> None:
 
 
 def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: str = DEFAULT_LAYOUT,
-               style: str = "") -> str:
-    """style: styl obrazów, które projekt już ma. Nowe obrazy mają do nich pasować."""
+               style: str = "", keep: str = "") -> str:
+    """style: styl obrazów, które projekt już ma. Nowe obrazy mają do nich pasować.
+    keep: opis zdjęć do zachowania."""
     colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items())
     slides = "\n".join(f"{i}. {card.headline} – {card.body}".strip(" –") or f"{i}. (zdjęcie bez tekstu)"
                        for i, card in enumerate(cards, 1))
-    keep = f" Seria ma już styl, przepisz go bez zmian: {style}" if style else ""
+    same = f" Seria ma już styl, przepisz go bez zmian: {style}" if style else ""
     return f"""Przygotuj opisy obrazów do wygenerowania, po jednym na każdą grafikę ({len(cards)}), po angielsku.
 Materiał: {item.title}. Hak: {item.content.get('hook', '')}
 Teksty grafik (nakłada je Studio, NIE umieszczaj ich na obrazie):
@@ -412,7 +414,9 @@ Kolory marki: {colors or 'brak'}.
 
 style: wspólny styl serii po angielsku, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
 i poziom wykończenia. Do 50 słów. Kolory marki niesie już warstwa z tekstem i logo, więc nie
-muszą być w kadrze.{keep}
+muszą być w kadrze.{same}
+
+{keep}
 
 visual, po jednym na grafikę, po angielsku. Tylko to, co widać, bez powtarzania stylu. Długość i kolejność wynikają z pomysłu:
 pusty kadr wystarczy opisać dwoma zdaniami, a gęsty wymaga 150 słów. Zacznij od tego, co w obrazie najważniejsze, i opisz to
@@ -474,7 +478,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
                 visuals = [visual_prompts.in_style(prompt, style)] * len(cards)
             else:
                 designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
-                visuals = _art_direction(session, brand, item, cards, designer, style)
+                visuals = _art_direction(session, context.data_dir, brand, item, cards, designer, style)
         except AIError as error:
             for image in images:
                 image.status, image.error = "failed", str(error)
@@ -486,7 +490,8 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
             return
         painter = OpenAIClient(connected_secret(session, context.box, "openai"), http)
         assets = _brand_assets(session, context.data_dir, brand)
-        references = branding.style_references(context.data_dir, brand.id)
+        style_images = branding.style_references(context.data_dir, brand.id)
+        kept = subjects.photos(context.data_dir, subjects.chosen(session, item), subjects.GENERATOR_SIDE)
         calm_area = LAYOUTS[assets.layout if assets.layout in LAYOUTS else DEFAULT_LAYOUT].calm_area
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
@@ -497,8 +502,11 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
                 costs.ensure_budget(session, brand.id)
                 card = cards[image.index]
                 background, completion = painter.image(
-                    visual_prompts.image(image.prompt, size, calm_area if card.headline or card.body else ""),
-                    "1536x1024" if size[0] > size[1] else "1024x1536", references=references)
+                    visual_prompts.image(image.prompt, size, calm_area if card.headline or card.body else "",
+                                         faithful=bool(kept)),
+                    "1536x1024" if size[0] > size[1] else "1024x1536",
+                    references=visual_prompts.References(
+                        kept, _same_shoot(session, base, image) if kept else [], style_images))
                 usage.record(session, brand.id, "graphic_designer", "production_image", completion)
                 _remove(base, image)
                 stamp = now().strftime("%Y%m%d%H%M%S")
@@ -527,15 +535,24 @@ def _series_style(session: Session, item_id: int, skip: list[int]) -> str:
     return next((style for image in done if (style := visual_prompts.split(image.prompt)[1])), "")
 
 
-def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: list[Card],
+def _same_shoot(session: Session, base: Path, image: ProductionImage) -> list[bytes]:
+    """Gotowy obraz z tej samej serii: przy zdjęciach do zachowania kolejne kadry powstają w tym samym miejscu i świetle."""
+    done = (other for other in images_of(session, image.item_id) if other.id != image.id and other.status == "done")
+    return [(base / other.background).read_bytes() for other in done][:1]
+
+
+def _art_direction(session: Session, data_dir: Path, brand: Brand, item: ProductionItem, cards: list[Card],
                    designer: Brain, style: str) -> list[str]:
     direction.of(session, brand, item, "graphic_designer", designer)
     system = system_prompt(session, brand, "graphic_designer")
+    kept = subjects.chosen(session, item)
+    keep = subjects.brief(kept)
     try:
         layout = branding.kit_of(session, brand.id).graphic_layout
-        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout, style), "zapisz_obrazy",
+        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout, style, keep), "zapisz_obrazy",
                                              "Zapisuje opisy obrazów do wygenerowania.", ART_SCHEMA,
-                                             ArtForm.model_validate)
+                                             ArtForm.model_validate,
+                                             images=subjects.photos(data_dir, kept, subjects.READER_SIDE))
     except StructuredError as error:
         usage.record(session, brand.id, "graphic_designer", "production_art", error.completion)
         raise
@@ -543,7 +560,7 @@ def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: 
     series = style or form.style
     shots = [prompt_check.Shot(visual.visual) for visual in form.images[:len(cards)]]
     space = LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area
-    shots = prompt_check.improve(session, brand, "graphic_designer", designer, direction.text(item), series, shots,
+    shots = prompt_check.improve(session, brand, "graphic_designer", designer, f"{direction.text(item)}\n\n{keep}", series, shots,
                                  [card.headline for card in cards[:len(shots)]], space)
     return [visual_prompts.described(shot.visual, series) for shot in shots]
 

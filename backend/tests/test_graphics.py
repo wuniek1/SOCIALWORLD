@@ -123,7 +123,7 @@ def test_brand_style_references_guide_backgrounds(ready, url, brand):
                     files={"file": ("wzor.png", fake_media.photo(), "image/png")})
     client.post(f"{url}/{item['id']}/images")
     assert [call["references"] for call in fake_openai.image_calls] == [4, 4]  # najwyżej 4 wzorce na obraz
-    assert fake_openai.image_calls[0]["prompt"].startswith("The attached images are brand style references only.")
+    assert fake_openai.image_calls[0]["prompt"].startswith("Images 1-4: brand style references only.")
 
 
 

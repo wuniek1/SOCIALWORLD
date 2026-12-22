@@ -485,6 +485,7 @@ export type ProductionItem = {
   alternative: { content?: Draft; review?: DraftReview } | null;
   feedback: string[];
   direction: { idea?: string; form?: string };
+  subjects: number[];
   edited: boolean;
   auto_approved: boolean;
   updated_at: string;

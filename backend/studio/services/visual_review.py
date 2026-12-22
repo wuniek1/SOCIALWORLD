@@ -11,7 +11,7 @@ from pydantic import Field
 from sqlmodel import Session, select
 
 from studio.models import Brand, ProductionItem, VisualReview, now
-from studio.services import branding, costs, diagnostics, graphics, montage, notifications, usage, video
+from studio.services import branding, costs, diagnostics, graphics, montage, notifications, subjects, usage, video
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
 from studio.services.jobs import STOPPED, JobContext, JobError, is_stale, launch
@@ -98,13 +98,15 @@ def _run(context: JobContext, review_id: int) -> None:
                                      else _graphics_material(session, context, item))
             references = [_jpeg(image) for image in
                           branding.style_references(context.data_dir, brand.id)[:REVIEW_REFERENCES]]
+            kept = subjects.photos(context.data_dir, subjects.chosen(session, item), REVIEW_SIDE)
             reviewer = OpenAIClient(connected_secret(session, context.box, "openai"), http)
             try:
                 form, completion = reviewer.structured(
                     system_prompt(session, brand, "quality_control"),
-                    _prompt(item, review.kind, description, len(references), len(pictures)),
+                    _prompt(item, review.kind, description, len(references), len(kept),
+                            len(pictures)),
                     "zapisz_ocene_wizualna", "Zapisuje ocenę wizualną materiału.", SCHEMA, ReviewForm.model_validate,
-                    images=[*references, *pictures])
+                    images=[*references, *kept, *pictures])
             except StructuredError as error:
                 usage.record(session, brand.id, "quality_control", "visual_review", error.completion)
                 raise
@@ -163,11 +165,15 @@ def _video_material(session: Session, context: JobContext, item: ProductionItem)
     return montage.frames(path, times), "\n".join(lines)
 
 
-def _prompt(item: ProductionItem, kind: str, description: str, references: int, pictures: int) -> str:
+def _prompt(item: ProductionItem, kind: str, description: str, references: int, kept: int, pictures: int) -> str:
     what = "grafiki" if kind == "graphics" else "klatki ze środka kolejnych scen gotowej rolki (z napisami i logo)"
     unit = "grafiki" if kind == "graphics" else "sceny"
     order = (f"Pierwsze {references} obrazy to wzorce stylu marki. " if references else "") + \
+        (f"Kolejne {kept} to zdjęcia prawdziwego obiektu, osoby albo miejsca do zachowania. " if kept else "") + \
         f"Kolejne {pictures} to {what}, w kolejności."
+    faithful = """- wierność: porównaj materiał ze zdjęciami do zachowania. Inna twarz, kształt, liczba elementów albo oznaczenie
+  to najwyżej 59 i osobna uwaga: co dokładnie się różni. W jej prompt napisz „from the reference photos” i nazwij tę cechę;
+""" if kept else ""
     ending = ", na końcu jedno zdanie o ruchu motywu i kamery" if kind == "video" else ""
     return f"""Oceń wizualnie gotowy materiał „{item.title}” ({item.format}, {item.platform}) jak wymagający
 dyrektor kreatywny marki, który widzi go pierwszy raz na telefonie, między cudzymi postami. {order}
@@ -182,7 +188,7 @@ Sprawdź:
 - czytelność tekstu i napisów: kontrast, wielkość, strefy zasłaniane przez aplikację serwisu (przyciski po
   prawej, zakładki u góry, opis u dołu); napisy w rolkach: najwyżej kilka słów naraz, nie na twarzy;
 - pomysł: czy obraz dopowiada tekst i czy mógłby należeć tylko do tej marki, czy wygląda jak zdjęcie z banku;
-- błędy AI: zniekształcone dłonie i twarze, przypadkowe litery lub logo w obrazie, sztuczny wygląd;
+{faithful}- błędy AI: zniekształcone dłonie i twarze, przypadkowe litery lub logo w obrazie, sztuczny wygląd;
 - jakość kompozycji i kadru.
 Zasady:
 - score 0–100 według skali ze standardu; błąd AI widoczny na telefonie albo nieczytelny tekst to najwyżej 59;

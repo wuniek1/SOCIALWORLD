@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production, publishing, video, visual_review
+from studio.services import graphics, production, publishing, subjects, video, visual_review
 from studio.services.jobs import JobError
 from studio.services.prompts import agent_of, member_of
 
@@ -48,6 +48,10 @@ class FeedbackIn(BaseModel):
     feedback: str = Field(min_length=3, max_length=1000)
 
 
+class SubjectsIn(BaseModel):
+    asset_ids: list[int] = Field(max_length=30)
+
+
 class ApprovalIn(BaseModel):
     approval: str = Field(pattern="^(manual|auto)$")
 
@@ -74,7 +78,8 @@ def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
 
 def _with_images(session: SessionDep, item: ProductionItem) -> dict:
     author = agent_of(member_of(session, item.brand_id, item.author), item.author).name
-    return {**item.model_dump(), "author_name": author, "images": graphics.images_of(session, item.id),
+    return {**item.model_dump(), "author_name": author,
+            "subjects": [asset.id for asset in subjects.chosen(session, item)], "images": graphics.images_of(session, item.id),
             "video": video.view(video.video_of(session, item.id)),
             "reviews": {kind: visual_review.view(session, item, kind) for kind in visual_review.KINDS}}
 
@@ -131,6 +136,19 @@ def edit(item_id: int, data: production.Draft, brand: BrandDep, session: Session
     session.add(item)
     session.commit()
     graphics.recompose(session, request.app.state.settings.data_dir, item)
+    session.refresh(item)
+    return _with_images(session, item)
+
+
+@router.put("/{item_id}/subjects")
+def choose_subjects(item_id: int, data: SubjectsIn, brand: BrandDep, session: SessionDep) -> dict:
+    """Zdjęcia produktu, osoby albo miejsca, które grafiki i rolka mają zachować."""
+    item = _item(session, brand.id, item_id)
+    try:
+        subjects.choose(session, item, data.asset_ids)
+    except subjects.SubjectError as error:
+        session.rollback()
+        raise HTTPException(422, str(error)) from error
     session.refresh(item)
     return _with_images(session, item)
 
