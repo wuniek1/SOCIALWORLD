@@ -3,10 +3,11 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { ColorsEditor } from "../components/BrandSections";
 import type { BrandContext } from "../components/Layout";
+import { LogoStudio } from "../components/LogoStudio";
 import { Button, ErrorNotice, Field, Hint, Loading, PageHeader, Sections, type Section } from "../components/ui";
 import { fontFamily } from "../fonts";
 import { useLoad } from "../useLoad";
-import type { Branding, DesignProposal, FontRole, LogoKind, StyleOption, TextCase, Tuning, Voice } from "../types";
+import type { Branding, DesignProposal, FontRole, LogoChoice, LogoKind, StyleOption, TextCase, Tuning, Voice } from "../types";
 
 const LOGO_HINTS: Record<LogoKind, string> = {
   main: "Do raportów PDF, grafik i miniatur.",
@@ -48,12 +49,7 @@ export function BrandingPage() {
       <Sections label="Ustawienia brandingu" sections={[...sections]} value={current} onChange={open}>
         {current === "przeglad" && <BrandBoard {...props} onOpen={open} />}
         {current === "logo" && (
-          <div className="logo-grid">
-            {data.logos.map((logo) => (
-              <LogoCard key={logo.kind} brandId={brand.id} kind={logo.kind} label={logo.label} present={logo.present}
-                onChange={setData} />
-            ))}
-          </div>
+          <LogoSection {...props} />
         )}
         {current === "kolory" && (
           <>
@@ -120,9 +116,54 @@ function BrandBoard({ brandId, branding, onChange, onOpen }: ChoiceProps & { onO
   );
 }
 
-type LogoProps = { brandId: string; kind: LogoKind; label: string; present: boolean; onChange: (b: Branding) => void };
+/** Pliki logo i kreator, który może je zastąpić. */
+function LogoSection({ brandId, branding, onChange }: ChoiceProps) {
+  const [choice, setChoice] = useState<LogoChoice | null>(null);
+  const [saved, setSaved] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-function LogoCard({ brandId, kind, label, present, onChange }: LogoProps) {
+  async function apply() {
+    if (!choice) return;
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await api.applyLogo(brandId, choice));
+      setSaved((count) => count + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="logo-grid">
+        {branding.logos.map((logo) => (
+          <LogoCard key={`${logo.kind}-${saved}`} brandId={brandId} kind={logo.kind} label={logo.label} present={logo.present}
+            vector={logo.vector} onChange={onChange} />
+        ))}
+      </div>
+      <div className="title-row logo-studio-title">
+        <h2>Kreator logo</h2>
+        <Hint><p>Grafik projektuje znak, a Studio składa go z nazwą fontem marki. Pliki powyżej zmienią się dopiero po zapisaniu.</p></Hint>
+      </div>
+      <LogoStudio owner={`/api/brands/${brandId}`} choice={choice} onChange={setChoice} />
+      {error && <ErrorNotice message={error} />}
+      <div className="sticky-actions">
+        {saved > 0 && !busy && <span className="muted small wizard-cost" role="status">Zapisano. Nowe grafiki użyją tego logo.</span>}
+        <Button disabled={busy || !choice} onClick={apply}>
+          {busy ? "Zapisuję…" : branding.logos.some((logo) => logo.present) ? "Zastąp obecne logo" : "Zapisz logo"}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+type LogoProps = { brandId: string; kind: LogoKind; label: string; present: boolean; vector: boolean; onChange: (b: Branding) => void };
+
+function LogoCard({ brandId, kind, label, present, vector, onChange }: LogoProps) {
   const input = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(Date.now);
   const [busy, setBusy] = useState(false);
@@ -155,6 +196,7 @@ function LogoCard({ brandId, kind, label, present, onChange }: LogoProps) {
         <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? "Wgrywam…" : present ? "Zmień plik" : "Wgraj plik"}
         </Button>
+        {vector && <a className="button button-quiet" href={api.logoVectorUrl(brandId, kind)} download>Pobierz SVG</a>}
         {present && <Button variant="quiet" disabled={busy} onClick={() => run(() => api.deleteLogo(brandId, kind))}>Usuń</Button>}
       </div>
       {error && <ErrorNotice message={error} />}

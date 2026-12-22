@@ -1,5 +1,6 @@
 """Klient API Claude z wyszukiwaniem w sieci (narzędzie serwerowe web_search)."""
 
+import base64
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -114,17 +115,22 @@ class ClaudeClient:
         raise ClaudeError("Zadanie trwało zbyt długo. Spróbuj ponownie z mniejszym zakresem.")
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
-                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]:
+                   parse: Callable[[dict], T], web_search: bool = False,
+                   images: list[bytes] | None = None) -> tuple[T, Completion]:
         """Odpowiedź jako wypełniony formularz (narzędzie ze schematem JSON), sprawdzona funkcją parse.
 
         Claude wypełnia formularz bez wyszukiwania w sieci (web_search dotyczy GPT); research robi complete().
+        images: obrazy JPEG do obejrzenia, w podanej kolejności.
 
         Nie każdy model pozwala wymusić narzędzie, więc prosimy o nie w instrukcji. Gdy model odpowie
         tekstem albo formularz nie przejdzie sprawdzenia, odsyłamy mu błąd i prosimy o poprawkę.
         """
         instruction = (f"Odpowiedz wyłącznie jednym wywołaniem narzędzia {tool_name} z kompletnymi danymi, bez tekstu. "
                        "Nie dziel danych na kilka wywołań.")
-        messages = [{"role": "user", "content": f"{prompt}\n\n{instruction}"}]
+        pictures = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                 "data": base64.b64encode(image).decode()}} for image in images or []]
+        text = f"{prompt}\n\n{instruction}"
+        messages = [{"role": "user", "content": [*pictures, {"type": "text", "text": text}] if pictures else text}]
         tools = [{"name": tool_name, "description": description, "input_schema": schema}]
         tally = _Tally()
         raw = []

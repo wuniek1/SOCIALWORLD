@@ -23,10 +23,18 @@ VISUAL_REVIEW = {"score": 72, "summary": "Spójny styl, ale napis w scenie 2 gin
     {"target": 9, "problem": "Poza zakresem.", "fix": "", "prompt": ""}]}
 
 
-def _png(size: str) -> str:
+logo_shaded = False  # model graficzny oddał znak z gradientem zamiast płaskich kolorów
+
+
+def _png(size: str, prompt: str) -> str:
     width, height = map(int, size.split("x"))
     buffer = io.BytesIO()
-    Image.new("RGB", (width, height), (180, 140, 100)).save(buffer, "PNG")
+    image = Image.new("RGB", (width, height), (180, 140, 100))
+    if "logo mark" in prompt:
+        image.paste("white", (0, 0, width, height))
+        shape = Image.linear_gradient("L").resize((400, 400)).convert("RGB") if logo_shaded else "#1F3A2E"
+        image.paste(shape, (300, 300, 700, 700))
+    image.save(buffer, "PNG")
     return base64.b64encode(buffer.getvalue()).decode()
 
 
@@ -38,7 +46,7 @@ def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(403, json={"error": {"message": "Your organization must be verified to use gpt-image-2.5-flare."}})
         body = json.loads(request.content)
         image_calls.append(body)
-        return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"])}],
+        return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"], body["prompt"])}],
                                          "usage": {"input_tokens": 60, "output_tokens": 1600}})
     if request.url.path == "/v1/images/edits":  # obraz ze wzorcami stylu marki (multipart)
         content = request.read()
@@ -46,7 +54,7 @@ def handler(request: httpx.Request) -> httpx.Response:
         body = {"model": field(b"model"), "size": field(b"size"), "prompt": field(b"prompt"),
                 "references": content.count(b'name="image[]"')}
         image_calls.append(body)
-        return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"])}],
+        return httpx.Response(200, json={"data": [{"b64_json": _png(body["size"], body["prompt"])}],
                                          "usage": {"input_tokens": 1200, "output_tokens": 1600}})
     body = json.loads(request.content)
     form = body.get("text", {}).get("format", {})

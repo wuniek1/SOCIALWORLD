@@ -90,6 +90,13 @@ def direction(number: int) -> dict:
             "style_note": "Poranne światło z okna, zbliżenia dłoni, bez stockowych uśmiechów."}
 
 
+CUP = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/>
+<path fill="#1F3A2E" d="M10 30h60v20a30 30 0 0 1-60 0z"/><circle cx="80" cy="45" r="12" fill="#E0A84B"/></svg>"""
+MARKS = {"drawn": [{"title": f"Znak {n}", "idea": "Kubek i słońce.", "svg": CUP} for n in range(1, 4)],
+         "painted": [{"title": f"Postać {n}", "idea": "Ptak z ziarnem.", "prompt": f"A bird holding a coffee bean, variant {n}"}
+                     for n in range(1, 4)]}
+
+
 PLAN_DATE = "2099-01-02T18:00"
 TOPICS = {
     "market_summary": "Rynek kawy speciality rośnie, a w sieci dominują krótkie porady i świąteczne prezenty.",
@@ -146,6 +153,12 @@ def handler(request: httpx.Request) -> httpx.Response:
             report = {"names": [{"name": name, "why": "Krótko i konkretnie."} for name in ("Zaparz", "Ziarnik", "Kubek", "Cicha Para")]}
         elif tool == "zapisz_zaloge":
             report = CREW
+        elif tool == "zapisz_znaki":
+            report = MARKS
+        elif tool == "popraw_znaki":
+            report = {"fixed": [{"number": 2, "svg": CUP.replace("circle", "ellipse").replace('r="12"', 'rx="9" ry="14"')}]}
+        elif tool == "zapisz_znak":
+            report = {"svg": CUP.replace('r="12"', 'r="6"')}
         elif tool == "zapisz_plan":
             report = {"title": "Pierwsza kawa z młynka ręcznego", "brief": "Pokaż krok po kroku mielenie i parzenie.",
                       "format": "short_video", "platform": "myspace", "segment": "nie ma takiego",

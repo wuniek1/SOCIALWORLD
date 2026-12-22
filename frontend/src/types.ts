@@ -82,7 +82,7 @@ export type Crew = {
   focus: string;
 };
 /** Wybór użytkownika w kreatorze; `step` i `direction` pamięta tylko ekran, żeby wrócić w to samo miejsce. */
-export type BrandChoice = Look & { brand: BrandInput; tagline: string; wordmark: boolean; direction: number; step: number };
+export type BrandChoice = Look & { brand: BrandInput; tagline: string; mark?: string; logo_layout?: string; direction: number; step: number };
 export type DraftStage = "directions" | "names" | "crew";
 export type BrandDraft = {
   id: string;
@@ -312,10 +312,22 @@ export type DesignProposal = {
 };
 export type StyleOption = { key: string; label: string; description: string };
 export type LogoKind = "main" | "dark" | "icon";
+export type LogoMark = { id: string; title: string; idea: string; source: string };
+/** Wybrany znak (pusty: sama nazwa) i jego ustawienie względem nazwy. */
+export type LogoChoice = { mark: string; layout: string };
+export type LogoProject = {
+  status: "working" | "ready";
+  error: string;
+  painter: boolean;
+  marks: LogoMark[];
+  layouts: { key: string; name: string }[];
+  round_usd: number;
+  refine_usd: number;
+};
 export type FontRole = "heading" | "body";
 export type Branding = {
   colors: Record<string, string>;
-  logos: { kind: LogoKind; label: string; present: boolean }[];
+  logos: { kind: LogoKind; label: string; present: boolean; vector: boolean }[];
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
   voice: { id: string; name: string; settings: VoiceSettings; presets: VoicePreset[] };

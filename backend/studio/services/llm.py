@@ -27,7 +27,8 @@ class Brain(Protocol):
     def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion: ...
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
-                   parse: Callable[[dict], T], web_search: bool = False) -> tuple[T, Completion]: ...
+                   parse: Callable[[dict], T], web_search: bool = False,
+                   images: list[bytes] | None = None) -> tuple[T, Completion]: ...
 
 
 def provider_for(session: Session, box: SecretBox, brand_id: str, agent_key: str) -> str:
