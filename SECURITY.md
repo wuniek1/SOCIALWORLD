@@ -24,6 +24,12 @@ Stan po audycie z 21.12.2026 (wersja 0.36.1).
   - ścieżki pochodzą z bazy albo są sprawdzane wzorcem,
   - import ZIP czyta tylko wpisy z dozwolonych folderów i w granicy rozmiaru.
 - **Pliki od dostawców (SSRF).** Klipy pobieramy tylko z publicznych adresów `https`, także po przekierowaniach (nie z sieci lokalnej), z limitem 500 MB.
+- **Publikacja na konta (Zernio):**
+  - hasło do serwisu podaje się tylko na jego stronie, a tokeny kont przechowuje Zernio; Studio zna identyfikatory kont,
+  - nic nie wychodzi bez kliknięcia zgody, a zgoda dotyczy jednego materiału, konta i terminu,
+  - jeden klucz może obsługiwać wiele marek: serwer pokazuje tylko konta z profilu danej marki i sprawdza go ponownie
+    przed każdą publikacją, bo samo Zernio przyjęłoby post na każde konto pod tym kluczem,
+  - pliki idą na podpisany adres magazynu bez klucza API; w wersji SaaS klucz Zernio jest kluczem platformy.
 - **ffmpeg** dostaje listę argumentów, bez powłoki; kolory marki są sprawdzane (`#RRGGBB`).
 - **Zależności:**
   - `pip-audit` i `npm audit`: 0 znanych podatności,

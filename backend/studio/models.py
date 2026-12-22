@@ -112,6 +112,8 @@ class Channel(SQLModel, table=True):
     video_count: int = 0
     synced_at: datetime | None = None
     error: str = ""
+    zernio_id: str = ""  # konto w Zernio, przez które Studio publikuje; puste: publikujesz sam
+    zernio_name: str = ""
     created_at: datetime = Field(default_factory=now)
 
 
@@ -469,7 +471,15 @@ class Publication(SQLModel, table=True):
     reminded: bool = False
     post_url: str = ""
     published_at: datetime | None = None
-    metrics: dict = Field(default_factory=dict, sa_column=Column(JSON))  # wpisane ręcznie, gdy serwis ich nie daje
+    metrics: dict = Field(default_factory=dict, sa_column=Column(JSON))  # z Zernio albo wpisane ręcznie
+    # Wysyłka przez Zernio: "" (publikujesz sam) | sending | waiting (czeka u Zernio) | draft (szkic w TikToku) | failed
+    delivery: str = ""
+    delivery_error: str = ""
+    delivery_options: dict = Field(default_factory=dict, sa_column=Column(JSON))  # zgoda: termin, widoczność, oznaczenia
+    sent_at: datetime | None = None
+    remote_key: str = ""  # znacznik wysyłki: po nim ponowienie rozpoznaje post, który już powstał
+    remote_id: str = ""  # post w Zernio
+    metrics_at: datetime | None = None
     created_at: datetime = Field(default_factory=now)
 
 

@@ -33,6 +33,9 @@ def _request(provider: str, secret: str) -> httpx.Request:
     if provider == "apify":
         return httpx.Request("GET", "https://api.apify.com/v2/users/me",
                              headers={"Authorization": f"Bearer {secret}"})
+    if provider == "zernio":
+        return httpx.Request("GET", "https://api.zernio.com/v2/profiles", params={"limit": 1},
+                             headers={"Authorization": f"Bearer {secret}"})
     raise ValueError(f"Brak testu dla: {provider}")
 
 

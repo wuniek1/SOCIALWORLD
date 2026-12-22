@@ -55,6 +55,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.
 - Załoga: `services/team.py`; własny agent marki to `TeamMember` z `task` (`check` ocenia każdy szkic, `author` pisze na zlecenie).
+- Publikacja: `services/publishing.py` (plan, pakiet, wyniki) i `services/delivery.py` (zgoda, wysyłka i stan przez Zernio;
+  klient w `zernio.py`, łączenie kont w `api/connect.py`). Jeden klucz obsługuje wiele marek: konta każdej leżą w jej
+  profilu Zernio i serwer sprawdza ten profil przed każdą publikacją. Adres powrotu z logowania: `STUDIO_PUBLIC_URL`.
 - Koszty: `services/usage.py` + `services/costs.py` (cele w `PURPOSES`, budżet marki).
 - Przypływ i Ster: `services/overview.py` (fala, praca w tle, decyzje, błędy, kalendarz), `api/overview.py` (SSE
   `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).
@@ -69,7 +72,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 - Styl: `styles.css` z tokenami księgi marki, skala 15 px, kontrolki 36 px; fonty i logo w `src/assets`.
   Tekstu użytkownika nie ucinamy w polach edycji (`Field` rośnie z treścią).
 
-**Testy** (`backend/tests`, pytest): atrapy dostawców `fake_claude.py`, `fake_openai.py`, `fake_media.py`, `fake_youtube.py`, `fake_apify.py`.
+**Testy** (`backend/tests`, pytest): atrapy dostawców `fake_claude.py`, `fake_openai.py`, `fake_media.py`, `fake_zernio.py`, `fake_youtube.py`, `fake_apify.py`.
 
 ## Moduły (5 kroków fali)
 
@@ -79,7 +82,7 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 | 02 | Virtual Hunter | `analiza` | konta, konkurencja, raporty PDF |
 | 03 | Amber Finder | `tematy` | cotygodniowe tematy z wynikiem 0–100 |
 | 04 | Wave Studio | `produkcja` | szkice, kontrole, grafiki, rolki wideo |
-| 05 | High Tide | `publikacja` | kalendarz, pakiet, wyniki, wnioski |
+| 05 | High Tide | `publikacja` | kalendarz, publikacja na połączone konta, pakiet, wyniki, wnioski |
 | – | Harbor | `odbiorcy` | segmenty, targetowanie, partnerzy |
 
 Start marki: Przypływ (`przyplyw`). Ekran główny: powitanie z imieniem (`/api/profile`, `/api/welcome`).

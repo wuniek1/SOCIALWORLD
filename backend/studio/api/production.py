@@ -170,6 +170,8 @@ def delete(item_id: int, brand: BrandDep, session: SessionDep, request: Request)
     current = video.video_of(session, item.id)
     if current and current.status == "generating":
         raise HTTPException(409, "Wideo właśnie powstaje. Poczekaj na wynik.")
+    if publishing.in_delivery(session, item):
+        raise HTTPException(409, "Ten materiał jest zlecony do publikacji. Najpierw wycofaj go w High Tide.")
     publishing.remove_all(session, item)
     visual_review.remove_all(session, item)
     video.remove_all(session, item)
