@@ -61,7 +61,7 @@ def main() -> None:
             finish_jobs()
     except KeyboardInterrupt:
         print("Zadania przerwane.", flush=True)
-    print("Studio zamknięte.", flush=True)
+    print("Studio zamknięte. Możesz zamknąć to okno.", flush=True)
     os._exit(0)  # bez czekania na wątki porzuconych zapytań; każdy zapis do bazy jest osobną, zamkniętą transakcją
 
 
