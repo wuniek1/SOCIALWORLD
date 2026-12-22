@@ -21,6 +21,8 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
 - Nazwę zawsze składa Studio fontem marki, więc nie ma w niej błędów. Wybierasz układ, opisujesz poprawkę własnymi słowami
   i widzisz logo na jasnym i ciemnym tle, na awatarze i grafice. Cena jest przy każdym przycisku.
 - Wybrane logo zapisuje trzy wersje: PNG z przezroczystym tłem i SVG do druku. Studio nie sprawdza podobieństwa do cudzych znaków.
+- Logo widać przy nazwie marki w menu, na ekranie powitania, w przycisku powrotu i w Sterze. Poziome logo wgrane z pliku
+  zastępuje nazwę. Bez logo zostaje kropka w kolorze marki.
 
 ## Co działało w 0.40.0
 

@@ -23,6 +23,7 @@ MAX_LOGO_BYTES = 15 * 1024 * 1024
 MAX_FONT_BYTES = 10 * 1024 * 1024
 MAX_LOGO_SIDE = 2000
 ICON_SIDE = 1024
+WIDE_EMBLEM, WIDEST_EMBLEM = 1.8, 8  # szerokość do wysokości: od kiedy logo zastępuje nazwę i do kiedy jest czytelne
 MAX_STYLE_IMAGES = 8
 PREVIEW_WORDS = ["Twoje", "espresso", "jest", "kwaśne?"]
 STYLE_SIDE = 1536
@@ -47,6 +48,24 @@ def logo_path(data_dir: Path, brand_id: str, kind: str, suffix: str = ".png") ->
     """Plik logo, jeśli jest. SVG ma tylko logo z kreatora, bo wgrane pliki zapisujemy jako PNG."""
     path = logo_file(data_dir, brand_id, kind, suffix)
     return path if path.is_file() else None
+
+
+def emblem(data_dir: Path, brand_id: str) -> dict | None:
+    """Logo przy nazwie marki w menu i na listach. whole: poziome logo z nazwą, które zastępuje cały napis.
+
+    Sygnet ma pierwszeństwo, chyba że został z kreatora, a logo główne wgrano później z pliku.
+    """
+    main, icon = (logo_path(data_dir, brand_id, kind) for kind in ("main", "icon"))
+    outdated = icon and main and logo_path(data_dir, brand_id, "icon", ".svg") and not logo_path(data_dir, brand_id, "main", ".svg")
+    path = main if outdated else icon or main
+    if not path:
+        return None
+    with Image.open(path) as picture:
+        ratio = picture.width / picture.height
+    if ratio > WIDEST_EMBLEM:
+        return None  # w wysokości menu byłoby nieczytelne
+    return {"kind": "main" if path == main else "icon", "whole": path == main and ratio >= WIDE_EMBLEM,
+            "version": path.stat().st_mtime_ns // 1_000_000}
 
 
 def kit_of(session: Session, brand_id: str) -> BrandKit:

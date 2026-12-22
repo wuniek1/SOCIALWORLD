@@ -234,8 +234,9 @@ function Steps({ draft, onDraft }: { draft: BrandDraft; onDraft: (draft: BrandDr
       {props && step === 2 && <WordsStep {...props} />}
       {props && step === 3 && <LookStep {...props} />}
       {props && step === 4 && (
-        <LogoStudio owner={`/api/first-wave/${draft.id}`} choice={{ mark: props.choice.mark ?? "", layout: props.choice.logo_layout ?? "beside" }}
-          onWorked={refreshCost} onChange={({ mark, layout }) => props.set({ mark, logo_layout: layout })} />
+        <LogoStudio owner={`/api/first-wave/${draft.id}`} nameByDefault
+          choice={props.choice.mark ? { mark: props.choice.mark, layout: props.choice.logo_layout ?? "beside" } : null}
+          onWorked={refreshCost} onChange={(logo) => props.set({ mark: logo?.mark ?? "", logo_layout: logo?.layout ?? "beside" })} />
       )}
       {last && (crew ? (
         <CrewStep crew={crew} skipped={skipped} onToggle={(id) => setSkipped((current) => {

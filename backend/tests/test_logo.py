@@ -100,3 +100,24 @@ def test_discarded_draft_keeps_the_cost_of_its_logo(connect):
     before = client.get("/api/costs").json()["total"]
     client.delete(f"{DRAFTS}/{draft['id']}")
     assert client.get("/api/costs").json()["total"] == pytest.approx(before)
+
+
+def test_brand_shows_its_mark_or_a_readable_wide_logo(brand, connect):
+    client, base = connect("anthropic"), f"/api/brands/{brand['id']}"
+
+    def upload(kind, size):
+        buffer = io.BytesIO()
+        Image.new("RGB", size, "red").save(buffer, "PNG")
+        client.put(f"{base}/branding/logos/{kind}", files={"file": ("logo.png", buffer.getvalue())})
+        logo = client.get(base).json()["logo"]
+        assert client.get("/api/welcome").json()["brands"][0]["logo"] == logo
+        return (logo["kind"], logo["whole"]) if logo else None
+
+    assert brand["logo"] is None
+    assert upload("main", (900, 90)) is None  # za szerokie na menu
+    assert upload("main", (600, 200)) == ("main", True)
+    assert upload("main", (200, 200)) == ("main", False)
+    client.put(f"{base}/logo", json={})
+    assert client.get(base).json()["logo"]["kind"] == "icon"
+    assert upload("main", (600, 200)) == ("main", True)  # sygnet z kreatora nie pasuje już do wgranego logo
+    assert upload("icon", (200, 200)) == ("icon", False)

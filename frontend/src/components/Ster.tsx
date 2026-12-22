@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { STEP_PATHS, nameOf, useCatalog } from "../catalog";
 import type { Brand, BrandOverview, StepKey, SterPlan } from "../types";
+import { BrandName } from "./BrandName";
 import { Icon } from "./Icon";
 import { Button, ErrorNotice, IconButton } from "./ui";
 
@@ -221,6 +222,7 @@ function SterDialog({ brand, overview, onClose }: { brand?: Brand; overview?: Br
       <div className="ster-stage">
         {plan && brand ? <PlanView brand={brand} plan={plan} onBack={() => setPlan(null)} onDone={goTo} /> : (
           <>
+            {brand && <span className="ster-brand"><BrandName id={brand.id} name={brand.name} color={brand.colors.primary} logo={brand.logo} /></span>}
             <h2>{brand ? "Co dziś wyrzuci fala?" : "Dokąd płyniemy?"}</h2>
             <p className="ster-lead">{brand ? "Napisz, czego potrzebujesz. Załoga ułoży plan, a Ty go zatwierdzisz."
               : "Wpisz nazwę ekranu albo wybierz go poniżej."}</p>

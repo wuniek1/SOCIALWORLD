@@ -49,7 +49,7 @@ export function BrandingPage() {
       <Sections label="Ustawienia brandingu" sections={[...sections]} value={current} onChange={open}>
         {current === "przeglad" && <BrandBoard {...props} onOpen={open} />}
         {current === "logo" && (
-          <LogoSection {...props} />
+          <LogoSection {...props} onChange={async (next) => { setData(next); await reload(); }} />
         )}
         {current === "kolory" && (
           <>

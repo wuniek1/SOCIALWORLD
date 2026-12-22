@@ -13,9 +13,11 @@ const VIEWS = [
   { kind: "graphic", label: "Grafika" },
 ] as const;
 
-/** Kreator logo: propozycje znaku, układ z nazwą, poprawki i podgląd w użyciu. Wybór zapisuje ekran, który go pokazuje. */
-export function LogoStudio({ owner, choice, onChange, onWorked }: {
-  owner: LogoOwner; choice: LogoChoice | null; onChange: (choice: LogoChoice) => void; onWorked?: () => void;
+/** Kreator logo: propozycje znaku, układ z nazwą, poprawki i podgląd w użyciu. Wybór zapisuje ekran, który go pokazuje.
+ * Ponowne kliknięcie wybranego logo cofa wybór. nameByDefault: bez wyboru logo jest samą nazwą (First Wave). */
+export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = false }: {
+  owner: LogoOwner; choice: LogoChoice | null; onChange: (choice: LogoChoice | null) => void; onWorked?: () => void;
+  nameByDefault?: boolean;
 }) {
   const { data, setData, error: loadError, reload } = useLoad(() => api.logoProject(owner), [owner]);
   const [note, setNote] = useState("");
@@ -37,6 +39,9 @@ export function LogoStudio({ owner, choice, onChange, onWorked }: {
   if (!data) return loadError ? <ErrorNotice message={loadError} /> : <Loading />;
   const picked = data.marks.find((mark) => mark.id === choice?.mark);
   const layout = choice?.layout ?? data.layouts[0].key;
+  const nameOnly: LogoChoice = { mark: "", layout };
+  const nameChosen = choice?.mark === "";
+  const shown = choice ?? (nameByDefault ? nameOnly : null);
 
   async function run(action: () => ReturnType<typeof api.logoProject>) {
     setError("");
@@ -47,16 +52,18 @@ export function LogoStudio({ owner, choice, onChange, onWorked }: {
     }
   }
 
-  const option = (mark: LogoMark | null) => {
-    const id = mark?.id ?? "";
+  const picture = (look: LogoChoice) => (
+    <span className="logo-option-picture"><img src={api.logoPreviewUrl(owner, "main", look)} alt="" /></span>
+  );
+  const option = ({ id, title, idea, source }: LogoMark) => {
     const on = id === choice?.mark;
     return (
-      <button key={id} type="button" role="radio" aria-checked={on} className={`style-choice logo-option${on ? " style-choice-on" : ""}`}
-        onClick={() => onChange({ mark: id, layout })}>
-        <span className="logo-option-picture"><img src={api.logoPreviewUrl(owner, "main", { mark: id, layout })} alt="" /></span>
-        <strong>{mark?.title ?? "Sama nazwa"}{on && " ✓"}</strong>
-        <span className="muted small">{mark ? mark.idea : "Font marki, bez znaku i bez kosztów."}</span>
-        {mark && <span className="muted small">{mark.source}</span>}
+      <button key={id} type="button" aria-pressed={on} className={`style-choice logo-option${on ? " style-choice-on" : ""}`}
+        onClick={() => onChange(on ? null : { mark: id, layout })}>
+        {picture({ mark: id, layout })}
+        <strong>{title}{on && " ✓"}</strong>
+        <span className="muted small">{idea}</span>
+        <span className="muted small">{source}</span>
       </button>
     );
   };
@@ -64,12 +71,23 @@ export function LogoStudio({ owner, choice, onChange, onWorked }: {
   return (
     <div className="look logo-studio">
       <div>
-        <div className="logo-options" role="radiogroup" aria-label="Propozycje logo">
-          {option(null)}
+        <div className="logo-options" role="group" aria-label="Propozycje logo">
+          <div className={`logo-option logo-name${nameChosen ? " logo-name-on" : ""}`}>
+            {picture(nameOnly)}
+            <strong>Sama nazwa{nameChosen && " ✓"}</strong>
+            <span className="muted small">{nameByDefault ? "Tak zostanie, jeśli nie wybierzesz znaku." : "Font marki, bez znaku i bez kosztów."}</span>
+            {!nameByDefault && (
+              <Button type="button" variant="quiet" onClick={() => onChange(nameChosen ? null : nameOnly)}>
+                {nameChosen ? "Cofnij wybór" : "Użyj samej nazwy"}
+              </Button>
+            )}
+          </div>
           {data.marks.map(option)}
         </div>
         {working && <p className="notice notice-info" role="status">Grafik projektuje znaki. Zwykle trwa to do trzech minut, a gotowe pojawiają się tutaj po kolei.</p>}
         {(error || (!working && data.error)) && <ErrorNotice message={error || data.error} />}
+        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj znaki.</strong> Dostaniesz kilka propozycji do wyboru obok nazwy.</p>}
+        {picked && <p className="muted small">Kliknij wybrany znak jeszcze raz, żeby cofnąć wybór.</p>}
         <div className="row">
           <Button type="button" variant={data.marks.length ? "secondary" : "primary"} disabled={working}
             onClick={() => run(() => api.proposeLogos(owner))}>
@@ -99,7 +117,7 @@ export function LogoStudio({ owner, choice, onChange, onWorked }: {
           rejestracją zapytaj rzecznika patentowego.</p>
       </div>
       <aside>
-        {!choice && <p className="muted">Wybierz logo z listy, a zobaczysz je na jasnym i ciemnym tle, na awatarze i grafice.</p>}
+        {!shown && <p className="muted">{data.marks.length ? "Wybierz logo z listy, a zobaczysz je" : "Gdy wybierzesz logo, zobaczysz je tutaj"} na jasnym i ciemnym tle, na awatarze i grafice.</p>}
         {choice && picked && (
           <div className="segmented" role="group" aria-label="Układ logo">
             {data.layouts.map(({ key, name }) => (
@@ -107,9 +125,9 @@ export function LogoStudio({ owner, choice, onChange, onWorked }: {
             ))}
           </div>
         )}
-        {choice && VIEWS.map(({ kind, label }) => (
+        {shown && VIEWS.map(({ kind, label }) => (
           <figure key={kind} className={`logo-view logo-view-${kind}`}>
-            <img src={api.logoPreviewUrl(owner, kind, choice)} alt={`Podgląd logo: ${label}`} />
+            <img src={api.logoPreviewUrl(owner, kind, shown)} alt={`Podgląd logo: ${label}`} />
             <figcaption>{label}</figcaption>
           </figure>
         ))}

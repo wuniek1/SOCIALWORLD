@@ -7,6 +7,7 @@ import { useLoad } from "../useLoad";
 import type { Brand, BrandOverview, StepKey, WaveState } from "../types";
 import logo from "../assets/brand/logo.svg";
 import logoOnSun from "../assets/brand/logo-grafit.svg";
+import { BrandName } from "./BrandName";
 import { Icon } from "./Icon";
 import { NotificationBell } from "./Notifications";
 import { Ster } from "./Ster";
@@ -35,7 +36,8 @@ function BrandReturn() {
   if (!brand) return null;
   return (
     <Link to={`/marka/${brand.id}`} className="button button-secondary brand-return" title={`Wróć do marki ${brand.name}`}>
-      <Icon name="left" size={16} /><span>{brand.name}</span>
+      <Icon name="left" size={16} />
+      <BrandName id={brand.id} name={brand.name} color={brand.colors.primary} logo={brand.logo} />
     </Link>
   );
 }
@@ -80,8 +82,7 @@ export function BrandLayout() {
           </button>
         </div>
         <NavLink to="/" className="brand-switch" title="Zmień markę">
-          <span className="brand-dot" style={{ background: brand.colors.primary ?? "#1b1b18" }} />
-          <span>{brand.name}</span>
+          <BrandName id={brand.id} name={brand.name} color={brand.colors.primary} logo={brand.logo} />
           <small>Zmień</small>
         </NavLink>
 

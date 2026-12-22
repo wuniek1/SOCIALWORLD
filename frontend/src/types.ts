@@ -105,7 +105,9 @@ export type AccountInput = { platform: string; address: string };
 
 export type StepProgress = Step & { state: "done" | "todo" };
 
-export type Brand = BrandInput & { id: string; progress: StepProgress[] };
+/** Logo do pokazania przy nazwie; `whole` zawiera już nazwę i ją zastępuje. */
+export type BrandEmblem = { kind: LogoKind; whole: boolean; version: number };
+export type Brand = BrandInput & { id: string; progress: StepProgress[]; logo: BrandEmblem | null };
 
 /** Własny agent sprawdza każdy szkic albo pisze szkice, które mu zlecisz. */
 export type OwnTask = "check" | "author";
@@ -639,7 +641,7 @@ export type PartnersOverview = {
 };
 
 export type WelcomeBrand = {
-  id: string; name: string; niche: string; color: string; wave: { name: string; state: WaveState }[];
+  id: string; name: string; niche: string; color: string; logo: BrandEmblem | null; wave: { name: string; state: WaveState }[];
   waiting: number; running: number;
 };
 export type Welcome = {

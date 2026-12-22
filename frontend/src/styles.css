@@ -85,6 +85,10 @@ kbd { font: 700 0.75rem "DM Sans", sans-serif; padding: 0.05rem 0.35rem; border-
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); text-decoration: none;
 }
 .brand-switch small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.brand-name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.brand-name strong { overflow: hidden; text-overflow: ellipsis; }
+.brand-icon { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; flex: none; }
+.brand-logo { display: block; height: 32px; max-width: min(150px, 100%); min-width: 0; object-fit: contain; object-position: left; }
 .brand-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid #00000026; }
 .sidebar-nav { display: flex; flex-direction: column; gap: 1px; flex: 1; }
 .nav-title { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 0.75rem 0.65rem 0.2rem; }
@@ -123,7 +127,8 @@ kbd { font: 700 0.75rem "DM Sans", sans-serif; padding: 0.05rem 0.35rem; border-
 .topbar .logo { padding: 0; }
 .topbar-nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .brand-return { max-width: min(260px, 100%); }
-.brand-return span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-return strong { white-space: nowrap; }
+.brand-return .brand-icon { width: 22px; height: 22px; }
 .topbar-link.active { text-decoration: none; font-weight: 700; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 0.85rem; }
@@ -703,6 +708,9 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .logo-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 0.6rem; margin-bottom: 0.85rem; }
 .logo-option-picture { display: grid; place-items: center; height: 110px; padding: 0.9rem; margin-bottom: 0.25rem; border-radius: 6px; background: #fff; }
 .logo-option img { width: auto; max-width: 100%; max-height: 82px; margin: 0; border-radius: 0; object-fit: contain; }
+.logo-name { display: grid; gap: 0.2rem; align-content: start; justify-items: start; padding: 0.5rem; border: 1px dashed var(--line); border-radius: 10px; line-height: 1.35; }
+.logo-name .logo-option-picture { width: 100%; box-sizing: border-box; }
+.logo-name-on { border: 1px solid var(--ink); background: var(--glow); }
 .logo-refine { margin-top: 0.85rem; }
 .logo-studio .notice { margin-top: 0.85rem; }
 .logo-studio .segmented button { flex: 1; }
@@ -846,6 +854,7 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .ster-module:hover { box-shadow: inset 0 0 0 1.5px var(--sun); }
 .ster-module-waiting { background: var(--sun); }
 .ster-module-waiting, .ster-module-waiting > .ster-number, .ster-module-waiting > span:last-child { color: var(--ink); }
+.ster-brand { justify-self: center; display: inline-flex; padding: 0.3rem 0.7rem; border-radius: 10px; background: var(--surface); color: var(--ink); }
 .ster-list { list-style: none; width: min(820px, 100%); margin: 0; padding: 0.35rem; max-height: 48vh; overflow-y: auto; border-radius: 14px; background: var(--ink-soft); }
 .ster-list li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0 0.75rem; padding: 0.4rem 0.75rem; border-radius: 10px; cursor: pointer; }
 .ster-group { grid-row: span 2; font-size: 0.85rem; color: #b9b8ad; padding-top: 0.1rem; overflow: hidden; text-overflow: ellipsis; }
