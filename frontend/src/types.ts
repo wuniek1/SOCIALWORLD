@@ -493,6 +493,7 @@ export type ProductionItem = {
   video: ProductionVideo | null;
   reviews: Record<ReviewKind, VisualReview | null>;
 };
+export type ImageQuality = "medium" | "high";
 export type ReviewKind = "graphics" | "video";
 export type VisualReview = {
   status: "generating" | "done" | "failed";

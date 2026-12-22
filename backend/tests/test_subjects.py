@@ -104,3 +104,15 @@ def test_photo_is_upright_without_location_and_on_white(tmp_path):
     Image.new("RGBA", (400, 200), (0, 0, 0, 0)).save(path, exif=exif)
     with Image.open(io.BytesIO(subjects.photos(tmp_path, [asset], 1024)[0])) as picture:
         assert picture.size == (200, 400) and picture.getpixel((5, 5)) == (255, 255, 255) and not picture.getexif()
+
+
+def test_own_description_is_not_rewritten(client, url):
+    item = project(client, url)
+    image = client.post(f"{url}/{item['id']}/images").json()["images"][0]
+    asked_before = len(fake_claude.requests)
+    own = "Photorealistic automotive photo, " + "18-inch wheels with 15 slots, " * 50
+    again = client.post(f"{url}/{item['id']}/images/{image['id']}/again", json={"prompt": own, "own": True, "quality": "high"}).json()
+    call = fake_openai.image_calls[-1]
+    assert again["images"][0]["prompt"] == own.strip() and call["quality"] == "high"
+    assert call["prompt"].startswith(f"{own.strip()}\n\nFraming:") and "Style:" not in call["prompt"]
+    assert len(fake_claude.requests) == asked_before

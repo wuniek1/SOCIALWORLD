@@ -430,9 +430,10 @@ z jedną różnicą. Obraz dopowiada tekst zamiast go ilustrować słowo w słow
 
 
 def start(context: JobContext, item_id: int, only_missing: bool, image_id: int | None = None,
-          prompt: str = "") -> None:
+          prompt: str = "", own: bool = False, quality: str = "medium") -> None:
     """Grafiki w tle: wszystkie brakujące albo jedna wskazana do ponownego wygenerowania; prompt to gotowy opis
-    tła (np. z oceny wizualnej) zamiast nowego opisu od Grafika."""
+    tła (np. z oceny wizualnej) zamiast nowego opisu od Grafika. own: opis człowieka, do którego nie dopisujemy
+    stylu serii."""
     with Session(context.engine) as session:
         if connected_secret(session, context.box, "openai") is None:
             raise JobError("Podłącz OpenAI w Integracjach, żeby generować obrazy.")
@@ -461,10 +462,10 @@ def start(context: JobContext, item_id: int, only_missing: bool, image_id: int |
             session.add(image)
         session.commit()
         ids = [image.id for image in targets]
-    launch(context, _generate, item_id, ids, prompt)
+    launch(context, _generate, item_id, ids, prompt, own, quality)
 
 
-def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: str = "") -> None:
+def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: str, own: bool, quality: str) -> None:
     with Session(context.engine) as session, context.http() as http:
         item = session.get(ProductionItem, item_id)
         brand = session.get(Brand, item.brand_id)
@@ -475,7 +476,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
         try:
             style = _series_style(session, item_id, skip=[] if prompt else image_ids)
             if prompt:
-                visuals = [visual_prompts.in_style(prompt, style)] * len(cards)
+                visuals = [prompt if own else visual_prompts.in_style(prompt, style)] * len(cards)
             else:
                 designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
                 visuals = _art_direction(session, context.data_dir, brand, item, cards, designer, style)
@@ -504,7 +505,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
                 background, completion = painter.image(
                     visual_prompts.image(image.prompt, size, calm_area if card.headline or card.body else "",
                                          faithful=bool(kept)),
-                    "1536x1024" if size[0] > size[1] else "1024x1536",
+                    "1536x1024" if size[0] > size[1] else "1024x1536", quality,
                     references=visual_prompts.References(
                         kept, _same_shoot(session, base, image) if kept else [], style_images))
                 usage.record(session, brand.id, "graphic_designer", "production_image", completion)

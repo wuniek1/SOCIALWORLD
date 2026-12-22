@@ -1,6 +1,6 @@
 import type {
   AccountInput, BrandChoice, BrandDraft, Brief, Crew, DraftEntry, BrandOverview, Draft, SterPlan, Welcome, NotificationFeed, ProductionItem, ProductionOverview, ProjectInput, RefreshSettings, Brand, BrandInput, BrandSkill, Branding, CustomSkillInput, CostSummary, FontRole, ImportResult, LogoKind, MediaAsset, MediaKind, MediaLibrary, PriceList, ReportContent, ReportSummary, Topic, TopicRun, TopicSettings, TopicStatus, Candidate, Catalog, Channel, ChannelTrend, DiscoveryProfile, IntegrationStatus, MemoryEntry, SearchResult,
-  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
+  TeamMember, TransferPreview, OwnAgentInput, PartnerInput, PartnersOverview, PublicationMetrics, PublicationResult, Segment, SegmentInput, PublishingOverview, ReviewKind, ImageQuality, Tuning, VoiceSettings, DesignProposal, VideoQuality, VideoQuote, VideoRow, Voice,
 } from "./types";
 
 export class ApiError extends Error {}
@@ -222,6 +222,8 @@ export const api = {
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images`, json("POST")),
   makeImageAgain: (id: string, item: number, image: number, prompt = "") =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt })),
+  makeOwnImage: (id: string, item: number, image: number, prompt: string, quality: ImageQuality) =>
+    request<ProductionItem>(`/api/brands/${id}/production/${item}/images/${image}/again`, json("POST", { prompt, quality, own: true })),
   reviewVisually: (id: string, item: number, kind: ReviewKind) =>
     request<ProductionItem>(`/api/brands/${id}/production/${item}/review/${kind}`, json("POST")),
   imageUrl: (id: string, item: number, image: number, version: string) =>

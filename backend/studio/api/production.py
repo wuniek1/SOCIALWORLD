@@ -65,6 +65,12 @@ class VisualIn(BaseModel):
     prompt: str = Field(default="", max_length=1200)
 
 
+class ImageAgainIn(BaseModel):
+    prompt: str = Field(default="", max_length=4000)
+    own: bool = False  # opis napisany przez człowieka: trafia do generatora bez stylu serii
+    quality: str = Field(default="medium", pattern="^(medium|high)$")
+
+
 class QualityIn(BaseModel):
     video_quality: str = Field(pattern="^(std|pro)$")
 
@@ -233,15 +239,16 @@ def recompose_images(item_id: int, brand: BrandDep, session: SessionDep, request
 
 @router.post("/{item_id}/images/{image_id}/again", status_code=status.HTTP_202_ACCEPTED)
 def make_image_again(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request,
-                     data: VisualIn | None = None) -> dict:
-    """Nowe tło grafiki; z opisem (np. z oceny wizualnej) bez nowego opisu od Grafika."""
+                     data: ImageAgainIn | None = None) -> dict:
+    """Nowe tło grafiki; z opisem (własnym albo z oceny wizualnej) bez nowego opisu od Grafika."""
+    data = data or ImageAgainIn()
     item = _item(session, brand.id, item_id)
     image = session.get(ProductionImage, image_id)
     if image is None or image.item_id != item.id:
         raise HTTPException(404, "Nie ma takiej grafiki.")
     try:
         graphics.start(request.app.state.jobs, item.id, only_missing=False, image_id=image.id,
-                       prompt=data.prompt if data else "")
+                       prompt=data.prompt.strip(), own=data.own, quality=data.quality)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
     session.expire_all()  # grafiki zmieniła praca w tle: świeży odczyt z bazy

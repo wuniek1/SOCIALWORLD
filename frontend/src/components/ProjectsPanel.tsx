@@ -5,7 +5,7 @@ import { nameOf, useCatalog } from "../catalog";
 import { formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
 import type {
-  Brand, Draft, ProductionItem, ProductionOverview, ProjectInput, ProductionImage, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
+  Brand, Draft, ImageQuality, ProductionItem, ProductionOverview, ProjectInput, ProductionImage, ReviewCheck, ReviewKind, Topic, VideoQuality, VideoQuote,
 } from "../types";
 import { ScoreRing } from "./charts";
 import { CrewPlan } from "./CrewPlan";
@@ -443,6 +443,7 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
   const done = item.images.filter((image) => image.status === "done").length;
   const busy = item.images.some((image) => image.status === "generating");
   const missing = needed - done;
+  const [own, setOwn] = useState<ProductionImage | null>(null);
 
   return (
     <section id="grafiki" className="card graphics">
@@ -490,15 +491,24 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
                   </a>
                 )}
                 {image.status !== "generating" && !busy && (
-                  <Button variant="quiet" onClick={() => act(() => api.makeImageAgain(brandId, item.id, image.id))}>
-                    {image.status === "failed" ? "Spróbuj ponownie" : "Nowy obraz"}
-                  </Button>
+                  <>
+                    <Button variant="quiet" onClick={() => act(() => api.makeImageAgain(brandId, item.id, image.id))}>
+                      {image.status === "failed" ? "Spróbuj ponownie" : "Nowy obraz"}
+                    </Button>
+                    <Button variant="quiet" onClick={() => setOwn(image)}>Opis obrazu</Button>
+                  </>
                 )}
               </div>
               {image.status === "done" && !busy && <Animation brandId={brandId} item={item} image={image} act={act} />}
             </li>
           ))}
         </ul>
+      )}
+      {own && (
+        <OwnImage prompt={own.prompt} onClose={() => setOwn(null)} onOrder={(prompt, quality) => {
+          setOwn(null);
+          act(() => api.makeOwnImage(brandId, item.id, own.id, prompt, quality));
+        }} />
       )}
       {done > 0 && !busy && (
         <VisualReviewPanel brandId={brandId} item={item} kind="graphics" act={act} onFix={(target, prompt) => {
@@ -507,6 +517,31 @@ function Graphics({ brandId, item, act }: { brandId: string; item: ProductionIte
         }} />
       )}
     </section>
+  );
+}
+
+const IMAGE_QUALITY: Record<ImageQuality, string> = { medium: `Średnia (ok. ${IMAGE_COST} USD)`, high: "Wysoka (ok. 0,20 USD)" };
+
+/** Opis, z którego powstał obraz. Można go poprawić albo zastąpić własnym: Studio go nie przepisuje. */
+function OwnImage({ prompt, onClose, onOrder }: {
+  prompt: string; onClose: () => void; onOrder: (prompt: string, quality: ImageQuality) => void;
+}) {
+  const [text, setText] = useState(prompt);
+  const [quality, setQuality] = useState<ImageQuality>("medium");
+  return (
+    <Drawer title="Opis obrazu" label="Opis obrazu" onClose={onClose} wide footer={(
+      <Button disabled={text.trim().length < 3} onClick={() => onOrder(text, quality)}>Zrób obraz z tego opisu</Button>
+    )}>
+      <p className="muted">Popraw opis albo wklej własny. Trafi do generatora słowo w słowo. Studio doda tylko kadrowanie, zasady
+        (bez napisów, naturalni ludzie) i rolę dołączonych zdjęć. Nowy obraz zastąpi obecny, więc najpierw pobierz ten, który chcesz zachować.</p>
+      <Field label="Opis" multiline value={text} onChange={setText} maxLength={4000} />
+      <label className="field">
+        <span className="field-label">Jakość</span>
+        <select value={quality} onChange={(e) => setQuality(e.target.value as ImageQuality)}>
+          {(Object.keys(IMAGE_QUALITY) as ImageQuality[]).map((key) => <option key={key} value={key}>{IMAGE_QUALITY[key]}</option>)}
+        </select>
+      </label>
+    </Drawer>
   );
 }
 
