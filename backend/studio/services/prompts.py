@@ -42,8 +42,8 @@ def _advice(session: Session, brand_id: str, agent_key: str, task: str, known: d
 
 
 def _is_hint(entry: MemoryEntry) -> bool:
-    """Zalecenia głosu i wnioski z wyników inspirują; zakazy i zasady wpisane przez właściciela obowiązują."""
-    return entry.kind == "insight" or (entry.source == "brand_dna" and entry.text.startswith("Tak: "))
+    """Zalecenia głosu, sposób opowiadania i wnioski z wyników inspirują; zakazy i zasady wpisane przez właściciela obowiązują."""
+    return entry.kind in {"insight", "way"} or (entry.source == "brand_dna" and entry.text.startswith("Tak: "))
 
 
 def _hint(entry: MemoryEntry) -> str:

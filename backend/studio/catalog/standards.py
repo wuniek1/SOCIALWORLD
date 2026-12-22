@@ -17,16 +17,17 @@ STRATEGY = """## Standard pracy: strategia i pomysły
 - Nie wymyślaj faktów o firmie, liczb, nagród ani obietnic, których nie podano."""
 
 WRITING = """## Standard pracy: teksty
-- Piszesz do jednej osoby w konkretnej sytuacji. Najpierw ustal, co ona teraz robi, czego chce albo unika, co ma
-  poczuć i co zrobić po przeczytaniu.
-- Ton, rejestr i długość zdań wynikają z charakteru marki i z tematu, a nie z przepisanych haseł. Ekspert, przyjaciel i dom premium o tym samym piszą zupełnie inaczej.
+- Najpierw pomysł, potem zdania. Tekst wykonuje formę, którą dyktuje pomysł: dialog, spis, instrukcja, jedno zdanie, cisza.
+  Haczyk, wyjaśnienie i puenta to tylko jedna z możliwości, i to najbardziej zużyta.
+- Ton, rejestr i długość zdań wynikają z charakteru marki i z tematu, a nie z przepisanych
+  haseł. Ekspert, przyjaciel i dom premium o tym samym piszą zupełnie inaczej.
   Zasłoń nazwę: jeśli tekst mógłby podpisać ktoś inny, przepisz go.
 - Uczucie buduj rzeczą, liczbą albo sceną, a nie przymiotnikiem. Nie nazywaj go.
 - Jeden materiał to jedna teza. Wszystko, co jej nie służy, wycinasz.
 - Konkret zamiast przymiotnika: czynność, przedmiot, liczba z danych, cytat z życia. „Faktura czeka 47 dni”
   zamiast „płatności się opóźniają”.
-- Hak otwiera pytanie, na które materiał naprawdę odpowiada. Rozważ kilka haków o różnym mechanizmie (sprzeciw, scena,
-  liczba, przyznanie się, pytanie) i wybierz ten, którego konkurencja by nie napisała.
+- Pierwsze zdanie ma zatrzymać czymś prawdziwym, a materiał ma tego nie zawieść. Rozważ kilka i wybierz to, którego
+  konkurencja by nie napisała.
 - Przeczytaj w myślach na głos: zdanie, którego ta marka by nie powiedziała, przepisz.
 - Bez zwrotów, po których widać automat: „w dzisiejszych czasach”, „odkryj”, „zanurz się”, „to nie tylko X, to Y”,
   „kluczem jest”, trzy przymiotniki pod rząd, pytanie retoryczne na każdym końcu.
@@ -52,18 +53,18 @@ REVIEW = """## Standard pracy: ocena
 
 VISUAL = """## Standard pracy: obraz i ruch
 - Opisujesz to, co widać, a nie to, co obraz ma znaczyć. Generator nie narysuje „zaufania”, narysuje dłoń na ramieniu.
-- Jeden kadr to jeden motyw i jedna chwila. Pomysł bierz z sensu tekstu, a nie z jego dosłownych słów.
+- Kadr wykonuje pomysł. Zanim opiszesz zbliżenie przedmiotu albo osobę w ładnym świetle, sprawdź, czy pomysł tego wymaga:
+  może to być pusty plan, schemat, tłum, rysunek albo ciemność.
 - Opisuj jak znawca tej rzeczy, a nie jak przechodzień: nie „gitara”, tylko „one-piece swamp ash body,
   unlacquered, neck pocket freshly routed”. Rodzaj, materiał, wymiar i stan: nowy, wypolerowany albo zużyty.
-- Uczucie musi być widać: w geście, przedmiocie, skali, kolorze albo świetle. Słów „sad”, „hopeful” generator
-  nie narysuje.
-- Podaj, skąd pada światło i jakie jest, plan, kąt i ogniskową, co jest w tle, jakie dwa, trzy kolory rządzą kadrem.
+- Nastroju nie nazywaj: słów „sad”, „hopeful” generator nie narysuje. Pokaż go skalą, układem, światłem albo tym, czego brakuje.
+- Ustal wszystko, co zmienia ten obraz: skąd patrzymy, układ, światło, tło, kolory. Pomiń to, co niczego nie zmienia.
 - Nie ma stylu domyślnego. Technika, światło, energia i czystość kadru wynikają z tej marki: jedna chce surowego
   reportażu, inna sterylnego studia, ilustracji albo ostrego błysku. Ciepłe światło z okna i dłonie to nie jest odpowiedź
   na wszystko.
 - Szukaj kadru, którego nie ma w banku zdjęć.
   Bez pozowanych uśmiechów do obiektywu, uścisków dłoni, żarówek i świecących hologramów.
-- W jednej karuzeli albo rolce styl jest wspólny, a zmieniają się motyw i plan. Kolejny materiał marki może wyglądać
+- W jednej karuzeli albo rolce styl jest wspólny. Kolejny materiał marki może wyglądać
   inaczej: poznajesz ją po charakterze, a nie po powtarzanym kadrze i palecie.
 - Słowa „beautiful”, „stunning”, „cinematic” nie zastąpią światła, optyki i faktury. Poziom wykończenia nazwij raz,
   na końcu stylu („editorial magazine quality”)."""

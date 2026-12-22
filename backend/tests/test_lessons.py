@@ -15,6 +15,7 @@ from tests import fake_claude
 def published(connect, brand):
     """Sześć publikacji sprzed 5 dni: jedna mocna, cztery zwykłe i jedna słaba."""
     client = connect("anthropic")
+    fake_claude.requests.clear()
     with Session(client.app.state.engine) as session:
         for number, views in enumerate((9000, 1000, 1000, 1000, 1000, 100)):
             item = ProductionItem(brand_id=brand["id"], title=f"Materiał {number}", format="graphics", platform="instagram",
@@ -107,7 +108,7 @@ def test_switched_off_schedule_and_missing_results(published, brand):
 
 def test_direction_knows_results_and_proposals_stay_out_of_export(published, brand):
     published.post(f"/api/brands/{brand['id']}/production", json={"title": "Nowy", "format": "graphics", "platform": "instagram"})
-    sent = next(str(body) for body in fake_claude.requests if "Zanim ktokolwiek napisze" in str(body))
+    sent = next(str(body) for body in fake_claude.requests if "Wymyśl, czym ma być ten materiał" in str(body))
     assert "Materiał 0" in sent and "9,0×" in sent
     published.post(f"/api/brands/{brand['id']}/publishing/insights")
     with Session(published.app.state.engine) as session:

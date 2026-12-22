@@ -5,6 +5,7 @@ ffmpeg pochodzi z pakietu imageio-ffmpeg, więc działa bez osobnej instalacji (
 
 import subprocess
 from dataclasses import dataclass, replace
+from itertools import zip_longest
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -172,7 +173,7 @@ def chunk_words(words: list[dict], style: CaptionStyle) -> list[Caption]:
     return [Caption(" ".join(w["text"] for w in group), group[0]["start"],
                     following[0]["start"] if following else group[-1]["end"],  # bez mrugania między napisami
                     tuple(w["start"] for w in group))
-            for group, following in zip(captions, [*captions[1:], None], strict=True)]
+            for group, following in zip_longest(captions, captions[1:])]
 
 
 def _caption_track(captions: list[Caption], width: int, font_path: Path | None, style: CaptionStyle, accent: str,
@@ -266,6 +267,14 @@ def _concat_list(segments: list[tuple[Path, float]], blank: Path, listing: Path)
     last = segments[-1][0] if segments else blank
     listing.write_text("\n".join([*lines, f"file '{last.as_posix()}'"]) + "\n", encoding="utf-8")
     return listing
+
+
+def silence(out: Path, seconds: float) -> None:
+    """Ścieżka lektora dla rolki bez słów."""
+    result = subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+                             "-t", f"{seconds:.3f}", str(out)], capture_output=True, text=True, timeout=60, check=False)
+    if result.returncode != 0:
+        raise MontageError("Nie udało się przygotować rolki bez lektora.", result.stderr[-2000:])
 
 
 def assemble(shots: list[Shot], size: tuple[int, int], voice: Path, music: Path | None, captions: list[Caption],

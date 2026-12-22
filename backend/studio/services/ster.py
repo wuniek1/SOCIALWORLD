@@ -8,7 +8,7 @@ from datetime import datetime
 from pydantic import Field
 from sqlmodel import Session, select
 
-from studio.catalog.process import FORMATS, PLATFORM_NAMES
+from studio.catalog.process import FORMAT_NAMES, PLATFORM_NAMES
 from studio.models import Brand, Report
 from studio.services import costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
@@ -18,7 +18,6 @@ from studio.services.production import VIDEO, author_for, checkers
 from studio.services.prompts import agent_of, member_of, system_prompt
 
 WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
-FORMAT_NAMES = {option.key: option.name for option in FORMATS}
 
 
 class PlanForm(Tolerant):

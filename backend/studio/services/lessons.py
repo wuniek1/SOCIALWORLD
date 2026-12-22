@@ -56,8 +56,7 @@ def _prompt(rows: list[dict], accepted: list[MemoryEntry], rejected: list[Memory
         lines = [f"{number}. „{row['title']}” ({row['format']}, {row['place']}, {row['published_at']:%d.%m.%Y})",
                  f"   hak: „{row['hook']}”; wyniki: {row['metrics']}; względem zwykłego posta: {row['ratio'] or 'brak'}"]
         if idea:
-            lines.append(f"   dla kogo: {idea['person']}; uczucie: od „{idea['feeling_from']}” do „{idea['feeling_to']}”; "
-                         f"obraz: {idea['look']}")
+            lines.append(f"   pomysł: {idea['idea']} Budowa: {idea['skeleton']}. Obraz: {idea['look']}")
         if not row["ripe"]:
             lines.append("   świeża publikacja, jeszcze zbiera wyniki: nie opieraj na niej wniosku")
         return "\n".join(lines)
@@ -76,7 +75,7 @@ Wnioski, które marka już przyjęła:
 
 Dobry wniosek:
 - jest jednym zdaniem po polsku: co powtórzyć albo czego unikać, z liczbą i z ruchem na następny materiał;
-- mówi o mechanizmie (hak, uczucie, obraz, format, serwis), a nie o samym temacie;
+- mówi o mechanizmie (pomysł, budowa, hak, obraz, format, serwis), a nie o samym temacie;
 - powstaje z porównania materiałów, które różnią się możliwie jedną rzeczą;
 - wymienia w supports numery wszystkich publikacji, które go potwierdzają, a w against tych, które mu przeczą.
 Sprawdź też przyjęte wnioski. Gdy nowe wyniki przeczą któremuś albo go uściślają, podaj jego numer w replaces.

@@ -128,7 +128,7 @@ export type TeamMember = {
 
 export type MemoryEntry = {
   id: number;
-  kind: "rule" | "example" | "insight";
+  kind: "rule" | "example" | "insight" | "way";
   text: string;
   source: string;
   status: "active" | "off" | "proposed" | "rejected";
@@ -484,6 +484,7 @@ export type ProductionItem = {
   review: DraftReview;
   alternative: { content?: Draft; review?: DraftReview } | null;
   feedback: string[];
+  direction: { idea?: string; form?: string };
   edited: boolean;
   auto_approved: boolean;
   updated_at: string;

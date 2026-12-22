@@ -57,9 +57,8 @@ def _prompt(direction: str, style: str, shots: list[Shot], texts: list[str], spa
                           + (f"\nmotion: {shot.motion}" if moving else "")
                           for number, (shot, copy) in enumerate(zip(shots, texts, strict=True), 1))
     paid = "obrazów i klipów" if moving else "obrazów"
-    motion = ("8. Ruch: jedna czynność z początkiem i końcem, jeden ruch kamery w tempie marki, do zmieszczenia w kilku sekundach?"
+    motion = ("7. Ruch: czy wiadomo, co się zmienia i co robi kamera, i czy zmieści się to w kilku sekundach?"
               if moving else "")
-    length = "visual 50–110 słów, motion 15–40 słów" if moving else "visual 50–110 słów"
     return f"""Za chwilę zapłacimy za wygenerowanie tych {paid}. Przeczytaj prompty tak, jakby napisał je ktoś inny, i znajdź
 braki.
 
@@ -71,16 +70,14 @@ Miejsce na tekst: {space}
 {listing}
 
 Prompt jest słaby, gdy choć jedna odpowiedź brzmi „nie”:
-1. Konkret: czy główna rzecz ma rodzaj, materiał, stan i tam, gdzie to naturalne, liczbę albo wymiar? Czy dwóch
-   ilustratorów narysowałoby to samo?
-2. Emocja: czy widać uczucie z kierunku w geście, postawie, przedmiocie albo świetle, bez nazywania go przymiotnikiem?
-3. Ta marka: zasłoń nazwę. Czy po technice, świetle, energii i szczegółach poznasz, czyj to obraz? Jeśli ten sam opis
-   pasowałby marce z innej branży albo o innym charakterze, prompt jest za ogólny.
-4. Pomysł: czy obraz mówi coś, czego nie mówi tekst, i omija pułapkę z kierunku?
-5. Kadr: czy podano plan, kąt i położenie motywu, a miejsce na tekst zostaje wolne?
-6. Wykonalność: jedna chwila, bez sprzeczności, bez napisów, bez metafor, których nie da się sfotografować?
-7. Seria: czy sąsiednie obrazy różnią się planem i motywem, a powracająca osoba ma wszędzie ten sam opis?
+1. Pomysł: czy ten obraz wykonuje pomysł, czy tylko pokazuje temat? Typowe zbliżenie przedmiotu albo osoba w ładnym świetle,
+   których pomysł nie wymaga, to powrót do schematu.
+2. Konkret: czy dwóch ilustratorów narysowałoby to samo? Krótki opis jest dobry, jeśli niczego nie zostawia przypadkowi.
+3. Ta marka: czy ten sam obraz mógłby dać marka z innej branży po wymianie rekwizytu?
+4. Kadr: czy wiadomo, skąd patrzymy i co jest gdzie, a miejsce na tekst zostaje wolne?
+5. Wykonalność: jedna chwila, bez sprzeczności, bez napisów, bez rzeczy, których nie widać?
+6. Seria: czy obrazy razem prowadzą pomysł, a to, co powraca, ma wszędzie ten sam opis?
 {motion}
-fixes: tylko słabe prompty, każdy napisany od nowa w całości po angielsku ({length}),
+fixes: tylko słabe prompty, każdy napisany od nowa w całości po angielsku, tak długi, jak wymaga pomysł,
 z numerem i gap: czego brakowało, jednym zdaniem po polsku. Dobrych nie ruszaj; gdy wszystkie są dobre, zwróć pustą
 listę."""

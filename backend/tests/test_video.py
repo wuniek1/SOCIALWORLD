@@ -391,3 +391,14 @@ def test_reel_pacing_cuts_and_screen_text(studio, url, brand, tmp_path):
     assert tuning["screen_text"] is True and tuning["punch_cuts"] is True
     client.put(f"/api/brands/{brand['id']}/branding/tuning", json={**tuning, "screen_text": False, "punch_cuts": False})
     assert client.post(f"{url}/{item['id']}/video").json()["video"]["ready"]
+
+
+def test_reel_without_words_needs_no_narrator(studio, url, monkeypatch):
+    script = [{"time": "", "visual": f"Odbicie lampy {number}", "voice": "", "on_screen": ""} for number in range(2)]
+    monkeypatch.setitem(fake_claude.DRAFT, "script", script)
+    item = project(studio, url)
+    assert "Lektor" not in str(studio.get(f"{url}/{item['id']}/video/quote").json())
+    video = studio.post(f"{url}/{item['id']}/video").json()["video"]
+    assert video["ready"], video
+    assert video["duration"] == pytest.approx(8.0)
+    assert not [cost for cost in studio.get("/api/costs").json()["purposes"] if cost["key"] == "video_voice" and cost["spent"]]

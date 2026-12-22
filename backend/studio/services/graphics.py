@@ -410,21 +410,17 @@ Kolory marki: {colors or 'brak'}.
 
 {direction.text(item)}
 
-style: jeden wspólny styl całej serii, 25–50 słów po angielsku, wynikający z języka obrazu w kierunku: technika
-(z optyką albo narzędziem), światło, które niesie uczucie (źródło, kierunek, twardość, pora), paleta (2–3 kolory nazwane
-słowami, dobrane do tematu), faktura i poziom wykończenia. Kolory marki niesie już warstwa z tekstem i logo, więc nie
+style: wspólny styl serii po angielsku, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
+i poziom wykończenia. Do 50 słów. Kolory marki niesie już warstwa z tekstem i logo, więc nie
 muszą być w kadrze.{keep}
 
-visual, po jednym na grafikę, 50–110 słów po angielsku. Tylko scena, bez powtarzania stylu, w tej kolejności:
-1. motyw nazwany tak dokładnie, jak nazwałby go znawca: rodzaj, wersja albo epoka, kolor; bez cudzych logo;
-2. wykonanie: materiały, stan, liczba albo wymiar, jeden szczegół z kierunku materiału;
-3. co się dzieje w tej jednej chwili i po czym widać uczucie z kierunku;
-4. miejsce i tło, z porą dnia;
-5. plan, kąt, ogniskowa (przy fotografii) i położenie motywu w kadrze.
-Precyzja ma służyć motywowi: rozwiń jedną rzecz do końca, zamiast wymieniać dziesięć.
+visual, po jednym na grafikę, po angielsku. Tylko to, co widać, bez powtarzania stylu. Długość i kolejność wynikają z pomysłu:
+pusty kadr wystarczy opisać dwoma zdaniami, a gęsty wymaga 150 słów. Zacznij od tego, co w obrazie najważniejsze, i opisz to
+tak, żeby dwóch ilustratorów narysowało to samo: rodzaj, materiał, liczba, skala, układ i skąd patrzymy. Resztę dodaj tylko
+wtedy, gdy zmienia obraz. Bez cudzych logo.
 Studio położy na obrazie tekst, więc: {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area}.
-Pierwszy obraz zatrzymuje przewijanie, a każdy kolejny pokazuje inny motyw i inny plan. Obraz dopowiada tekst zamiast go
-ilustrować słowo w słowo. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
+Pierwszy obraz zatrzymuje przewijanie. Kolejne prowadzą pomysł: mogą się zmieniać co slajd albo celowo powtarzać ten sam kadr
+z jedną różnicą. Obraz dopowiada tekst zamiast go ilustrować słowo w słowo. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
 
 {PICTURE}"""
 

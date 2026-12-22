@@ -70,7 +70,7 @@ class TeamMember(SQLModel, table=True):
 class MemoryEntry(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
-    kind: str
+    kind: str  # rule | example | insight (wniosek z wyników) | way (jak marka opowiada)
     text: str
     source: str
     status: str = "active"  # active | off | proposed (wniosek czeka na decyzję) | rejected
@@ -393,7 +393,7 @@ class ProductionItem(SQLModel, table=True):
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
-    direction: dict = Field(default_factory=dict, sa_column=Column(JSON))  # dla kogo, w jakiej chwili, z jaką emocją
+    direction: dict = Field(default_factory=dict, sa_column=Column(JSON))  # pomysł na materiał i jego forma
     alternative: dict = Field(default_factory=dict, sa_column=Column(JSON))  # druga propozycja: content i review
     segment_id: int | None = Field(default=None, foreign_key="audiencesegment.id")  # dla kogo jest materiał
     edited: bool = False

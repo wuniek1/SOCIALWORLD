@@ -43,6 +43,7 @@ VIDEO_FORMATS = {"short_video", "long_video"}
 # ujęcia wyglądają spójnie i jak marka, a nie jak przypadkowe klipy z opisu.
 FRAME_TOKENS = {"input": 1200, "output": 1600}  # do wyceny kadru: wzorce stylu na wejściu, obraz 1024×1536
 MIN_SCENE, MAX_CLIP = 1.5, 15
+SILENT_SCENE = 4.0  # długość sceny w rolce bez lektora
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
 END_PAUSE = 0.6
 CAPTION_SPACE = "the top quarter and the middle of the lower half stay free of key details"
@@ -163,8 +164,7 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         lines = []
         if not planned:
             lines.append({"label": "Plan ujęć (Reżyser wideo)", "usd": None, "note": "kilka centów"})
-        if not video.voice_file:
-            chars = len(" ".join(s["voice"] for s in scenes if s["voice"]))
+        if not video.voice_file and (chars := len(_narration(scenes))):
             lines.append({"label": f"Lektor ElevenLabs ({chars} znaków)", "usd": chars * prices.get("elevenlabs:tts", 0)})
         quality = production.settings_for(session, item.brand_id).video_quality
         framed = connected_secret(session, context.box, "openai") is not None
@@ -194,7 +194,13 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
                 "quality": production.settings_for(session, item.brand_id).video_quality, "all_ai": not planned}
 
 
+def _narration(scenes: list[dict]) -> str:
+    return " ".join(scene["voice"] for scene in scenes if scene.get("voice"))
+
+
 def _speech_durations(scenes: list[dict]) -> list[float]:
+    if not _narration(scenes):
+        return [SILENT_SCENE] * len(scenes)
     durations = [max(len(s["voice"]) / SPEECH_CHARS_PER_SECOND, MIN_SCENE) for s in scenes]
     durations[-1] += END_PAUSE
     return durations
@@ -292,6 +298,11 @@ def _save(session: Session, video: ProductionVideo) -> None:
 # --- etapy ---------------------------------------------------------------------------------------------------
 
 
+def _room(scenes: list[dict]) -> str:
+    """Pod lektorem muzyka zostawia miejsce na głos, a w rolce bez słów niesie całość."""
+    return "leaves space for a voice-over" if _narration(scenes) else "carries the film on its own, no voice-over"
+
+
 def plan_prompt(session: Session, item: ProductionItem) -> str:
     scenes = item.content.get("script", [])
     lines = [f"{i}. [{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')} | "
@@ -306,31 +317,28 @@ Każde ujęcie powstaje w dwóch krokach: generator obrazów rysuje pierwszy kad
 
 {direction.text(item)}
 
-style: jeden wspólny styl całej rolki, 25–50 słów, wynikający z języka obrazu w kierunku: technika i optyka,
-światło, które niesie uczucie (źródło, twardość, pora), paleta dobrana do tematu (2–3 kolory nazwane słowami), faktura
-i wykończenie.
+style: wspólny styl rolki, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
+i wykończenie. Do 50 słów.
 Dla każdej sceny:
-- visual: pierwszy kadr, 50–110 słów, bez powtarzania stylu: motyw nazwany tak dokładnie, jak nazwałby go znawca (rodzaj,
-  materiał, stan, liczba), chwila tuż przed ruchem i to, po czym widać uczucie, miejsce i pora, plan i kąt. Osoba albo
+- visual: pierwszy kadr, chwila tuż przed ruchem, bez powtarzania stylu. Tak długi, jak potrzebuje pomysł (od dwóch zdań do
+  150 słów), i tak dokładny, żeby dwóch ilustratorów narysowało to samo: rodzaj, liczba, skala, układ, skąd patrzymy. Osoba albo
   przedmiot, który wraca, ma w każdej scenie te same cechy, opisane tymi samymi słowami (wiek, włosy,
   ubranie, kolor), bo generator nie pamięta poprzedniej sceny;
-- motion: tylko to, co się zmienia, 15–40 słów: jedna czynność motywu od początku do końca, jeden ruch kamery nazwany
-  wprost (slow push-in, tracking left, tilt up, static), jeden drobny ruch otoczenia. Ruch prowadzi do uczucia
-  z kierunku, a tempo i praca kamery pasują do marki. Tyle, ile zmieści się w czasie sceny. Bez opisu wyglądu i bez cięć;
+- motion: tylko to, co się zmienia, 10–40 słów, z nazwaną wprost pracą kamery (slow push-in, tracking left, static). Tempo
+  wynika z pomysłu: czasem przez całe ujęcie rusza się jedna rzecz. Tyle, ile zmieści się w czasie sceny. Bez opisu wyglądu i bez cięć;
 - material_id: id nagrania albo zdjęcia z biblioteki marki, jeśli naprawdę pasuje do sceny (wtedy Studio użyje go
   zamiast klipu AI); w innym razie puste.
 Rytm i hak:
-- scena 1 zatrzymuje kciuk: najmocniejszy, najbardziej zaskakujący kadr rolki, zbliżenie albo wyraźny ruch od
-  pierwszej klatki (bez spokojnego wprowadzenia, bez pustego tła);
-- kolejne ujęcia zmieniają plan (zbliżenie, plan średni, detal) i kierunek ruchu kamery, w tempie, które pasuje do marki;
+- scena 1 zatrzymuje kciuk: widać w niej coś, czego nikt się tu nie spodziewa;
+- kolejne ujęcia prowadzą pomysł. Zwykle zmieniają plan i kierunek ruchu, ale pomysł może wymagać jednego uporczywego kadru;
 - obraz dodaje coś, czego lektor nie mówi: skutek, reakcję, szczegół;
 - górna część kadru (ok. 25%) i środek dolnej połowy bez kluczowych elementów: tam Studio stawia tekst na ekranie
   i napisy. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
 {PICTURE}
 {MOTION}
-music: podkład pod lektora po angielsku, 25–45 słów: gatunek, który pasuje do marki, nastrój idący za
-uczuciem z kierunku, 2–3 instrumenty, tempo w BPM, tonacja i przebieg (jak się zaczyna, gdzie
-narasta, jak się kończy). Zakończ „instrumental only, leaves space for a voice-over”. Bez nazw artystów i utworów.
+music: podkład po angielsku, 25–45 słów: gatunek, który pasuje do marki, nastrój, który niesie
+pomysł, 2–3 instrumenty, tempo w BPM, tonacja i przebieg (jak się zaczyna, gdzie
+narasta, jak się kończy). Zakończ „instrumental only, {_room(scenes)}”. Bez nazw artystów i utworów.
 
 Temat: {item.title}. Hak: {item.content.get('hook', '')}
 Wskazówki realizacyjne autora: {item.content.get('notes', '') or 'brak'}
@@ -372,15 +380,20 @@ def plan_video(session: Session, brand: Brand, item: ProductionItem, director: l
 
 def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: ElevenLabsClient, base: Path) -> None:
     kit = branding.kit_of(session, brand.id)
-    voice_id = kit.voice_id or _first_voice(voices)
     scenes = video.plan["scenes"]
-    narration = " ".join(s["voice"] for s in scenes if s["voice"])
-    if not narration:
-        raise AIError("Scenariusz nie ma tekstu dla lektora.")
+    narration = _narration(scenes)
+    video.voice_file = "lektor.mp3"
+    if not narration:  # rolka bez słów: cisza w miejscu lektora, a obraz i muzyka niosą całość
+        for scene in scenes:
+            scene["duration"] = SILENT_SCENE
+        montage.silence(base / video.voice_file, SILENT_SCENE * len(scenes))
+        video.plan = {**video.plan, "scenes": scenes, "words": []}
+        _save(session, video)
+        return
+    voice_id = kit.voice_id or _first_voice(voices)
     costs.ensure_budget(session, brand.id)
     audio, alignment = voices.speak(narration, voice_id, branding.voice_settings_of(kit).model_dump())
     usage.record_units(session, brand.id, "elevenlabs", "video_voice", len(narration), model="tts")
-    video.voice_file = "lektor.mp3"
     (base / video.voice_file).write_bytes(audio)
     timings, words = timeline(scenes, alignment)
     for scene, duration in zip(scenes, timings, strict=True):
@@ -563,7 +576,8 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
                                       base / video.music_file if video.music_file else None, captions, font, logo,
                                       work, base / name, accent=brand.colors.get("accent", ""),
                                       panel=brand.colors.get("primary", ""), style=style, titles=titles,
-                                      cuts=tuning.punch_cuts, title_upper=uppercase(tuning.headline_case, False))
+                                      cuts=tuning.punch_cuts and bool(_narration(video.plan["scenes"])),
+                                      title_upper=uppercase(tuning.headline_case, False))
     for old in base.glob("rolka-*.mp4"):
         if old.name != name:
             old.unlink()

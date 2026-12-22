@@ -1,6 +1,7 @@
 """Standardy promptów i dane, które muszą dotrzeć do agentów i generatorów."""
 
 import pytest
+from pydantic import ValidationError
 from sqlmodel import Session
 
 from studio.catalog.agents import ADVISORS, AGENTS, AGENTS_BY_KEY, OWN_TASKS
@@ -98,7 +99,7 @@ def test_one_direction_leads_text_and_picture(carousel):
     client.post(f"{item}/images")
     assert len(sent("zapisz_kierunek")) == 1  # raz na projekt, a nie osobno dla tekstu i obrazu
     for tool in ("zapisz_szkic", "zapisz_ocene", "zapisz_obrazy", "zapisz_poprawki_promptow"):
-        assert "spokój, że to jedna drobna rzecz" in sent(tool)[0], tool
+        assert "Młynek prowadzi dziennik pomyłek" in sent(tool)[0], tool
 
 
 def test_next_material_learns_from_feedback_and_changes_the_look(carousel):
@@ -122,7 +123,40 @@ def test_weak_picture_prompt_is_rewritten_before_it_is_paid_for(carousel, monkey
 def test_check_covers_motion_only_for_video():
     still = prompt_check._prompt("", "ink", [prompt_check.Shot("A mug")], [""], "bottom")
     moving = prompt_check._prompt("", "ink", [prompt_check.Shot("A mug", "Steam rises")], [""], "bottom")
-    assert "8. Ruch" in moving and "motion: Steam rises" in moving and "motion" not in still
+    assert "7. Ruch" in moving and "motion: Steam rises" in moving and "motion" not in still
+
+
+def test_rejected_idea_cannot_be_chosen():
+    form = {**fake_claude.DIRECTION, "chosen": 2}
+    with pytest.raises(ValidationError, match="odrzucony"):
+        direction.Direction.model_validate(form)
+    assert direction.Direction.model_validate({**form, "chosen": 0}).idea  # nowy pomysł, gdy żaden nie przetrwał
+
+
+def test_brand_way_of_telling_is_found_once_and_owner_can_switch_it_off(carousel, brand):
+    client, _ = carousel()
+    carousel("Drugi temat")
+    assert len(sent("zapisz_sposob_opowiadania")) == 1
+    ways = [entry for entry in client.get(f"/api/brands/{brand['id']}/memory").json() if entry["kind"] == "way"]
+    assert {entry["text"] for entry in ways} == set(fake_claude.WAYS["ways"])
+
+    def hints():
+        with Session(client.app.state.engine) as session:
+            return system_prompt(session, session.get(Brand, brand["id"]), "graphic_designer").split("## Twoje skille")[0]
+
+    assert "Głos zabierają u nich narzędzia" in hints()
+    for entry in ways:
+        client.patch(f"/api/brands/{brand['id']}/memory/{entry['id']}", json={"status": "off"})
+    carousel("Trzeci temat")
+    assert len(sent("zapisz_sposob_opowiadania")) == 1 and "Głos zabierają u nich narzędzia" not in hints()
+
+
+def test_next_material_must_not_repeat_the_structure(carousel):
+    carousel()
+    carousel("Drugi temat")
+    for tool in ("zapisz_pomysly", "zapisz_kierunek"):
+        first, second = sent(tool)
+        assert fake_claude.DIRECTION["skeleton"] not in first and fake_claude.DIRECTION["skeleton"] in second
 
 
 def test_older_project_has_no_direction_yet():

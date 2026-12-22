@@ -16,16 +16,18 @@ const SOURCES: Record<string, string> = {
   control: "Kontrola jakości",
   import: "Przeniesione z marką",
   first_wave: "Z kreatora marki",
+  way: "Zaproponowane przez Załogę",
 };
 
 const SHOWN = 10;
 const YES = "Tak: ";
 const NO = "Unikaj: ";
 
-type Mark = "yes" | "no" | "own" | "insight";
+type Mark = "yes" | "no" | "own" | "insight" | "way";
 const GROUPS: { mark: Mark; symbol: string; title: string; has: (entry: MemoryEntry) => boolean }[] = [
   { mark: "yes", symbol: "✓", title: "Tak mówimy", has: (entry) => entry.text.startsWith(YES) },
   { mark: "no", symbol: "✕", title: "Tego unikamy", has: (entry) => entry.text.startsWith(NO) },
+  { mark: "way", symbol: "~", title: "Jak opowiadamy", has: (entry) => entry.kind === "way" },
   { mark: "insight", symbol: "↗", title: "Co działa", has: (entry) => entry.kind === "insight" },
   { mark: "own", symbol: "+", title: "Dodane zasady", has: () => true },
 ];

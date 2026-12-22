@@ -120,6 +120,6 @@ def facts(session: Session, brand_id: str) -> str:
 
 
 def _line(row: dict) -> str:
-    feeling = row["direction"].get("feeling_to")
+    skeleton = row["direction"].get("skeleton")
     return (f"„{row['title']}” ({row['format']}, {row['place']}), {str(row['ratio']).replace('.', ',')}×, "
-            f"hak: „{row['hook']}”" + (f", uczucie: {feeling}" if feeling else ""))
+            f"hak: „{row['hook']}”" + (f", budowa: {skeleton}" if skeleton else ""))

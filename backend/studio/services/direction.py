@@ -1,123 +1,209 @@
-"""Kierunek materiału: dla kogo, w jakiej chwili i z jaką emocją powstaje ten jeden projekt.
+"""Pomysł na materiał: co się w nim dzieje i jaką ma formę. Dopiero z niego powstają tekst, obraz i ruch.
 
-Powstaje raz na projekt, przed szkicem. Dostają go autor, Strażnik marki, Grafik i Reżyser wideo, więc tekst, obraz,
-ruch i muzyka prowadzą odbiorcę do tego samego uczucia, a żaden prompt nie jest szablonem z wklejoną nazwą marki.
+Dwa kroki, raz na projekt. Najpierw agent wymyśla kilka pomysłów o różnej budowie. Potem czyta je jak ktoś obcy, odrzuca
+te, które po wymianie rekwizytów podpisałaby inna marka albo które powtarzają budowę ostatnich materiałów, i rozwija
+najlepszy. Nie ma stałych rubryk o człowieku, chwili i uczuciu: jeśli są potrzebne, wynikają z pomysłu.
 """
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from sqlmodel import Session, col, select
 
-from studio.catalog.process import PLATFORM_NAMES
+from studio.catalog.process import FORMAT_NAMES, PLATFORM_NAMES
 from studio.models import AudienceSegment, Brand, ProductionItem, Topic
-from studio.services import people, results, usage
+from studio.services import people, results, storytelling, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.llm import Brain
 from studio.services.prompts import system_prompt
 
 RECENT = 5  # tyle ostatnich uwag właściciela i zatwierdzonych haków uczy następny materiał
+NO_REPEAT = 8  # budowy tylu ostatnich materiałów nie powtarzamy
+
+CRAFT = {
+    "graphics": "Grafika albo karuzela do 12 slajdów. Slajd to obraz z generatora (fotografia, ilustracja, 3D, wycinanka, "
+                "schemat, sama faktura) i tekst, który Studio kładzie na nim fontem marki: nagłówek i kilka zdań. Slajd "
+                "może mieć sam tekst albo sam obraz. Na obrazie nie da się wygenerować czytelnych napisów.",
+    "video": "Rolka ze scen po kilka sekund: obraz z generatora wprawiony w ruch albo własne nagranie marki. Do tego jeden "
+             "lektor, napisy, krótki tekst na ekranie i muzyka. Każdy z tych elementów można pominąć, także lektora: "
+             "wtedy niosą ją obraz i muzyka. Postacie nie rozmawiają w kadrze na głos.",
+}
+
+
+class Idea(Tolerant):
+    idea: str = Field(min_length=20, max_length=500)
+    form: str = Field(min_length=10, max_length=300)
+    truth: str = Field(min_length=10, max_length=300)
+
+
+class Ideas(Tolerant):
+    obvious: list[str] = Field(min_length=2, max_length=6)
+    ideas: list[Idea] = Field(min_length=4, max_length=8)
+
+
+class Verdict(Tolerant):
+    number: int
+    skeleton: str = Field(min_length=10, max_length=300)
+    other_brand: str = Field(default="", max_length=200)
+    repeats: bool = False
 
 
 class Direction(Tolerant):
-    person: str = Field(min_length=10, max_length=400)
-    moment: str = Field(min_length=10, max_length=400)
-    unsaid: str = Field(min_length=5, max_length=300)
-    feeling_from: str = Field(min_length=3, max_length=150)
-    feeling_to: str = Field(min_length=3, max_length=150)
+    verdicts: list[Verdict] = Field(min_length=1, max_length=8)
+    chosen: int = 0
+    idea: str = Field(min_length=20, max_length=900)
+    form: str = Field(min_length=10, max_length=700)
+    skeleton: str = Field(min_length=10, max_length=300)
+    truth: str = Field(min_length=10, max_length=400)
     voice: str = Field(min_length=5, max_length=400)
-    look: str = Field(min_length=20, max_length=500)
-    details: list[str] = Field(min_length=3, max_length=8)
-    only_us: str = Field(min_length=5, max_length=300)
-    trap: str = Field(min_length=5, max_length=300)
+    look: str = Field(min_length=20, max_length=600)
+    details: list[str] = Field(default_factory=list, max_length=10)
+    avoid: str = Field(min_length=5, max_length=400)
+
+    @model_validator(mode="after")
+    def _survived(self):
+        """Odrzuconego pomysłu nie wolno wybrać: model dostaje błąd i poprawia wybór."""
+        verdict = next((verdict for verdict in self.verdicts if verdict.number == self.chosen), None)
+        if self.chosen and verdict is None:
+            raise ValueError("chosen wskazuje pomysł bez oceny w verdicts.")
+        if verdict and (verdict.other_brand.strip() or verdict.repeats):
+            raise ValueError("Wybrany pomysł jest odrzucony w verdicts. Wybierz inny albo zbuduj nowy i wpisz chosen 0.")
+        return self
 
 
+IDEAS_SCHEMA = tool_schema(Ideas)
 SCHEMA = tool_schema(Direction)
 
 
 def of(session: Session, brand: Brand, item: ProductionItem, agent_key: str, brain: Brain) -> str:
-    """Kierunek projektu jako tekst do promptu. Starszy projekt dostaje go przy pierwszej grafice albo rolce."""
+    """Pomysł projektu jako tekst do promptu. Starszy projekt dostaje go przy pierwszej grafice albo rolce."""
     if not item.direction:
-        try:
-            form, completion = brain.structured(system_prompt(session, brand, agent_key), _prompt(session, item),
-                                                "zapisz_kierunek", "Zapisuje kierunek materiału.", SCHEMA,
-                                                Direction.model_validate)
-        except StructuredError as error:
-            usage.record(session, brand.id, agent_key, "production_direction", error.completion)
-            raise
-        item.direction = form.model_dump()
+        storytelling.ensure(session, brand, agent_key, brain)
+        system = system_prompt(session, brand, agent_key)
+        task = _task(session, item)
+
+        def ask(prompt: str, tool: str, description: str, schema: dict, form: type):
+            try:
+                answer, completion = brain.structured(system, prompt, tool, description, schema, form.model_validate)
+            except StructuredError as error:
+                usage.record(session, brand.id, agent_key, "production_direction", error.completion)
+                raise
+            usage.record(session, brand.id, agent_key, "production_direction", completion)
+            return answer
+
+        ideas = ask(_ideas_prompt(task), "zapisz_pomysly", "Zapisuje pomysły na materiał.", IDEAS_SCHEMA, Ideas)
+        chosen = ask(_choice_prompt(task, ideas), "zapisz_kierunek", "Zapisuje wybrany pomysł.", SCHEMA, Direction)
+        item.direction = chosen.model_dump(exclude={"verdicts", "chosen"})
         session.add(item)
-        usage.record(session, brand.id, agent_key, "production_direction", completion)
+        session.commit()
     return text(item)
 
 
 def text(item: ProductionItem) -> str:
     if not item.direction:
         return ""
-    form = Direction.model_validate(item.direction)
-    return f"""Kierunek tego materiału (wspólny dla tekstu, obrazu, ruchu i muzyki):
-- Człowiek: {form.person}
-- Chwila: {form.moment}
-- Czego nie powie na głos: {form.unsaid}
-- Uczucie: od „{form.feeling_from}” do „{form.feeling_to}”
-- Głos marki tutaj: {form.voice}
-- Język obrazu w tym materiale: {form.look}
-- Prawdziwe szczegóły tego świata: {"; ".join(form.details)}
-- Tylko ta marka może to powiedzieć, bo: {form.only_us}
-- Pułapka, czyli wersja, którą zrobiłby każdy: {form.trap}"""
+    form = item.direction
+    details = f"\n- Z tego świata: {'; '.join(form['details'])}" if form["details"] else ""
+    return f"""Pomysł na ten materiał (prowadzi tekst, obraz, ruch i dźwięk):
+- Co się dzieje: {form['idea']}
+- Forma: {form['form']}
+- Prawda, z której wynika: {form['truth']}
+- Głos: {form['voice']}
+- Obraz i dźwięk: {form['look']}{details}
+- Tego nie robimy: {form['avoid']}
+Pomysł decyduje o budowie. Gdy kłóci się z nim zwyczaj formatu, standard pracy albo skill (hak, kroki, puenta, wezwanie na
+końcu, zmiana planów), ważniejszy jest pomysł. Zasad marki, prawdy i wymogów prawnych nie przebija."""
 
 
-def _prompt(session: Session, item: ProductionItem) -> str:
+def _task(session: Session, item: ProductionItem) -> str:
     segment = session.get(AudienceSegment, item.segment_id) if item.segment_id else None
     topic = session.get(Topic, item.topic_id) if item.topic_id else None
-    reader = (people.describe(segment) if segment
-              else "wybierz jedną osobę z ludzi marki, w którą ten temat trafia najmocniej")
-    platform = PLATFORM_NAMES.get(item.platform, item.platform)
     hook = item.content.get("hook", "")
-    return f"""Zanim ktokolwiek napisze zdanie albo narysuje kadr, ustal kierunek jednego materiału na {platform}.
-Temat: {item.title}
-Brief: {item.brief or 'brak'}
-{f"Co się dzieje: {topic.summary} Dlaczego teraz: {topic.why_now}" if topic else ""}
-{f"Gotowy hak, do którego kierunek ma pasować: {hook}" if hook else ""}
-Dla kogo: {reader}
-{_lessons(session, item)}
+    return "\n".join(filter(None, [
+        f"Materiał: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.",
+        f"Temat: {item.title}",
+        f"Brief: {item.brief or 'brak'}",
+        f"Co się dzieje: {topic.summary} Dlaczego teraz: {topic.why_now}" if topic else "",
+        f"Tekst już powstał i zaczyna się tak: „{hook}”. Pomysł ma do niego pasować." if hook else "",
+        f"Dla kogo: {people.describe(segment)}" if segment else "",
+        f"Co da się zrobić w Studio: {CRAFT['video' if 'video' in item.format else 'graphics']}",
+        _lessons(session, item),
+    ]))
 
-Podejście wynika z tej marki i tego zadania. Nie zakładaj z góry wzruszenia, problemu ani domowej sceny: marka może budzić
-apetyt, dumę, zachwyt, pewność, ciekawość, śmiech albo spokój. Test: zasłoń nazwę marki. Jeśli ten kierunek pasowałby
-też komuś z innej branży albo konkurentowi o innym charakterze, zacznij od nowa.
 
-Pisz jak ktoś, kto zna tę osobę i jej świat, a nie jak dział marketingu. Wypełnij po polsku:
-- person: jeden człowiek, nie grupa: wiek, czym się zajmuje, co ma teraz w rękach;
-- moment: konkretna godzina, miejsce i to, co wydarzyło się minutę wcześniej;
-- unsaid: zdanie, które ta osoba myśli, ale go nie powie, jej słowami;
-- feeling_from, feeling_to: co czuje, zanim trafi na materiał, i co ma poczuć po nim. Precyzyjnie i z powodem:
-  nie „radość”, tylko „duma, że zauważył różnicę, której inni nie widzą”;
-- voice: charakter marki w tej rozmowie jako para z granicą, rejestr i rytm zdań oraz jedno zdanie, które mogłaby tu
-  powiedzieć;
-- look: język obrazu tego materiału, po którym i tak poznasz markę: technika (reportaż, studio, martwa natura, ilustracja, 3D,
-  kolaż, coś innego), światło, kolor, energia i tempo ruchu, oraz czego u niej nigdy nie zobaczysz. Styl
-  wizualny marki to punkt wyjścia: ten temat może potrzebować innego światła, techniki albo palety;
-- details: 4–6 rzeczy z tego świata, które widać, słychać albo czuć pod palcami, nazwane tak dokładnie, jak umie tylko ktoś
-  stamtąd: rodzaj, materiał, wymiar, stan (nowe, wypolerowane albo zużyte, zależnie od marki). Bez cudzych marek i nazwisk;
-- only_us: co w tej marce daje jej prawo o tym mówić;
-- trap: najbardziej oczywista wersja tego materiału, której nie robimy.
-To wyobrażona scena, więc nie podawaj jej jako faktu o firmie ani jako historii prawdziwego klienta."""
+def _ideas_prompt(task: str) -> str:
+    return f"""Wymyśl, czym ma być ten materiał. Nie pisz jeszcze tekstu ani promptów: szukasz pomysłu, który sam narzuca formę.
+
+{task}
+
+obvious: 3–5 wersji, które na ten temat zrobiłby każdy w tej kategorii. Wypisz je, żeby mieć je z głowy. Należy do nich też
+to, co modele AI robią odruchowo: osoba o konkretnej godzinie w ciepłym świetle, jeden przedmiot w zbliżeniu, haczyk,
+wyjaśnienie i puenta.
+
+ideas: 5–6 pomysłów. Każdy wychodzi z innej prawdy o tej marce, jej pracy albo jej odbiorcach i ma inną budowę, a nie inne
+rekwizyty. Szukaj po pytaniach, na które zwykły post nie odpowiada:
+- kto albo co mówi i do kogo; a może nikt nie mówi?
+- z jakiej formy spoza reklamy można to pożyczyć i co ta forma robi z tematem?
+- czego celowo brakuje: człowieka, produktu, słów, wyjaśnienia, ruchu?
+- co odbiorca robi, zamiast tylko patrzeć: porównuje, zgaduje, liczy, czeka, kłóci się?
+- co by było, gdyby temat potraktować dosłownie, śmiertelnie poważnie albo na odwrót?
+Pytania mają Cię rozruszać. Nie są listą do odhaczenia i dobry pomysł może nie odpowiadać na żadne.
+Do każdego: idea (co się dzieje, tak żeby ktoś mógł go sobie opowiedzieć), form (jak to jest zbudowane od początku do końca)
+i truth (z jakiej prawdy o tej marce wynika). Pomysł musi dać się wykonać w Studio i niczego nie zmyślać o firmie."""
+
+
+def _choice_prompt(task: str, ideas: Ideas) -> str:
+    listing = "\n".join(f"{number}. {idea.idea}\n   Forma: {idea.form}\n   Prawda: {idea.truth}"
+                        for number, idea in enumerate(ideas.ideas, 1))
+    return f"""Ktoś przyniósł pomysły na ten materiał. Przeczytaj je jak dyrektor kreatywny, który nie jest ich autorem.
+
+{task}
+
+Oczywiste wersje, od których uciekamy: {" | ".join(ideas.obvious)}
+
+Pomysły:
+{listing}
+
+verdicts, po jednym na pomysł:
+- skeleton: sama budowa, bez branży, rekwizytów i nazw („ktoś nazywa problem, wyjaśnia przyczynę, kończy radą”);
+- other_brand: wymień rekwizyty i spróbuj sprzedać ten pomysł marce z innej branży albo konkurentowi. Jeśli się udaje,
+  wpisz, komu. Puste tylko wtedy, gdy pomysł się wtedy rozpada;
+- repeats: true, gdy budowa jest taka jak w ostatnich materiałach marki albo w oczywistych wersjach.
+
+chosen: numer najlepszego z tych, które przetrwały. Wybieraj ten, o którym ktoś opowie znajomemu, a nie ten najbezpieczniejszy.
+Gdy nie przetrwał żaden, zbuduj nowy z tego, co w nich należy tylko do tej marki, i wpisz 0.
+
+Potem rozwiń wybrany pomysł, po polsku:
+- idea: co się dzieje, z konkretnym początkiem i końcem;
+- form: budowa całości: z ilu i jakich części, w jakim rytmie, kto mówi, co się powtarza, czego nie ma. Tyle części, ile
+  potrzebuje pomysł;
+- skeleton: jego budowa bez rekwizytów, jednym zdaniem;
+- truth: dlaczego u tej marki to prawda, a u innej poza;
+- voice: jak brzmi, z jednym zdaniem na próbę; gdy nikt nie mówi, napisz, co niesie materiał zamiast słów;
+- look: jak obraz i dźwięk wykonują ten pomysł: technika, światło, kolor, skala, tempo. Styl wizualny marki to punkt wyjścia,
+  a pomysł może potrzebować czegoś innego;
+- details: rzeczy, które zna tylko ktoś z tego świata, nazwane dokładnie. Tylko te, których pomysł potrzebuje; może nie
+  być żadnej;
+- avoid: co zepsułoby ten pomysł w wykonaniu.
+Wyobrażonych scen nie podawaj jako faktów o firmie ani historii prawdziwych klientów."""
 
 
 def _lessons(session: Session, item: ProductionItem) -> str:
-    """Czego nauczyły poprzednie projekty: uwagi właściciela, haki, które przyjął bez poprawek, wygląd,
-    którego nie powtarzamy, i prawdziwe wyniki."""
+    """Czego nauczyły poprzednie projekty: uwagi właściciela, haki, które przyjął bez poprawek, budowa i wygląd,
+    których nie powtarzamy, i prawdziwe wyniki."""
     others = session.exec(select(ProductionItem).where(ProductionItem.brand_id == item.brand_id,
                                                        ProductionItem.id != item.id)
                           .order_by(col(ProductionItem.updated_at).desc()).limit(40)).all()
     notes = [note for other in others for note in reversed(other.feedback)][:RECENT]
     liked = [other.content["hook"] for other in others if other.status == "approved" and not other.auto_approved
              and not other.feedback and not other.edited and other.content.get("hook")][:RECENT]
-    looks = [other.direction["look"] for other in others if other.direction][:3]
+    done = [other.direction for other in others if other.direction][:NO_REPEAT]
     lines = []
     if notes:
         lines.append("Uwagi właściciela do poprzednich materiałów (weź z nich gust, nie temat): " + " | ".join(notes))
-    if looks:
-        lines.append("Tak wyglądały ostatnie materiały. Ten ma wyglądać inaczej: " + " | ".join(looks))
+    if done:
+        lines.append("Budowa ostatnich materiałów. Nie powtarzaj jej, chyba że brief prosi o kolejny odcinek serii: "
+                     + " | ".join(form["skeleton"] for form in done))
+        lines.append("Tak wyglądały trzy ostatnie. Ten ma wyglądać inaczej: " + " | ".join(form["look"] for form in done[:3]))
     if liked:
-        lines.append("Haki, które przyjął bez poprawek: " + " | ".join(liked))
+        lines.append("Pierwsze zdania, które przyjął bez poprawek: " + " | ".join(liked))
     lines.append(results.facts(session, item.brand_id))
     return "\n".join(filter(None, lines))

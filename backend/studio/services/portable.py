@@ -244,7 +244,7 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
     memory: dict[str, MemoryData] = {}
     for entry in manifest.memory:
         entry.text = entry.text.strip()
-        entry.kind = entry.kind if entry.kind in {"rule", "example", "insight"} else "rule"
+        entry.kind = entry.kind if entry.kind in {"rule", "example", "insight", "way"} else "rule"
         entry.status = entry.status if entry.status in {"active", "off"} else "active"
         memory.setdefault(entry.text.lower(), entry)
     manifest.memory = list(memory.values())

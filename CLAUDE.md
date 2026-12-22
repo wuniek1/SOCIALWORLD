@@ -54,7 +54,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
 - Prompty: `catalog/standards.py` (standard pracy na rodzaj zadania, dołącza go `prompts.system_prompt`),
   `services/visual_prompts.py` (budowa promptów obrazu i wideo; zakaz napisów i miejsce na tekst dopisuje kod). Nowy prompt:
   materiał, wynik, kryteria i przykład, bez powtarzania standardu.
-  Kierunek materiału (`services/direction.py`, raz na projekt) łączy tekst, obraz i ruch, a `services/prompt_check.py`
+  Najpierw pomysł, potem prompt: `services/direction.py` (raz na projekt) wymyśla pomysły o różnej budowie, odrzuca wymienne
+  i powtórzone, a wybrany decyduje o formie tekstu, obrazu i ruchu. Nie dodawaj do poleceń stałych układów (hak, kroki, puenta,
+  zbliżenie). Sposób opowiadania marki: `services/storytelling.py` (raz na markę, w Pamięci). Potem `services/prompt_check.py`
   przepisuje słabe prompty przed płatnym generowaniem. Żaden prompt ani przykład (`catalog/prompt_examples.py`) nie może
   narzucać estetyki jednej marki. Opis marki to pomoc w zrozumieniu, obowiązują tylko zakazy i zasady z pamięci marki.
   Role bez własnego wywołania modelu doradzają wykonawcom (`ADVISORS` w `catalog/agents.py`).

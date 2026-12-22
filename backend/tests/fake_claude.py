@@ -47,16 +47,24 @@ review_passed = False
 quality_passed = True
 video_material = None
 prompt_fixes: list[dict] = []
-DIRECTION = {
-    "person": "Marek, 41 lat, kierowca autobusu, w ręku ma kubek po dziecku.",
-    "moment": "Piąta rano, ciemna kuchnia, ekspres przed chwilą skończył.",
-    "unsaid": "Znowu kwaśna, chyba się do tego nie nadaję.",
-    "feeling_from": "wstyd, że nie umie", "feeling_to": "spokój, że to jedna drobna rzecz",
-    "voice": "Znawca, ale bez zadęcia: „Zmień młynek o jeden ząbek”.",
-    "look": "Reportaż w twardym świetle okapu, granat i bursztyn, bez pozowanych ujęć.",
-    "details": ["młynek z pękniętą pokrywką", "zaschnięta obwódka w kubku", "światło z okapu"],
-    "only_us": "Sami palimy i sami psuliśmy.", "trap": "Uśmiechnięty barista z filiżanką.",
+IDEAS = {
+    "obvious": ["Barista w ciepłym świetle", "Trzy błędy przy espresso"],
+    "ideas": [{"idea": f"Pomysł {number}: młynek prowadzi dziennik swoich pomyłek.", "form": "Wpisy z numerem ząbka, bez wniosku.",
+               "truth": "Palarnia sama psuła, zanim nauczyła innych."} for number in range(1, 5)],
 }
+DIRECTION = {
+    "verdicts": [{"number": 1, "skeleton": "narzędzie zapisuje swoje pomyłki", "other_brand": ""},
+                 {"number": 2, "skeleton": "ekspert wylicza trzy błędy", "other_brand": "każda szkoła gotowania"}],
+    "chosen": 1,
+    "idea": "Młynek prowadzi dziennik pomyłek i w ostatnim wpisie milczy, bo wreszcie nie ma się czego czepiać.",
+    "form": "Pięć krótkich wpisów z numerem ząbka, ostatni pusty.",
+    "skeleton": "narzędzie zapisuje pomyłki, a ostatni wpis zostaje pusty",
+    "truth": "Sami palimy i sami psuliśmy.",
+    "voice": "Zrzędliwy młynek: „Ząbek 14. Znowu piasek”.",
+    "look": "Skan zeszytu warsztatowego, granat i bursztyn, bez zdjęć kawy.",
+    "details": ["młynek z pękniętą pokrywką"], "avoid": "Rady dla początkujących na końcu.",
+}
+WAYS = {"ways": ["Głos zabierają u nich narzędzia, nie barista.", "Pomyłki pokazują z numerem partii."]}
 requests: list[dict] = []
 CACHE = {"read": 0}  # tokeny z pamięci podręcznej w odpowiedziach atrapy
 
@@ -137,6 +145,10 @@ def handler(request: httpx.Request) -> httpx.Response:
         requests.append(body)
         if tool == "zapisz_szkic":
             report = DRAFT
+        elif tool == "zapisz_sposob_opowiadania":
+            report = WAYS
+        elif tool == "zapisz_pomysly":
+            report = IDEAS
         elif tool == "zapisz_kierunek":
             report = DIRECTION
         elif tool == "zapisz_poprawki_promptow":

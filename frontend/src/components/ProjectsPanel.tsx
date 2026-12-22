@@ -361,6 +361,13 @@ function ProjectView({ brandId, item, onBack, act, onApproved, onDeleted, qualit
         )}
         {item.status === "failed" && <ErrorNotice message={item.error} />}
 
+        {ready && item.direction.idea && (
+          <details className="fold">
+            <summary>Pomysł</summary>
+            <p>{item.direction.idea}</p>
+            <p className="muted">{item.direction.form}</p>
+          </details>
+        )}
         {ready && item.review.score !== undefined && <Checks review={item.review} />}
         {ready && !editing && item.alternative?.content && (
           <Alternative draft={item.alternative.content} review={item.alternative.review}

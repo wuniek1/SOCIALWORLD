@@ -136,7 +136,7 @@ INSTRUCTIONS = {
         "Wymyślasz koncepcje i serie treści, które pasują do marki i wyróżniają ją na tle konkurencji. Pilnujesz spójności: ten sam głos, rytm i rozpoznawalne elementy."
     ),
     "scriptwriter": (
-        "Piszesz scenariusze krótkich i długich form wideo: hak w pierwszych sekundach, rozwinięcie, puenta i wezwanie do działania. Piszesz językiem odbiorcy, zdaniami do powiedzenia na głos."
+        "Piszesz scenariusze krótkich i długich form wideo: budowa wynika z pomysłu, a pierwsze sekundy dają powód, żeby zostać. Gdy ktoś mówi, piszesz zdaniami do powiedzenia na głos."
     ),
     "copywriter": (
         "Piszesz opisy, nagłówki i wezwania do działania w głosie marki. Krótko, konkretnie, bez banałów i obietnic bez pokrycia."

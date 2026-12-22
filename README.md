@@ -1,4 +1,4 @@
-# DËNËGA 0.44.0
+# DËNËGA 0.45.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,18 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.44.0
+## Co działa w 0.45.0
+
+- **Najpierw pomysł, potem prompt.** Do każdego materiału powstaje kilka pomysłów o różnej budowie. Studio odrzuca te, które po
+  wymianie rekwizytów podpisałaby inna marka, i te, które powtarzają budowę ostatnich materiałów. Wybrany pomysł decyduje
+  o formie tekstu, obrazu i ruchu. Widać go w projekcie w „Pomysł”.
+- **Każda marka opowiada po swojemu.** Przy pierwszym materiale Załoga znajduje sposób opowiadania, który wynika z jej pracy.
+  Zobaczysz go w Pamięci marki, w „Jak opowiadamy”, i możesz go wyłączyć.
+- Polecenia dla autora, Grafika i Reżysera nie narzucają już haka, kroków, puenty ani zbliżeń przedmiotów. Kontrola nie
+  poprawia nietypowej formy w stronę zwykłego posta.
+- **Rolka bez słów:** gdy pomysł obywa się bez lektora, powstaje sam obraz z muzyką.
+
+## Co działało w 0.44.0
 
 - **Wyniki uczą kolejną falę.** Raz w tygodniu Analityk wyników sam proponuje, co powtórzyć, a czego unikać. Działa, gdy włączony
   jest cotygodniowy przegląd tematów, a przerwę w pracy Studia nadrabia po starcie. Nie rusza, gdy nie ma nowych wyników.

@@ -50,7 +50,8 @@ def test_author_can_write_on_gpt(connect, url, brand):
     client.patch(f"/api/brands/{brand['id']}/team/copywriter", json={"model": "gpt"})
     item = client.post(url, json=PROJECT).json()
     assert item["author_model"] == "GPT" and item["status"] == "to_approve"
-    assert [f["text"]["format"]["name"] for f in fake_openai.forms] == ["zapisz_kierunek", "zapisz_szkic", "zapisz_ocene"]
+    assert [f["text"]["format"]["name"] for f in fake_openai.forms] == [
+        "zapisz_sposob_opowiadania", "zapisz_pomysly", "zapisz_kierunek", "zapisz_szkic", "zapisz_ocene"]
     assert "tools" not in fake_openai.forms[1]  # pisanie bez wyszukiwania
 
 
