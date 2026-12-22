@@ -160,11 +160,13 @@ def handler(request: httpx.Request) -> httpx.Response:
                       "tuning": {"text_scale": 2.5, "caption_case": "upper", "shade": "mocno"},
                       "reason": "Marka mówi odważnie do młodych miłośników kawy, więc mocne nagłówki i szybkie tempo."}
         elif tool == "zapisz_plan_wideo":
-            report = {"shots": [{"visual": "Close-up of sour espresso face, warm light", "material_id": None},
+            report = {"style": "35mm photograph, low side window light, deep green and amber, fine grain",
+                      "shots": [{"visual": "Close-up of sour espresso face, warm light", "motion": "He winces. Slow push-in.",
+                                 "material_id": None},
                                 {"visual": "Grinder and espresso machine, slow dolly", "material_id": video_material}],
                       "music": "Warm lo-fi beat, soft piano, 85 bpm"}
         elif tool == "zapisz_obrazy":
-            report = {"images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
+            report = {"style": "35mm photograph, low side window light, fine grain", "images": [{"visual": f"Warm coffee scene {n}, no text"} for n in range(1, 4)]}
         elif tool == "zapisz_ocene" and "„Kontrola jakości”" in system_text(body):
             report = ({"passed": True, "score": 88, "summary": "Bez ryzyk.", "issues": []} if quality_passed
                       else {"passed": False, "score": 60, "summary": "Brak oznaczenia.",

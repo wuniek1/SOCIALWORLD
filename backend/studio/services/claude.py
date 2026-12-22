@@ -95,7 +95,7 @@ class ClaudeClient:
 
     def complete(self, system: str, prompt: str, max_searches: int = 0, country: str = "") -> Completion:
         """Zadanie dla agenta, opcjonalnie z wyszukiwaniem w sieci. Zwraca tekst i zużycie."""
-        payload = {"model": self._model, "max_tokens": 8000, "system": _cached(system),
+        payload = {"model": self._model, "max_tokens": 16000, "system": _cached(system),
                    "messages": [{"role": "user", "content": prompt}]}
         if max_searches:
             tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": max_searches}

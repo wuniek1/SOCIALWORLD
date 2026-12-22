@@ -68,6 +68,7 @@ def test_full_reel_is_planned_voiced_generated_and_assembled(studio, url):
     assert [c["model"] for c in calls] == ["kling-video/v3.0/std/text-to-video"] * 2
     assert calls[0]["body"]["aspect_ratio"] == "9:16" and calls[0]["body"]["sound"] == "off"
     assert 3 <= calls[0]["body"]["duration"] <= 15 and calls[0]["body"]["prompt"].startswith("Close-up")
+    assert "Slow push-in" in calls[0]["body"]["prompt"] and "Style: 35mm" in calls[0]["body"]["prompt"]
     voice = next(c for c in fake_media.elevenlabs_calls if "with-timestamps" in c["path"])
     assert voice["path"] == "/v1/text-to-speech/v-ola/with-timestamps"  # pierwszy głos z konta
     assert voice["body"]["text"].startswith("Twoje espresso jest kwaśne?")
@@ -235,7 +236,9 @@ def test_with_openai_each_scene_starts_from_a_brand_style_frame(studio, url, bra
     assert body["image_url"].startswith("https://storage.higgsfield.test/") and "aspect_ratio" not in body
     assert [(u["type"]) for u in fake_media.uploads] == ["image/png", "image/png"]
     assert [(c["size"], c["references"]) for c in fake_openai.image_calls] == [("1024x1536", 1)] * 2
-    assert fake_openai.image_calls[0]["prompt"].endswith("First frame of a video shot. Close-up of sour espresso face, warm light")
+    frame, moved = fake_openai.image_calls[0]["prompt"], body["prompt"]
+    assert "Close-up of sour espresso face, warm light\nStyle: 35mm" in frame and "push-in" not in frame
+    assert moved.startswith("He winces. Slow push-in. Keep the subject") and "Close-up" not in moved
     costs = {p["key"]: p["spent"] for p in client.get("/api/costs").json()["purposes"]}
     assert costs["video_frame"] > 0
     assert all(scene["frame"] for scene in reel["scenes"])

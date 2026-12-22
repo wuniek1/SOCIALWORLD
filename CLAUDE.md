@@ -51,6 +51,9 @@ Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.t
   na zadania w toku; długie połączenia muszą kończyć się po `app.state.stopping`).
 - Modele: `services/llm.py` (`brain_for`, `light=True` → tańszy Claude), `claude.py`, `openai.py`;
   wideo `higgsfield.py` (Kling), głos i muzyka `elevenlabs.py`, montaż `montage.py` (ffmpeg), grafiki `graphics.py`.
+- Prompty: `catalog/standards.py` (standard pracy na rodzaj zadania, dołącza go `prompts.system_prompt`),
+  `services/visual_prompts.py` (budowa promptów obrazu i wideo; zakaz napisów i miejsce na tekst dopisuje kod). Nowy prompt:
+  materiał, wynik, kryteria i przykład, bez powtarzania standardu.
 - First Wave (kreator nowej marki, krok przed falą, nie szósty moduł): `services/first_wave.py` + `api/first_wave.py` na szkicu
   `BrandDraft`; marka powstaje przez `portable.create_brand`. Nazwa, hasło i widełki kosztu: tylko `catalog/first_wave.py`.
 - Fonty: `catalog/fonts.py` (pliki w `assets/fonts`); do grafik i napisów zawsze przez `branding.font_path`.

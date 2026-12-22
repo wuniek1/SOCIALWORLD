@@ -166,10 +166,14 @@ def propose(session: Session, brand: Brand, strategist: Brain) -> list[AudienceS
     costs.ensure_budget(session, brand.id)
     existing = ", ".join(s.name for s in segments_of(session, brand.id)) or "brak"
     prompt = f"""Zaproponuj 3–5 segmentów odbiorców (person) marki „{brand.name}” na podstawie Brand DNA i danych poniżej.
-Segmenty mają się wyraźnie różnić (sytuacja życiowa, potrzeby, serwisy), a nie tylko wiekiem.
-Dla każdego: name (krótka nazwa), persona (2–3 zdania: kim jest, w jakiej sytuacji, czego szuka), age_min, age_max,
-genders (puste, gdy wszyscy), locations, interests (zainteresowania przydatne w targetowaniu reklam), pains, motivations,
-platforms (z: instagram, tiktok, youtube, facebook, linkedin), angles (2–4 kąty treści, które do nich trafią),
+Segmenty mają się wyraźnie różnić (sytuacja życiowa, potrzeby, serwisy), a nie tylko wiekiem. Każdy to człowiek, którego
+da się rozpoznać w tłumie: jedna scena z jego dnia mówi więcej niż lista cech.
+Dla każdego: name (krótka nazwa), persona (2–3 zdania: kim jest, scena, w której potrzebuje
+marki, czego szuka i co go powstrzymuje), age_min, age_max,
+genders (puste, gdy wszyscy), locations, interests (zainteresowania przydatne w targetowaniu reklam), pains (konkretne
+problemy i obawy jego językiem, np. „boi się, że wyjdzie na laika”), motivations,
+platforms (z: instagram, tiktok, youtube, facebook, linkedin), angles (2–4 kąty treści: teza, z którą
+się utożsami albo pokłóci, a nie sam temat),
 exclusions (kogo wykluczyć w reklamach), priority 1–3 (1 najważniejszy dla marki).
 Nie powtarzaj istniejących segmentów: {existing}.
 

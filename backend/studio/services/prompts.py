@@ -1,9 +1,10 @@
-"""Składanie instrukcji dla agenta: Brand DNA, pamięć marki, rola i włączone skille."""
+"""Składanie instrukcji dla agenta: rola, standard pracy, Brand DNA, pamięć marki i włączone skille."""
 
 from sqlmodel import Session, select
 
 from studio.catalog.agents import AGENTS_BY_KEY, OWN_TASKS, Agent
 from studio.catalog.process import LANGUAGES, TONES
+from studio.catalog.standards import OWN_STANDARDS, STANDARDS
 from studio.models import Brand, MemoryEntry, TeamMember
 from studio.services import branding, skills
 
@@ -37,6 +38,7 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
 
     sections = [
         f"Jesteś agentem „{agent.name}” w zespole marki „{brand.name}”.\n{instructions}",
+        OWN_STANDARDS[member.task] if member and member.task else STANDARDS.get(agent_key, ""),
         "\n".join([
             "## Marka",
             f"Czym się zajmuje: {brand.niche}",
@@ -50,5 +52,7 @@ def system_prompt(session: Session, brand: Brand, agent_key: str) -> str:
         sections.append("## Pamięć marki: zasady, których zawsze przestrzegasz\n" + "\n".join(f"- {rule}" for rule in rules))
     if chosen:
         sections.append("## Twoje skille\n" + "\n".join(f"- {skill.name}: {skill.instructions}" for skill in chosen))
-    sections.append("Piszesz po polsku. Nie wymyślasz faktów ani liczb: opierasz się na danych, które dostajesz.")
-    return "\n\n".join(sections)
+    sections.append("Teksty dla odbiorców piszesz w języku publikacji marki, a oceny, uwagi i uzasadnienia po polsku. "
+                    "Nie wymyślasz faktów ani liczb: opierasz się na danych, które dostajesz. Gdy standard pracy kłóci się "
+                    "z pamięcią marki, instrukcją roli albo uwagą właściciela, ważniejsze są one.")
+    return "\n\n".join(section for section in sections if section)

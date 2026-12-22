@@ -152,9 +152,12 @@ Partner: {partner.name} ({KINDS[partner.kind]}), serwis {partner.platform or 'ni
 obserwujący: {partner.followers if partner.followers is not None else 'nieznani'}, nisza: {partner.niche or 'brak'}.
 Notatki: {partner.notes or 'brak'}.
 Oceń: zgodność wartości i tonu z Brand DNA, pokrycie z segmentami odbiorców, wiarygodność i ryzyka wizerunkowe
-(oceniaj tylko na podstawie podanych informacji; nie zgaduj faktów o osobie).
-reason: 2–3 zdania po polsku. segment_ids: id segmentów, do których partner najlepiej trafia.
-ideas: 2–4 konkretne formy współpracy (np. wspólna rolka, recenzja, live).
+(oceniaj tylko na podstawie podanych informacji; nie zgaduj faktów o osobie). Skala: 85+ wspólni odbiorcy i wartości,
+60–84 pasuje z jednym wyraźnym zastrzeżeniem, 40–59 słaby związek, poniżej 40 ryzyko albo brak związku. Gdy danych jest
+mało, nie dawaj więcej niż 60 i napisz, czego brakuje.
+reason: 2–3 zdania po polsku: najmocniejszy argument za i najsłabsza strona. segment_ids: id segmentów, do których partner najlepiej trafia.
+ideas: 2–4 konkretne formy współpracy (np. wspólna rolka, recenzja, live), każda z tematem, który
+łączy partnera i markę.
 
 Segmenty marki:
 {listing}"""

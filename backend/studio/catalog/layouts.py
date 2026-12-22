@@ -9,18 +9,17 @@ class Layout:
 
     label: str
     description: str
-    calm_area: str  # wskazówka dla Grafika (po polsku), gdzie obraz ma zostawić miejsce na tekst
+    calm_area: str  # po angielsku, do promptu obrazu: gdzie zostawić miejsce na tekst
 
 
 LAYOUTS = {
     "panel": Layout("Panel", "Tekst na pasie w kolorze marki u dołu, obraz nad nim. Czytelny na każdym tle.",
-                    "spokojna dolna część kadru (ok. 40%) bez ważnych elementów, bo tam pojawi się tekst"),
+                    "the bottom 40% of the frame is calm and holds no important elements"),
     "editorial": Layout("Magazyn", "Duży nagłówek u góry na przyciemnionym obrazie, jak okładka magazynu.",
-                        "spokojna, ciemniejsza górna część kadru (ok. 45%) bez ważnych elementów, główny motyw niżej"),
+                        "the top 45% of the frame is calm and darker, with the main subject below it"),
     "statement": Layout("Hasło", "Wielki nagłówek na środku, obraz przyciemniony kolorem marki. Mocne tezy i liczby.",
-                        "nastrojowy obraz z mało szczegółowym, jednolitym środkiem, bo na całym kadrze będzie "
-                        "duży napis"),
+                        "an even, low-detail middle of the frame, with interest at the edges"),
     "split": Layout("Podział", "Obraz w górnej części, pod nim pole w kolorze marki z tekstem. Obraz niczym "
-                    "niezasłonięty.", "główny motyw w centrum górnej połowy kadru; dolna część zostanie zakryta"),
+                    "niezasłonięty.", "the main subject sits in the center of the upper half; the lower part will be covered"),
 }
 DEFAULT_LAYOUT = "panel"

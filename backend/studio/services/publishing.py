@@ -196,7 +196,8 @@ def insights(session: Session, brand: Brand, analyst: Brain) -> list[str]:
              for row in data]
     prompt = ("Przeanalizuj wyniki opublikowanych materiałów marki i wypisz 3–5 konkretnych wniosków dla zespołu "
               "(co działa, czego unikać: formaty, haki, tematy, serwisy). Każdy wniosek jednym zdaniem po polsku, "
-              "z odniesieniem do liczb. Bez wniosków z jednego przypadku podanych jako reguła.\n\n" + "\n".join(lines))
+              "z odniesieniem do liczb i z ruchem na następny materiał (co powtórzyć albo zmienić). Porównuj pary, które "
+              "różnią się jedną rzeczą. Bez wniosków z jednego przypadku podanych jako reguła.\n\n" + "\n".join(lines))
     try:
         form, completion = analyst.structured(system_prompt(session, brand, "performance_analyst"), prompt,
                                               "zapisz_wnioski", "Zapisuje wnioski z wyników publikacji.",

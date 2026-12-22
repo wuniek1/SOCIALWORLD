@@ -17,7 +17,7 @@ from studio.catalog.design import Tuning, uppercase
 from studio.catalog.fonts import FOLDER as FONT_FOLDER
 from studio.catalog.layouts import DEFAULT_LAYOUT, LAYOUTS
 from studio.models import Brand, ProductionImage, ProductionItem, ProductionSettings, now
-from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage
+from studio.services import branding, costs, diagnostics, llm, motion, notifications, usage, visual_prompts
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.colors import luminance, rgb
 from studio.services.credentials import connected_secret
@@ -43,10 +43,11 @@ class Card:
 
 
 class Visual(Tolerant):
-    visual: str = Field(max_length=900)
+    visual: str = Field(max_length=1200)
 
 
 class ArtForm(Tolerant):
+    style: str = Field(min_length=20, max_length=600)
     images: list[Visual] = Field(min_length=1, max_length=MAX_IMAGES)
 
 
@@ -381,7 +382,9 @@ def remove_all(session: Session, data_dir: Path, item: ProductionItem) -> None:
 # --- generowanie ---------------------------------------------------------------------------------------------
 
 
-def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: str = DEFAULT_LAYOUT) -> str:
+def art_prompt(item: ProductionItem, cards: list[Card], brand: Brand, layout: str = DEFAULT_LAYOUT,
+               style: str = "") -> str:
+    """style: styl obrazów, które projekt już ma. Nowe obrazy mają do nich pasować."""
     colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items())
     slides = "\n".join(f"{i}. {card.headline} – {card.body}".strip(" –") or f"{i}. (zdjęcie bez tekstu)"
                        for i, card in enumerate(cards, 1))
@@ -392,11 +395,24 @@ Teksty grafik (nakłada je Studio, NIE umieszczaj ich na obrazie):
 Wskazówki realizacyjne: {item.content.get('notes', '')}
 Kolory marki: {colors or 'brak'}.
 
-Zasady dla każdego opisu (visual):
-- fotograficzna albo ilustracyjna scena pasująca do tekstu danej grafiki, w stylu spójnym dla całej serii;
-- żadnych napisów, liter, cyfr, logo ani znaków wodnych na obrazie;
-- {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area};
-- kolorystyka zgodna z kolorami marki; bez rozpoznawalnych osób publicznych i bez twarzy dzieci."""
+style: jeden wspólny styl całej serii, 25–50 słów po angielsku, wynikający ze stylu wizualnego marki: technika
+(fotografia z podaniem optyki albo konkretny rodzaj ilustracji), światło (kierunek, twardość, pora), paleta (2–3 kolory
+nazwane słowami, z kolorów marki), faktura i obróbka.{f" Seria ma już styl, przepisz go bez zmian: {style}" if style else ""}
+
+visual, po jednym na grafikę, 40–80 słów po angielsku. Tylko scena, bez powtarzania stylu, w tej kolejności:
+1. motyw: kto albo co i jaka czynność lub stan, w jednej chwili;
+2. materiały i jeden niedoskonały, prawdziwy szczegół;
+3. miejsce i tło;
+4. plan, kąt i położenie motywu w kadrze.
+Studio położy na obrazie tekst, więc: {LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT]).calm_area}.
+Pierwszy obraz zatrzymuje przewijanie, a każdy kolejny pokazuje inny motyw i inny plan. Obraz dopowiada tekst zamiast go
+ilustrować słowo w słowo. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
+
+Przykład dla slajdu „Kawa stygnie, zanim usiądziesz” (wzór budowy opisu, a nie motyw do powtórzenia):
+Słabo: „A tired parent with a cup of coffee, warm cozy mood, beautiful light.”
+Dobrze: „A half-full enamel mug with a dried coffee ring stands on a changing table between a folded muslin cloth and one
+tiny sock. No person in frame, only an adult sleeve leaving on the right edge. Pale wall behind, slightly out of focus.
+Close-up from above at 45 degrees, mug in the upper left third.”"""
 
 
 def start(context: JobContext, item_id: int, only_missing: bool, image_id: int | None = None,
@@ -443,11 +459,12 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
         link = f"/marka/{brand.id}/produkcja?widok=projekty&projekt={item.id}"
         failed = 0
         try:
+            style = _series_style(session, item_id, skip=[] if prompt else image_ids)
             if prompt:
-                visuals = [prompt] * len(cards)
+                visuals = [visual_prompts.in_style(prompt, style)] * len(cards)
             else:
                 designer, _ = llm.brain_for(session, context.box, http, brand.id, "graphic_designer")
-                visuals = _art_direction(session, brand, item, cards, designer)
+                visuals = _art_direction(session, brand, item, cards, designer, style)
         except AIError as error:
             for image in images:
                 image.status, image.error = "failed", str(error)
@@ -460,6 +477,7 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
         painter = OpenAIClient(connected_secret(session, context.box, "openai"), http)
         assets = _brand_assets(session, context.data_dir, brand)
         references = branding.style_references(context.data_dir, brand.id)
+        calm_area = LAYOUTS[assets.layout if assets.layout in LAYOUTS else DEFAULT_LAYOUT].calm_area
         base = folder(context.data_dir, item)
         base.mkdir(parents=True, exist_ok=True)
         size = target_size(item.format, item.platform)
@@ -467,15 +485,17 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
             image.prompt = visuals[image.index] if image.index < len(visuals) else visuals[-1]
             try:
                 costs.ensure_budget(session, brand.id)
-                background, completion = painter.image(image.prompt, "1536x1024" if size[0] > size[1] else "1024x1536",
-                                                       references=references)
+                card = cards[image.index]
+                background, completion = painter.image(
+                    visual_prompts.image(image.prompt, size, calm_area if card.headline or card.body else ""),
+                    "1536x1024" if size[0] > size[1] else "1024x1536", references=references)
                 usage.record(session, brand.id, "graphic_designer", "production_image", completion)
                 _remove(base, image)
                 stamp = now().strftime("%Y%m%d%H%M%S")
                 image.background = f"tlo-{image.index + 1}-{stamp}.png"
                 image.image = f"grafika-{image.index + 1}-{stamp}.png"
                 (base / image.background).write_bytes(background)
-                (base / image.image).write_bytes(_compose(background, size, cards[image.index], brand, assets))
+                (base / image.image).write_bytes(_compose(background, size, card, brand, assets))
                 image.status, image.error = "done", ""
             except (AIError, costs.BudgetExceeded) as error:
                 if isinstance(error, AIError) and error.diagnostics:
@@ -491,19 +511,25 @@ def _generate(context: JobContext, item_id: int, image_ids: list[int], prompt: s
         session.commit()
 
 
+def _series_style(session: Session, item_id: int, skip: list[int]) -> str:
+    """Styl gotowych obrazów projektu, żeby nowy pasował do reszty. skip: obrazy, które powstają od nowa."""
+    done = (image for image in images_of(session, item_id) if image.background and image.id not in skip)
+    return next((style for image in done if (style := visual_prompts.split(image.prompt)[1])), "")
+
+
 def _art_direction(session: Session, brand: Brand, item: ProductionItem, cards: list[Card],
-                   designer: Brain) -> list[str]:
+                   designer: Brain, style: str) -> list[str]:
     system = system_prompt(session, brand, "graphic_designer")
     try:
         layout = branding.kit_of(session, brand.id).graphic_layout
-        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout), "zapisz_obrazy",
+        form, completion = designer.structured(system, art_prompt(item, cards, brand, layout, style), "zapisz_obrazy",
                                              "Zapisuje opisy obrazów do wygenerowania.", ART_SCHEMA,
                                              ArtForm.model_validate)
     except StructuredError as error:
         usage.record(session, brand.id, "graphic_designer", "production_art", error.completion)
         raise
     usage.record(session, brand.id, "graphic_designer", "production_art", completion)
-    return [visual.visual for visual in form.images]
+    return [visual_prompts.described(visual.visual, style or form.style) for visual in form.images]
 
 
 PREVIEW_CARD = Card("3 błędy, przez które espresso jest kwaśne", "Za grubo zmielona kawa, za zimna woda i za krótki "
@@ -539,12 +565,13 @@ def _sample(brand: Brand, assets: Assets, card: Card, tint: tuple[int, int, int]
 # --- animacja ------------------------------------------------------------------------------------------------
 
 
-LIVE_PROMPT = ("Subtle, slow, natural motion of this exact scene: {visual}. Static camera, keep composition, "
-               "no new objects, no text, no logos.")
+LIVE_PROMPT = ("Subtle, slow, natural motion of this exact scene: {visual} Only light, air, fabric, steam or water move, "
+               "in a gentle loop. Locked-off static camera. Keep the composition, subject, light and colors of the first "
+               "frame. No new objects, no text, no logos.")
 
 
 def _live_body(image: ProductionImage, frame_url: str) -> dict:
-    return {"image_url": frame_url, "prompt": LIVE_PROMPT.format(visual=image.prompt or "the scene"),
+    return {"image_url": frame_url, "prompt": LIVE_PROMPT.format(visual=visual_prompts.split(image.prompt)[0] or "the scene."),
             "duration": motion.LIVE_SECONDS, "sound": "off"}
 
 

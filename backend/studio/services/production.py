@@ -21,6 +21,7 @@ from studio.services.prompts import member_of, system_prompt
 VIDEO = {"short_video", "long_video"}
 FORMAT_NAMES = {option.key: option.name for option in FORMATS}
 STATS_WINDOW = 20
+MAIN_SEGMENTS = 2  # tylu odbiorców zna autor, gdy projekt nie ma wskazanego segmentu
 
 
 def _texts(value, limit: int, count: int) -> list[str]:
@@ -77,7 +78,7 @@ class Review(Tolerant):
     @field_validator("issues", mode="before")
     @classmethod
     def _issues(cls, value) -> list[str]:
-        return _texts(value, 300, 10)
+        return _texts(value, 500, 10)
 
 
 DRAFT_SCHEMA = tool_schema(Draft)
@@ -202,16 +203,22 @@ PACING = {
 
 def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None = None) -> str:
     video = item.format in VIDEO
-    shape = ("script: sceny po kolei (czas, co widać, co mówi lektor albo osoba w kadrze, tekst na ekranie); "
+    shape = ("script: sceny po kolei (czas; co widać, czyli czynność i miejsce, a nie nastrój; co mówi lektor "
+             "albo osoba w kadrze; tekst na ekranie), a obraz pokazuje coś, czego lektor nie mówi; "
              f"slides zostaw puste. {PACING[item.format]}" if video else
-             "slides: slajdy karuzeli albo jeden slajd grafiki (nagłówek i krótki tekst); script zostaw puste.")
+             "slides: slajdy karuzeli albo jeden slajd grafiki (nagłówek do 8 słów i krótki tekst); w karuzeli każdy "
+             "slajd niesie jedną myśl i daje powód, żeby przesunąć dalej; script zostaw puste.")
     lines = [
         f"Przygotuj tekst materiału: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.",
         f"Temat: {item.title}",
         f"Brief: {item.brief or 'brak dodatkowych wskazówek'}",
+        *_facts(session, item),
         *_audience(session, item),
-        f"Wypełnij: hook (pierwsze zdanie albo kadr), {shape} caption (opis posta), hashtags, cta, notes "
-        "(wskazówki realizacyjne dla nagrania albo grafiki).",
+        "Zanim napiszesz, ustal jedną tezę materiału i to, co odbiorca ma po nim zrobić; reszta ma jej służyć.",
+        f"Wypełnij: hook (pierwsze zdanie albo kadr), {shape} caption (opis posta: dopowiada to, czego nie "
+        "ma w materiale, zamiast go streszczać; pierwsze zdanie działa samo, bo resztę serwis zwija), hashtags, cta (jedna "
+        "konkretna czynność, która wynika z treści), notes (jak to nagrać albo zaprojektować: miejsce, światło, plan, "
+        "rekwizyt).",
         "materials: id materiałów z biblioteki marki, które warto wykorzystać (tylko z listy poniżej).",
         f"Materiały marki:\n{_assets(session, item.brand_id)}",
     ]
@@ -224,11 +231,24 @@ def draft_prompt(session: Session, item: ProductionItem, extra: list[str] | None
     return "\n".join([*lines, *(extra or [])])
 
 
+def _facts(session: Session, item: ProductionItem) -> list[str]:
+    """Źródła tematu z Amber Finder: autor opiera na nich fakty, zamiast je zgadywać."""
+    topic = session.get(Topic, item.topic_id) if item.topic_id else None
+    if topic is None or not topic.sources:
+        return []
+    listing = "; ".join(f"{source['publisher']}, „{source['title']}” ({source['date']})" for source in topic.sources)
+    return [f"Źródła tematu: {listing}. Weryfikacja: {topic.verification}. {topic.verification_note}".strip(),
+            "Faktów spoza briefu i weryfikacji nie dopisuj."]
+
+
 def _audience(session: Session, item: ProductionItem) -> list[str]:
-    """Persona, dla której powstaje materiał: agent pisze jej językiem i o jej problemach."""
+    """Persona, dla której powstaje materiał: agent pisze jej językiem i o jej problemach. Bez wskazanego segmentu
+    autor wybiera jeden z najważniejszych."""
     segment = session.get(AudienceSegment, item.segment_id) if item.segment_id else None
     if segment is None:
-        return []
+        known = audiences.segments_of(session, item.brand_id, include_proposed=False)[:MAIN_SEGMENTS]
+        return ["Najważniejsi odbiorcy marki. Wybierz jednego, do którego ten temat trafia najmocniej, i pisz do niego:",
+                *map(audiences.describe, known)] if known else []
     return ["Piszesz dla tego segmentu odbiorców (dobierz hak, przykłady i język do tej osoby):",
             audiences.describe(segment)]
 
@@ -244,8 +264,9 @@ def _draft_text(content: dict) -> str:
 
 
 CHECKS = {
-    "brand_guardian": "Oceń zgodność z Brand DNA, tonem i pamięcią marki, jasność haka i CTA oraz to, czy materiał "
-                      "brzmi jak ta marka.",
+    "brand_guardian": "Oceń zgodność z Brand DNA, tonem i pamięcią marki, siłę i jasność haka, jedną czytelną "
+                      "tezę i CTA. Test podmiany: czy bez logo poznasz, że to ta marka, a nie jej konkurent? Zacytuj "
+                      "zdania, które brzmią jak szablon, i zaproponuj własne.",
     "quality_control": "Oceń ryzyka i wymogi: prawa do muzyki, zdjęć i wizerunku (szczególnie dzieci), oznaczenie "
                        "treści AI i współpracy reklamowej, twierdzenia i liczby bez źródła, długość i budowę "
                        "zgodne z formatem i serwisem.",
@@ -268,7 +289,8 @@ def review_prompt(item: ProductionItem, draft: Draft, scope: str) -> str:
     return f"""Sprawdź materiał przed publikacją: {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
 {scope}
 passed=true tylko wtedy, gdy w Twoim zakresie materiał można opublikować bez zmian.
-issues: konkretne poprawki w Twoim zakresie (puste, gdy nie ma uwag). score: 0–100.
+issues: konkretne poprawki w Twoim zakresie, każda z cytatem miejsca i gotową lepszą wersją (puste, gdy nie ma uwag).
+score: 0–100 według skali ze standardu. summary: najpierw to, co najbardziej obniża ocenę.
 
 Materiał:
 {_draft_text(draft.model_dump())}"""
@@ -353,7 +375,7 @@ class Critique(Tolerant):
     @field_validator("notes", mode="before")
     @classmethod
     def _notes(cls, value) -> list[str]:
-        return _texts(value, 300, 8)
+        return _texts(value, 500, 8)
 
 
 CRITIQUE_SCHEMA = tool_schema(Critique)
@@ -362,9 +384,10 @@ CRITIQUE_SCHEMA = tool_schema(Critique)
 def _critique(session: Session, brand: Brand, item: ProductionItem, draft: Draft, editor: Brain) -> list[str]:
     system = system_prompt(session, brand, item.author)
     prompt = f"""Jesteś redaktorem prowadzącym. Przeczytaj szkic i wypisz najważniejsze konkretne poprawki (najwyżej 6):
-siła haka w pierwszych sekundach, rytm i długość, jasność przekazu, ton marki, CTA, wymogi formatu
+siła haka w pierwszych sekundach, jedna teza, zdania-szablony i ogólniki, rytm i długość, ton marki, CTA, wymogi formatu
 {FORMAT_NAMES.get(item.format, item.format)} na {PLATFORM_NAMES.get(item.platform, item.platform)}.
-Każda poprawka: co zmienić i jak, jednym zdaniem. Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi.
+Każda poprawka: zacytowane miejsce, co w nim nie działa i gotowa nowa wersja, najwyżej dwa zdania.
+Gdy szkic jest bardzo dobry, wypisz tylko drobiazgi.
 
 Szkic:
 {_draft_text(draft.model_dump())}"""

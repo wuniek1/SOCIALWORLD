@@ -171,7 +171,13 @@ Zanotuj:
 1. Wydarzenia i tematy, o których teraz się mówi w niszy marki, z liczbami.
 2. Trendy w treściach: formaty, haki i style, które teraz rosną.
 3. Badania i dane rynkowe: nastroje odbiorców, zmiany zachowań, ruchy konkurencji.
-Przy każdym punkcie: źródło, pełny link https i data. Podawaj tylko to, co znalazłeś."""
+Przy każdym punkcie: źródło, pełny link https i data. Podawaj tylko to, co znalazłeś.
+
+Na koniec wybierz 6–10 najlepszych tematów i do każdego dopisz:
+- dlaczego teraz: co się zmieniło w ostatnich dniach;
+- kąt marki: co ta marka może powiedzieć, a konkurencja nie powie, i dla kogo;
+- pomysł: format, serwis i gotowe pierwsze zdanie materiału, konkretne i zrozumiałe bez kontekstu.
+Temat, w którym marka nie ma nic własnego do powiedzenia, pomiń, nawet gdy jest głośny."""
 
 
 def form_prompt(notes: str) -> str:
@@ -183,8 +189,10 @@ Notatki:
 Zasady:
 - Podsumowanie rynku: 3–4 zdania, co dzieje się teraz w niszy marki.
 - Tematy: 6–10, każdy z 1–4 źródłami z notatek (link https, data). Nie wymyślaj linków.
-- Oceny 0–100: tempo wzrostu, zasięg, dopasowanie do marki, świeżość. Oceniaj surowo i uczciwie.
-- Pomysł: konkretny format, serwis i pierwsze zdanie materiału.
+- Oceny 0–100: tempo wzrostu, zasięg, dopasowanie do marki, świeżość. 80+ tylko z dowodem w notatkach (liczba, data);
+  bez dowodu najwyżej 60.
+- summary: co się stało i co z tego wynika dla marki (kąt marki z notatek). why_now: co się zmieniło.
+- Pomysł: format, serwis i pierwsze zdanie przepisz z notatek dosłownie.
 - Przy trudnych tematach pomysł musi być odpowiedzialny: numery pomocowe, bez opisów metod, ostrożny język."""
 
 

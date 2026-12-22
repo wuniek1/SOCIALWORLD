@@ -1,4 +1,4 @@
-# DËNËGA 0.40.0
+# DËNËGA 0.43.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,19 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.40.0
+## Co działa w 0.43.0
+
+- **Standardy promptów według zadania:** strategia i nazwy, teksty, analiza, ocena, obraz i wideo. Każdy agent dostaje
+  standard swojej pracy, także własny agent marki. Są w `backend/studio/catalog/standards.py`.
+- **Nazwy w First Wave** przechodzą przez sześć kryteriów, a przy każdej widać też jej słabą stronę. Załoga dostaje opis
+  właściciela: wyróżnik, odbiorców i charakter marki.
+- **Grafiki:** jeden styl na całą serię. Nowe tło pojedynczego slajdu pasuje do pozostałych.
+- **Wideo:** osobny opis wyglądu kadru i osobny opis ruchu dla Kling. Postacie są opisane tak samo w każdej scenie, a muzyka
+  ma tempo, tonację i przebieg.
+- **Autor szkicu** zna źródła tematu i ich weryfikację, a bez wybranego segmentu pisze do jednego z głównych odbiorców marki.
+- Oceny mają opisaną skalę: od 85 do publikacji, 70–84 drobne poprawki, poniżej 70 wymaga pracy.
+
+## Co działało w 0.40.0
 
 - **First Wave: nowa marka z pomocą DËNËGA.** „Dodaj markę” ma trzy drogi: tworzysz z nami, wpisujesz własną albo przenosisz.
   Opisujesz pomysł, a Strateg sprawdza rynek i proponuje trzy kierunki (opis, głos, kolory, fonty, układ grafik) oraz nazwy.

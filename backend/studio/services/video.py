@@ -25,6 +25,7 @@ from studio.services import (
     notifications,
     production,
     usage,
+    visual_prompts,
 )
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
@@ -47,6 +48,7 @@ NO_MUSIC_PLAN = ("Rolka bez muzyki: muzyka przez API ElevenLabs wymaga płatnego
 
 class Shot(Tolerant):
     visual: str = Field(max_length=1200)
+    motion: str = Field(default="", max_length=500)
     material_id: int | None = None
 
     @field_validator("material_id", mode="before")
@@ -56,6 +58,7 @@ class Shot(Tolerant):
 
 
 class VideoPlanForm(Tolerant):
+    style: str = Field(min_length=20, max_length=600)
     shots: list[Shot] = Field(min_length=1, max_length=20)
     music: str = Field(default="", max_length=600)
 
@@ -169,7 +172,7 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         for part, duration in zip(scenes, durations, strict=True):
             if part["clip_file"] or part["source"] != "ai":
                 continue
-            body = _clip_body(item, part.get("visual") or "scene", duration,
+            body = _clip_body(item, part.get("visual") or "scene", "", duration,
                               "https://example.com/kadr.png" if framed else "")
             try:
                 estimates.setdefault(body["duration"], clips.estimate(model, body)[0])
@@ -193,9 +196,10 @@ def _speech_durations(scenes: list[dict]) -> list[float]:
     return durations
 
 
-def _clip_body(item: ProductionItem, visual: str, duration: float, frame_url: str = "") -> dict:
-    """Klip z opisu albo, z kadrem, ożywienie kadru: proporcje wynikają wtedy z samego kadru."""
-    body = {"prompt": visual, "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "sound": "off"}
+def _clip_body(item: ProductionItem, visual: str, movement: str, duration: float, frame_url: str = "") -> dict:
+    """Klip z opisu albo, z kadrem, ożywienie kadru: proporcje i wygląd wynikają wtedy z samego kadru."""
+    body = {"prompt": visual_prompts.clip(visual, movement, bool(frame_url)),
+            "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "sound": "off"}
     if frame_url:
         return {**body, "image_url": frame_url}
     return {**body, "aspect_ratio": size_of(item)[1]}
@@ -208,7 +212,9 @@ def _reset(video: ProductionVideo, reset: str, scene: int | None, visual: str = 
         plan.pop("captions", None)
         plan.pop("words", None)
     if reset == "clip" and scene is not None:
-        plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai", "visual": visual or s["visual"]}
+        # Poprawiony opis obejmuje już ruch: poprzedni mógłby do niego nie pasować.
+        changed = {"visual": visual, "motion": ""} if visual else {}
+        plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai", **changed}
                           if s["index"] == scene else s for s in plan.get("scenes", [])]
     if reset == "music":
         video.music_file = ""
@@ -284,26 +290,43 @@ def _save(session: Session, video: ProductionVideo) -> None:
 
 def plan_prompt(session: Session, item: ProductionItem) -> str:
     scenes = item.content.get("script", [])
-    lines = [f"{i}. [{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')}"
-             for i, s in enumerate(scenes, 1)]
+    lines = [f"{i}. [{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')} | "
+             f"Napis: {s.get('on_screen', '')}" for i, s in enumerate(scenes, 1)]
     assets = [a for a in media.assets_of(session, item.brand_id) if a.kind in {"video", "image"}][:30]
     library = "\n".join(f"- id {a.id}: {media.KINDS[a.kind]}, {a.filename}"
                         f"{' – ' + a.description if a.description else ''}" for a in assets) or "brak"
     _, ratio = size_of(item)
     return f"""Zaplanuj ujęcia rolki ({ratio}) do scenariusza poniżej: dokładnie jedno ujęcie na scenę ({len(scenes)}).
+Każde ujęcie powstaje w dwóch krokach: generator obrazów rysuje pierwszy kadr (style i visual), a Kling go ożywia
+(motion). Dlatego wygląd i ruch opisujesz osobno, po angielsku.
+style: jeden wspólny styl całej rolki, 25–50 słów, wynikający ze stylu wizualnego marki: technika i optyka, światło
+(kierunek, twardość, pora), paleta (2–3 kolory nazwane słowami), faktura i obróbka.
 Dla każdej sceny:
-- visual: opis ujęcia po angielsku dla generatora wideo AI: co widać, ruch kamery, światło, styl spójny dla całej rolki;
-  bez napisów, liter i logo w kadrze; bez rozpoznawalnych osób publicznych; bez twarzy dzieci;
+- visual: pierwszy kadr, 40–80 słów, bez powtarzania stylu: motyw i stan tuż przed ruchem, materiały i jeden prawdziwy
+  szczegół, miejsce i tło, plan i kąt. Osoba albo przedmiot, który wraca, ma w każdej scenie te same cechy, opisane
+  tymi samymi słowami (wiek, włosy, ubranie, kolor), bo generator nie pamięta poprzedniej sceny;
+- motion: tylko to, co się zmienia, 15–40 słów: jedna czynność motywu od początku do końca, jeden ruch kamery nazwany
+  wprost (slow push-in, tracking left, tilt up, static), jeden drobny ruch otoczenia. Tyle, ile zmieści się w czasie
+  sceny. Bez opisu wyglądu i bez cięć;
 - material_id: id nagrania albo zdjęcia z biblioteki marki, jeśli naprawdę pasuje do sceny (wtedy Studio użyje go
   zamiast klipu AI); w innym razie puste.
 Rytm i hak:
 - scena 1 zatrzymuje kciuk: najmocniejszy, najbardziej zaskakujący kadr rolki, zbliżenie albo wyraźny ruch od
   pierwszej klatki (bez spokojnego wprowadzenia, bez pustego tła);
 - kolejne ujęcia zmieniają plan (zbliżenie, plan średni, detal) i kierunek ruchu kamery, żeby rolka miała tempo;
+- obraz dodaje coś, czego lektor nie mówi: skutek, reakcję, szczegół;
 - górna część kadru (ok. 25%) i środek dolnej połowy bez kluczowych elementów: tam Studio stawia tekst na ekranie
-  i napisy.
-music: krótki opis instrumentalnej muzyki po angielsku (nastrój, tempo, instrumenty) pasującej do marki i rolki.
+  i napisy. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
+Przykład sceny „Trzeci raz podgrzewasz tę samą kawę” (wzór budowy opisu, a nie motyw do powtórzenia):
+visual: „A man's hand in a grey wool cuff rests on a microwave door, a chipped white mug glowing inside. Narrow kitchen,
+unwashed bottle parts on the counter. Close-up from the side at chest height.”
+motion: „The door clicks open and the hand pulls the mug out, steam curling up. Slow push-in, then hold.”
+music: podkład pod lektora po angielsku, 25–45 słów: gatunek, nastrój, 2–3 instrumenty, tempo w BPM, tonacja i przebieg
+(jak się zaczyna, gdzie narasta, jak się kończy). Zakończ „instrumental only, leaves space for a voice-over”. Bez nazw
+artystów i utworów.
 
+Temat: {item.title}. Hak: {item.content.get('hook', '')}
+Wskazówki realizacyjne autora: {item.content.get('notes', '') or 'brak'}
 Scenariusz:
 {chr(10).join(lines)}
 
@@ -329,10 +352,11 @@ def plan_video(session: Session, brand: Brand, item: ProductionItem, director: l
         shot = form.shots[index] if index < len(form.shots) else form.shots[-1]
         material = shot.material_id if shot.material_id in known else None
         scenes.append({"index": index, "voice": str(part.get("voice", "")).strip(), "visual": shot.visual,
+                       "motion": shot.motion,
                        "on_screen": str(part.get("on_screen", "")).strip(),
                        "source": "material" if material else "ai", "material_id": material,
                        "duration": 0.0, "clip_file": "", "status": "pending", "error": ""})
-    return {"scenes": scenes, "music": form.music}
+    return {"scenes": scenes, "style": form.style, "music": form.music}
 
 
 def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: ElevenLabsClient, base: Path) -> None:
@@ -453,7 +477,7 @@ def _frame(session: Session, brand: Brand, item: ProductionItem, index: int, vis
            base: Path) -> tuple[str, str]:
     """Pierwszy kadr sceny w stylu marki: nazwa pliku i publiczny adres kadru w Higgsfield."""
     size, _ = size_of(item)
-    picture, completion = tools.painter.image(f"First frame of a video shot. {visual}",
+    picture, completion = tools.painter.image(visual_prompts.first_frame(visual, size),
                                               "1536x1024" if size[0] > size[1] else "1024x1536",
                                               references=tools.references)
     usage.record(session, brand.id, "video_director", "video_frame", completion)
@@ -479,8 +503,9 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
     clips = tools.clips
     try:
         costs.ensure_budget(session, brand.id)
-        frame, frame_url = _frame(session, brand, item, index, scene["visual"], tools, base) if tools.painter else ("", "")
-        body = _clip_body(item, scene["visual"], scene["duration"], frame_url)
+        visual = visual_prompts.in_style(scene["visual"], video.plan.get("style", ""))
+        frame, frame_url = _frame(session, brand, item, index, visual, tools, base) if tools.painter else ("", "")
+        body = _clip_body(item, visual, scene.get("motion", ""), scene["duration"], frame_url)
         price, answer = clips.estimate(model, body)
         if price <= 0:  # bez ceny klip nie trafiłby do Kosztów: zapisujemy odpowiedź, żeby poprawić odczyt
             diagnostics.save(context.log_dir, "wycena-higgsfield", f"model: {model}\nodpowiedź /estimate: {answer}")

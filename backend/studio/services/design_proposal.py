@@ -8,8 +8,8 @@ from sqlmodel import Session
 
 from studio.catalog.design import Tuning
 from studio.catalog.layouts import LAYOUTS
-from studio.models import Brand
-from studio.services import branding, costs, usage
+from studio.models import AudienceSegment, Brand
+from studio.services import audiences, branding, costs, usage
 from studio.services.ai import StructuredError, Tolerant, tool_schema
 from studio.services.llm import Brain
 from studio.services.montage import CAPTION_STYLES
@@ -93,10 +93,18 @@ Animacja grafik (motion_style):
 {_options(MOTION_STYLES)}"""
 
 
-def prompt(brand: Brand, note: str) -> str:
+def prompt(brand: Brand, note: str, segments: list[AudienceSegment]) -> str:
     colors = ", ".join(f"{name} {value}" for name, value in brand.colors.items()) or "brak"
+    people = "\n\n".join(map(audiences.describe, segments)) or "brak segmentów"
     return f"""Zaproponuj styl wizualny materiałów marki „{brand.name}” tak, żeby pasował do jej Brand DNA, tonu,
 odbiorców i serwisów ({', '.join(brand.platforms) or 'brak'}). Kolory: {colors}. Opis stylu: {note or 'brak'}.
+
+Główni odbiorcy:
+{people}
+
+Zacznij od charakteru marki zapisanego parą z granicą („odważna, ale bez krzyku”) i sprawdź każdy styl z listy pod tym
+kątem: czy go wyraża, czy nie przekracza granicy, czy odróżnia markę od typowych profili w jej kategorii i czy tekst
+da się przeczytać na telefonie w ruchu. Układ, napisy i animacja mają mówić jednym głosem.
 
 {style_options()}
 
@@ -105,7 +113,7 @@ Dostrojenie (tuning), tylko gdy różni się od domyślnego 1.0 / auto:
 - shade 0.5–1.4: siła przyciemnienia tła i krycia pola z tekstem;
 - caption_scale 0.8–1.3: wielkość napisów w rolkach; caption_case: auto | upper | normal;
 - motion_speed 0.6–1.6: tempo animacji grafik.
-reason: 2–4 zdania po polsku, dlaczego ten zestaw pasuje do tej marki."""
+reason: 2–4 zdania po polsku: para charakteru, z czego w marce wynika każdy wybór i co ten zestaw poświęca."""
 
 
 def propose(session: Session, brand: Brand, designer: Brain, model: str) -> dict:
@@ -113,7 +121,8 @@ def propose(session: Session, brand: Brand, designer: Brain, model: str) -> dict
     kit = branding.kit_of(session, brand.id)
     try:
         form, completion = designer.structured(system_prompt(session, brand, "graphic_designer"),
-                                               prompt(brand, kit.style_note), "zapisz_styl_marki",
+                                               prompt(brand, kit.style_note, audiences.segments_of(
+                                                   session, brand.id, include_proposed=False)[:2]), "zapisz_styl_marki",
                                                "Zapisuje proponowany styl wizualny marki.", SCHEMA,
                                                ProposalForm.model_validate)
     except StructuredError as error:

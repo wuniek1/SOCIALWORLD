@@ -82,7 +82,8 @@ Dziś jest {WEEKDAYS[moment.weekday()]}, {moment:%Y-%m-%d %H:%M}.
 Polecenie: „{text}”
 Ostatni raport marki (tylko gdy polecenie mówi o raporcie): {_last_report(session, brand)}
 
-Wypełnij: title (roboczy tytuł materiału), brief (2–4 zdania dla autora: o czym, dla kogo, jaki efekt, co pokazać),
+Wypełnij: title (roboczy tytuł materiału), brief (2–4 zdania dla autora: jedna teza materiału, dla
+kogo i w jakiej sytuacji, co odbiorca ma zrobić po obejrzeniu, co konkretnie pokazać),
 format (jeden klucz z: {formats}), platform (jeden klucz z: {platforms}),
 segment (nazwa jednego z segmentów: {", ".join(s.name for s in segments) or "brak – zostaw puste"}),
 publish_at (termin publikacji RRRR-MM-DDTGG:MM, jeśli polecenie go podaje lub sugeruje dzień; bez godziny przyjmij 18:00;

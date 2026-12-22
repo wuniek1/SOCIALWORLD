@@ -168,8 +168,9 @@ def _prompt(item: ProductionItem, kind: str, description: str, references: int, 
     unit = "grafiki" if kind == "graphics" else "sceny"
     order = (f"Pierwsze {references} obrazy to wzorce stylu marki. " if references else "") + \
         f"Kolejne {pictures} to {what}, w kolejności."
+    ending = ", na końcu jedno zdanie o ruchu motywu i kamery" if kind == "video" else ""
     return f"""Oceń wizualnie gotowy materiał „{item.title}” ({item.format}, {item.platform}) jak wymagający
-dyrektor kreatywny marki. {order}
+dyrektor kreatywny marki, który widzi go pierwszy raz na telefonie, między cudzymi postami. {order}
 
 Materiał:
 {description}
@@ -179,15 +180,17 @@ Sprawdź:
 - zgodność ze stylem marki (wzorce, opis stylu, kolory) i spójność między {unit};
 - czytelność tekstu i napisów: kontrast, wielkość, strefy zasłaniane przez aplikację serwisu (przyciski po
   prawej, zakładki u góry, opis u dołu); napisy w rolkach: najwyżej kilka słów naraz, nie na twarzy;
+- pomysł: czy obraz dopowiada tekst i czy mógłby należeć tylko do tej marki, czy wygląda jak zdjęcie z banku;
 - błędy AI: zniekształcone dłonie i twarze, przypadkowe litery lub logo w obrazie, sztuczny wygląd;
 - jakość kompozycji i kadru.
 Zasady:
-- score 0–100: 85+ gotowe do publikacji, 70–84 drobne poprawki, poniżej 70 wymaga pracy;
+- score 0–100 według skali ze standardu; błąd AI widoczny na telefonie albo nieczytelny tekst to najwyżej 59;
 - summary: 1–3 zdania po polsku;
 - issues: najważniejsze konkretne problemy, po polsku; target to numer {unit} (od 1) albo puste dla całości;
 - fix: co zmienić, jednym zdaniem;
-- prompt: tylko gdy problem dotyczy samego obrazu tła lub ujęcia; nowy pełny opis obrazu po angielsku dla
-  generatora, w stylu marki, bez napisów, liter i logo; w innym razie puste.
+- prompt: tylko gdy problem dotyczy samego obrazu tła lub ujęcia; nowy pełny opis sceny po angielsku,
+  40–80 słów: motyw i czynność, materiały, miejsce, plan i kąt{ending}.
+  Styl serii oraz zakaz napisów i logo dopisuje Studio; w innym razie puste.
 Nie wymyślaj problemów: jeśli materiał jest dobry, zwróć wysoką ocenę i mało uwag."""
 
 
