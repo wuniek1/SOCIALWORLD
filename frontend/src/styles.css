@@ -84,7 +84,9 @@ kbd { font: 700 0.75rem "DM Sans", sans-serif; padding: 0.05rem 0.35rem; border-
   display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.65rem; min-height: 40px; margin-bottom: 0.5rem;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); text-decoration: none;
 }
-.brand-switch small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.brand-switch .icon, .brand-return .icon { flex: none; }
+.brand-switch .icon { margin-left: auto; color: var(--muted); }
+.brand-switch strong, .brand-return strong { white-space: nowrap; }
 .brand-name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .brand-name strong { overflow: hidden; text-overflow: ellipsis; }
 .brand-icon { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; flex: none; }
@@ -127,7 +129,6 @@ kbd { font: 700 0.75rem "DM Sans", sans-serif; padding: 0.05rem 0.35rem; border-
 .topbar .logo { padding: 0; }
 .topbar-nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .brand-return { max-width: min(260px, 100%); }
-.brand-return strong { white-space: nowrap; }
 .brand-return .brand-icon { width: 22px; height: 22px; }
 .topbar-link.active { text-decoration: none; font-weight: 700; }
 

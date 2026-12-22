@@ -81,9 +81,9 @@ export function BrandLayout() {
             <Icon name={menuOpen ? "close" : "menu"} /><span>Menu</span>
           </button>
         </div>
-        <NavLink to="/" className="brand-switch" title="Zmień markę">
+        <NavLink to="/" className="brand-switch" title={`${brand.name}: zmień markę`} aria-label={`${brand.name}: zmień markę`}>
           <BrandName id={brand.id} name={brand.name} color={brand.colors.primary} logo={brand.logo} />
-          <small>Zmień</small>
+          <Icon name="swap" size={16} />
         </NavLink>
 
         <nav id="brand-menu" className="sidebar-nav" aria-label="Moduły marki">
