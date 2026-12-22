@@ -17,6 +17,7 @@ const CAPTIONS: Record<StepKey, string> = {
 
 function commandsFor(brand?: Brand, overview?: BrandOverview | null): Command[] {
   const list: Command[] = [];
+  const base = brand ? `/marka/${brand.id}` : "";
   if (brand && overview) {
     const names = new Map(overview.wave.map((step) => [step.key, step.name]));
     overview.waiting.forEach((e) => list.push({ group: "Czeka na Ciebie", label: e.title, hint: names.get(e.module), to: e.link }));
@@ -24,7 +25,6 @@ function commandsFor(brand?: Brand, overview?: BrandOverview | null): Command[] 
     overview.running.forEach((e) => list.push({ group: "W toku", label: e.title, hint: e.detail, to: e.link }));
   }
   if (brand) {
-    const base = `/marka/${brand.id}`;
     list.push({ group: brand.name, label: "Przypływ", hint: "Fala tygodnia i kalendarz", to: `${base}/przyplyw` });
     brand.progress.forEach((step) =>
       list.push({ group: brand.name, label: step.name, hint: step.summary, to: `${base}/${STEP_PATHS[step.key as StepKey]}` }));
@@ -39,9 +39,9 @@ function commandsFor(brand?: Brand, overview?: BrandOverview | null): Command[] 
   list.push(
     { group: "Studio", label: "Twoje marki", to: "/" },
     { group: "Studio", label: "Nowa marka", to: "/nowa-marka" },
-    { group: "Studio", label: "Przenieś markę", to: "/przenies" },
-    { group: "Studio", label: "Koszty", to: "/koszty" },
-    { group: "Studio", label: "Integracje i klucze", to: "/ustawienia" },
+    { group: "Studio", label: "Przenieś markę", to: `${base}/przenies` },
+    { group: "Studio", label: "Koszty", to: `${base}/koszty` },
+    { group: "Studio", label: "Integracje i klucze", to: `${base}/ustawienia` },
   );
   return list;
 }

@@ -46,7 +46,7 @@ export function AnalysisPage() {
       {view === "szukaj" && (!connected("anthropic") && !connected("youtube") ? (
         <p className="notice notice-warn">
           Żeby wyszukiwać konkurencję, podłącz Claude (cały internet) i YouTube (liczby kanałów)
-          w <Link to="/ustawienia">Integracjach</Link>.
+          w <Link to="../ustawienia">Integracjach</Link>.
         </p>
       ) : (
         <CompetitorSearch brandId={brand.id} onObserved={added} />

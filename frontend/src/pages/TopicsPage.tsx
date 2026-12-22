@@ -91,11 +91,11 @@ export function TopicsPage() {
         )} />
 
       {!connected("anthropic") && (
-        <p className="notice notice-warn">Podłącz Claude w <Link to="/ustawienia">Integracjach</Link>, żeby szukać tematów.</p>
+        <p className="notice notice-warn">Podłącz Claude w <Link to="../ustawienia">Integracjach</Link>, żeby szukać tematów.</p>
       )}
       {connected("anthropic") && !connected("openai") && (
         <p className="notice notice-info">
-          Podłącz OpenAI w <Link to="/ustawienia">Integracjach</Link>, żeby GPT sprawdzał źródła każdego tematu.
+          Podłącz OpenAI w <Link to="../ustawienia">Integracjach</Link>, żeby GPT sprawdzał źródła każdego tematu.
         </p>
       )}
       {actionError && <ErrorNotice message={actionError} />}

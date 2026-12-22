@@ -42,7 +42,7 @@ export function MyAccountsPage() {
       <PageHeader title="Moje konta" lead="Profile tej marki. Na nie publikujesz i z nich wracają wyniki." />
       {withoutData && (
         <p className="notice notice-info">
-          Statystyki włączysz w <Link to="/ustawienia">Integracjach</Link>: kluczem YouTube dla kanału, tokenem Apify
+          Statystyki włączysz w <Link to="../ustawienia">Integracjach</Link>: kluczem YouTube dla kanału, tokenem Apify
           dla Instagrama, TikToka i Facebooka.
         </p>
       )}

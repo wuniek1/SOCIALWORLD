@@ -55,7 +55,7 @@ Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `f
   `/api/brands/{id}/stream`), `services/ster.py` (polecenie → plan projektu).
 
 **Frontend** (`frontend/src`, React 18 + React Router 7 + Vite 8, bez biblioteki UI):
-- `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek; `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
+- `main.tsx` – trasy; `components/Layout.tsx` – menu marki i pasek (Koszty, Integracje i Przenieś markę działają w marce i poza nią, więc w marce linkuj względnie: `../ustawienia`); `live.ts` – strumień zmian (SSE) z zapasowym odpytywaniem.
 - Ekrany: `pages/Home.tsx` (powitanie), `pages/FlowPage.tsx` (Przypływ), moduły w `pages/*Page.tsx`.
 - Wspólne: `components/Ster.tsx` (Ctrl K), `Notifications.tsx`, `Wave.tsx`, `WeekCalendar.tsx`, `CrewPlan.tsx`, `Icon.tsx`,
   `charts.tsx` (`Sparkline`, `Bar`, `ScoreRing`), `ui.tsx` (przyciski, pola i układ ekranu).

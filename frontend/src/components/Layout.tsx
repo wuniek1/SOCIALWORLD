@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { api } from "../api";
 import { STEP_PATHS, useCatalog } from "../catalog";
 import { mondayOf, useLivePulse } from "../live";
@@ -26,6 +26,20 @@ function Logo({ onSun = false }: { onSun?: boolean }) {
   return <NavLink to="/" className="logo"><img src={onSun ? logoOnSun : logo} alt="DËNËGA – Twoje marki" /></NavLink>;
 }
 
+/** Marka otwarta ostatnio w tej przeglądarce: do niej wracają ekrany poza marką. */
+const LAST_BRAND = "denega.last-brand";
+
+function BrandReturn() {
+  const { data: brands } = useLoad(() => api.brands(), []);
+  const brand = brands?.find(({ id }) => id === localStorage.getItem(LAST_BRAND)) ?? brands?.[0];
+  if (!brand) return null;
+  return (
+    <Link to={`/marka/${brand.id}`} className="button button-secondary brand-return" title={`Wróć do marki ${brand.name}`}>
+      <Icon name="left" size={16} /><span>{brand.name}</span>
+    </Link>
+  );
+}
+
 export type BrandContext = {
   brand: Brand;
   reload: () => Promise<void>;
@@ -43,6 +57,7 @@ export function BrandLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => { if (brand) localStorage.setItem(LAST_BRAND, brand.id); }, [brand?.id]);
 
   useEffect(() => {
     if (pulse === 0) return;
@@ -50,7 +65,7 @@ export function BrandLayout() {
     reloadOverview();
   }, [pulse]);
 
-  if (error) return <main className="page"><ErrorNotice message={error} /></main>;
+  if (error) return <main className="page"><ErrorNotice message={error} /><Link to="/">Twoje marki</Link></main>;
   if (!brand) return <Loading />;
   const states = new Map(overview?.wave.map((step) => [step.key, step.state]));
 
@@ -94,8 +109,8 @@ export function BrandLayout() {
           <NavLink to="zespol" className="nav-link"><Icon name="crew" />Załoga</NavLink>
           <NavLink to="pamiec" className="nav-link"><Icon name="memory" />Pamięć marki</NavLink>
           <p className="nav-title">Studio</p>
-          <NavLink to="/koszty" className="nav-link"><Icon name="costs" />Koszty</NavLink>
-          <NavLink to="/ustawienia" className="nav-link"><Icon name="settings" />Integracje</NavLink>
+          <NavLink to="koszty" className="nav-link"><Icon name="costs" />Koszty</NavLink>
+          <NavLink to="ustawienia" className="nav-link"><Icon name="settings" />Integracje</NavLink>
           <p className="version">DËNËGA {version}</p>
         </nav>
       </aside>
@@ -118,6 +133,7 @@ export function PlainLayout({ wide = false }: { wide?: boolean }) {
       <header className="topbar">
         <Logo onSun />
         <nav className="topbar-nav" aria-label="Menu główne">
+          {!wide && <BrandReturn />}
           <NavLink to="/" end className="topbar-link">Marki</NavLink>
           <NavLink to="/koszty" className="topbar-link">Koszty</NavLink>
           <NavLink to="/ustawienia" className="topbar-link">Integracje</NavLink>

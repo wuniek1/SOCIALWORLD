@@ -122,6 +122,8 @@ kbd { font: 700 0.75rem "DM Sans", sans-serif; padding: 0.05rem 0.35rem; border-
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; padding: 0.6rem 1.5rem; background: var(--sun); }
 .topbar .logo { padding: 0; }
 .topbar-nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.brand-return { max-width: min(260px, 100%); }
+.brand-return span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-link.active { text-decoration: none; font-weight: 700; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 0.85rem; }

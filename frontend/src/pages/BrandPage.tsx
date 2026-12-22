@@ -105,7 +105,7 @@ function BrandBackup({ brandId }: { brandId: string }) {
     <Popover label={<><Icon name="download" size={15} /> Kopia marki <Icon name="down" size={14} /></>}>
       <p>
         ZIP z Brand DNA, brandingiem, zespołem, pamięcią, kontami i ustawieniami. Przeniesiesz go na inny komputer
-        w <Link to="/przenies">Przenieś markę</Link>. Klucze API nie trafiają do pliku.
+        w <Link to="../przenies">Przenieś markę</Link>. Klucze API nie trafiają do pliku.
       </p>
       <div className="row spread">
         <span>Dołącz materiały z Produkcji</span>
