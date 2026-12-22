@@ -95,8 +95,8 @@ export function Home() {
               <ul className="flow-list">
                 {data.waiting.map((entry) => (
                   <li key={entry.link + entry.title}>
-                    <Link to={entry.link}><strong>{entry.title}</strong></Link>
-                    <span className="muted">{entry.brand}{entry.detail ? ` · ${entry.detail}` : ""}</span>
+                    <Link to={entry.link}><strong className="clamp-2" title={entry.title}>{entry.title}</strong></Link>
+                    <span className="muted clamp-2" title={entry.detail}>{entry.brand}{entry.detail ? ` · ${entry.detail}` : ""}</span>
                   </li>
                 ))}
               </ul>
@@ -107,7 +107,7 @@ export function Home() {
               <ul className="flow-list">
                 {data.upcoming.map((event) => (
                   <li key={event.link + event.start + event.title}>
-                    <Link to={event.link}><strong>{event.title}</strong></Link>
+                    <Link to={event.link}><strong className="clamp-2" title={event.title}>{event.title}</strong></Link>
                     <span className="muted">{event.brand} · {nameOf(catalog.platforms, event.platform)} · {when.format(new Date(event.start))}</span>
                   </li>
                 ))}

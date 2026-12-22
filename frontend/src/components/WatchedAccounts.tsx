@@ -197,9 +197,9 @@ export function WatchedAccounts({ brandId, channels, trends, sources, onAdded, o
                     <span className="account-cell">
                       <PlatformMark platform={row.platform} />
                       <span>
-                        <button type="button" className="row-open">{row.title || row.external_id}</button>
-                        {row.error ? <span className="status-error small">! {row.error}</span>
-                          : <span className="muted small">{row.handle}</span>}
+                        <button type="button" className="row-open clamp-1" title={row.title}>{row.title || row.external_id}</button>
+                        {row.error ? <span className="status-error small clamp-1" title={row.error}>! {row.error}</span>
+                          : <span className="muted small clamp-1">{row.handle}</span>}
                       </span>
                     </span>
                   </td>

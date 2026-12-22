@@ -322,15 +322,14 @@ th { font-size: 0.85rem; color: var(--muted); font-weight: 700; white-space: now
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .data-table tbody tr.row-chosen { background: var(--glow); }
 .data-table .cell-check { width: 40px; padding-left: 0.85rem; }
-.cell-wide { width: 45%; min-width: 230px; }
-.cell-wide .small, .account-cell .small { display: block; }
+.cell-wide { width: 60%; min-width: 230px; }
 .sort-button { border: 0; background: none; padding: 0.2rem 0; font: inherit; color: inherit; cursor: pointer; }
 th[aria-sort] .sort-button { color: var(--ink); }
 .row-open { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 tr:hover .row-open, .row-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .row-actions { white-space: nowrap; text-align: right; }
 span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
-.account-cell { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.account-cell { display: flex; align-items: center; gap: 0.6rem; min-width: 200px; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: 0.3rem 0.85rem; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .selection { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.35rem 0.85rem; margin-bottom: 0.6rem; border-radius: 10px; background: var(--glow); }
 .row-list { list-style: none; margin: 0 0 1rem; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -471,7 +470,8 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .topic-day .ring-value { stroke: var(--ink); }
 .topic-day .button-quiet:hover { background: var(--amber); }
 .market { margin-bottom: 0.75rem; }
-.idea-format { display: inline-flex; align-items: center; gap: 0.4rem; }
+.idea-line { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.15rem; font-size: 0.85rem; color: var(--muted); }
+.idea-line .platform-mark { width: 20px; height: 20px; font-size: 0.6rem; }
 .topic-numbers { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; }
 .topic-numbers dl { flex: 1; margin: 0; display: grid; gap: 0.2rem; }
 .topic-numbers dl div { display: grid; grid-template-columns: 7rem 1fr; align-items: center; }

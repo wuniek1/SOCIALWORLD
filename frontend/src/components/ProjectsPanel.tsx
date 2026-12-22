@@ -213,7 +213,7 @@ function WaitingTopic({ brand, topic, onCreate }: { brand: Brand; topic: Topic; 
     <li>
       <ScoreRing score={topic.score} size={34} />
       <div className="row-main">
-        <strong>{topic.title}</strong>
+        <strong className="clamp-2" title={topic.title}>{topic.title}</strong>
         <span className="muted small clamp-1">{topic.idea?.hook ? `„${topic.idea.hook}”` : topic.summary}</span>
       </div>
       <Popover align="right" className="button button-secondary" label="Napisz szkic">

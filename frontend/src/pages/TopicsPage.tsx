@@ -131,7 +131,7 @@ function TopicOfTheDay({ topic, onMove, onOpen }: { topic: Topic; onMove: Move; 
       <ScoreRing score={topic.score} size={76} />
       <div>
         <p className="kicker">Temat dnia</p>
-        <h2>{topic.title}</h2>
+        <h2 className="clamp-2" title={topic.title}>{topic.title}</h2>
         <p className="clamp-1">{topic.why_now || topic.summary}</p>
       </div>
       <div className="row">
@@ -217,27 +217,32 @@ function ScheduleSettings({ brandId }: { brandId: string }) {
   );
 }
 
-/** Serwis z pomysłu agenta to zwykły tekst („Instagram”), a znaczek potrzebuje klucza serwisu. */
-function IdeaFormat({ topic }: { topic: Topic }) {
+/** Serwis, kategoria i format w jednej linijce: opis formatu bywa całym zdaniem, w całości jest w panelu tematu.
+ * Serwis z pomysłu agenta to zwykły tekst („Instagram”), a znaczek potrzebuje klucza serwisu. */
+function IdeaLine({ topic }: { topic: Topic }) {
   const { platforms } = useCatalog();
   const platform = platforms.find((item) => topic.idea.platform.toLowerCase().includes(item.name.toLowerCase()));
-  return <span className="idea-format">{platform && <PlatformMark platform={platform.key} />}{topic.idea.format}</span>;
+  return (
+    <span className="idea-line">
+      {platform && <PlatformMark platform={platform.key} />}
+      <span className="clamp-1" title={topic.idea.format}>{topic.category} · {topic.idea.format}</span>
+    </span>
+  );
 }
 
 function TopicTable({ topics, onMove, onOpen }: { topics: Topic[]; onMove: Move; onOpen: (id: number) => void }) {
   return (
     <div className="table-card">
       <table className="data-table">
-        <thead><tr><th>Wynik</th><th>Temat</th><th>Format</th><th>Tempo</th><th>Dopasowanie</th><th>Źródła</th><th><span className="visually-hidden">Decyzja</span></th></tr></thead>
+        <thead><tr><th>Wynik</th><th>Temat</th><th>Tempo</th><th>Dopasowanie</th><th>Źródła</th><th><span className="visually-hidden">Decyzja</span></th></tr></thead>
         <tbody>
           {topics.map((topic) => (
             <tr key={topic.id} onClick={() => onOpen(topic.id)}>
               <td><ScoreRing score={topic.score} /></td>
               <td className="cell-wide">
-                <button type="button" className="row-open">{topic.title}</button>
-                <span className="muted small">{topic.category}</span>
+                <button type="button" className="row-open clamp-2" title={topic.title}>{topic.title}</button>
+                <IdeaLine topic={topic} />
               </td>
-              <td><IdeaFormat topic={topic} /></td>
               <td><Bar value={topic.score_parts.momentum} /></td>
               <td><Bar value={topic.score_parts.fit} /></td>
               <td><Badge tone={VERIFICATION[topic.verification].tone}>{VERIFICATION[topic.verification].label}</Badge></td>

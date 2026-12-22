@@ -134,7 +134,7 @@ function SegmentCard({ segment, brandId, run, proposal }: {
     <article className={`tile segment-card${proposal ? " tile-empty" : ""}`}>
       <button type="button" className="segment-open" onClick={() => setOpen(true)} aria-label={`${segment.name}: szczegóły segmentu`}>
         <span className="segment-avatar" aria-hidden>{segment.name.slice(0, 1).toUpperCase()}</span>
-        <span className="row-main"><strong>{segment.name}</strong></span>
+        <span className="row-main"><strong className="clamp-2" title={segment.name}>{segment.name}</strong></span>
         {proposal ? <Badge tone="warn">Propozycja</Badge> : <Badge>{PRIORITY[segment.priority]}</Badge>}
         <span className="segment-facts muted small">{facts}</span>
         <span className="segment-persona clamp-2">{segment.persona}</span>

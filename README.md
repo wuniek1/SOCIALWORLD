@@ -1,4 +1,4 @@
-# DËNËGA 0.37.1
+# DËNËGA 0.37.2
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,13 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.37.1
+## Co działa w 0.37.2
+
+- Amber Finder: serwis, kategoria i format stoją w jednej linijce pod tematem, więc wiersze są równe. Cały opis formatu
+  jest w panelu tematu.
+- Długie teksty od Załogi nie rozciągają list ani kafelków (Przypływ, ekran główny, konta, segmenty, tematy do napisania).
+
+## Co działało w 0.37.1
 
 - `START.cmd` otwiera przeglądarkę dopiero wtedy, gdy Studio odpowiada. Gdy Studio się zatrzyma, okno zostaje otwarte
   i pokazuje powód. Drugie uruchomienie obok działającego Studia mówi wprost, że trzeba zamknąć tamto okno.
