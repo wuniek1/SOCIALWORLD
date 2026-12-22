@@ -143,6 +143,7 @@ export type DiscoveryProfile = {
 };
 
 export type Candidate = {
+  id: number;
   platform: string;
   external_id: string;
   title: string;
@@ -552,6 +553,7 @@ export type Partner = {
   kind: string;
   platform: string;
   url: string;
+  thumbnail_url: string;
   followers: number | null;
   niche: string;
   email: string;
@@ -563,12 +565,12 @@ export type Partner = {
   notes: string;
   last_contact: string | null;
 };
-export type PartnerInput = Omit<Partner, "id" | "fit_score" | "fit_reason" | "ideas">;
+export type PartnerInput = Omit<Partner, "id" | "thumbnail_url" | "fit_score" | "fit_reason" | "ideas">;
 export type PartnersOverview = {
   partners: Partner[];
   stages: Record<string, string>;
   kinds: Record<string, string>;
-  candidates: { id: number; title: string; platform: string; followers: number | null; url: string; reason: string }[];
+  candidates: Pick<Candidate, "id" | "title" | "platform" | "followers" | "url" | "thumbnail_url" | "reason">[];
 };
 
 export type WelcomeBrand = {

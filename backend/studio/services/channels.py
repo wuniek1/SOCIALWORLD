@@ -1,12 +1,13 @@
 """Kanały marki: dodawanie, odświeżanie danych i wskaźniki filmów."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from statistics import median
 
 from sqlmodel import Session, delete, func, select
 
 from studio.models import Brand, ChangeLog, Channel, ChannelSnapshot, Video, VideoSnapshot, now
-from studio.services import apify, costs, usage
+from studio.services import apify, avatars, costs, usage
 from studio.services.apify import ApifyClient, ApifyError, PostInfo, ProfileData
 from studio.services.credentials import connected_secret
 from studio.services.social import ProfileError, parse_profile
@@ -232,7 +233,7 @@ def video_rows(session: Session, channel: Channel, today: datetime | None = None
     return rows
 
 
-def sync_with_sources(session: Session, box, http, brand_id: str, channels: list[Channel]) -> list[str]:
+def sync_with_sources(session: Session, box, http, data_dir: Path, brand_id: str, channels: list[Channel]) -> list[str]:
     """Odświeża kanały źródłami, które są podłączone. Zwraca uwagi o tych, których nie dało się odświeżyć."""
     youtube_key = connected_secret(session, box, "youtube")
     apify_key = connected_secret(session, box, "apify")
@@ -251,4 +252,5 @@ def sync_with_sources(session: Session, box, http, brand_id: str, channels: list
     elif profiles:
         notes.add("Podłącz Apify w Integracjach, żeby pobierać dane z Instagrama, TikToka i Facebooka.")
     usage.record_clients(session, brand_id, "sync", youtube=youtube, apify=scraper)
+    avatars.refresh(session, http, data_dir, brand_id, channels)
     return sorted(notes)

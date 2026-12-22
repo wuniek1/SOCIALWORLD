@@ -28,7 +28,8 @@ TIKTOK = [
     {"errorCode": "user_private", "input": "prywatny.profil"},
 ]
 FACEBOOK = [
-    {"inputUrl": "https://www.facebook.com/KawiarniaPolska/", "pageName": "Kawiarnia Polska", "postId": "f1",
+    {"inputUrl": "https://www.facebook.com/KawiarniaPolska/", "pageName": "Kawiarnia Polska",
+     "user": {"name": "Kawiarnia Polska", "profilePic": "https://fb/pic.jpg"}, "postId": "f1",
      "url": "https://www.facebook.com/KawiarniaPolska/posts/f1", "text": "Świąteczne menu", "time": "2026-12-17T08:00:00.000Z",
      "likes": 340, "comments": 25, "shares": 12, "viewsCount": 15000},
 ]

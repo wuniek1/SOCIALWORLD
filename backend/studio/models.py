@@ -485,6 +485,7 @@ class Partner(SQLModel, table=True):
     kind: str = "creator"  # creator | brand | media
     platform: str = ""
     url: str = ""
+    thumbnail_url: str = ""
     followers: int | None = None
     niche: str = ""
     email: str = ""

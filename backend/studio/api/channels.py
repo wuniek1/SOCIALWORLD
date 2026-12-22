@@ -64,7 +64,7 @@ def add_channel(data: ChannelIn, brand: BrandDep, session: SessionDep, request: 
 
 def _sync(session: SessionDep, request: Request, box: SecretBoxDep, brand_id: str, channels: list[Channel]) -> list[str]:
     with request.app.state.http() as http:
-        return service.sync_with_sources(session, box, http, brand_id, channels)
+        return service.sync_with_sources(session, box, http, request.app.state.settings.data_dir, brand_id, channels)
 
 
 @router.post("/sync")

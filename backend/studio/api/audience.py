@@ -121,7 +121,8 @@ def _partners(session, brand_id: str) -> dict:
                               .order_by(CompetitorCandidate.rank)).all()
     return {"partners": partners.partners_of(session, brand_id), "stages": partners.STAGES, "kinds": partners.KINDS,
             "candidates": [{"id": c.id, "title": c.title, "platform": c.platform, "followers": c.followers,
-                            "url": c.url, "reason": c.reason} for c in candidates if c.url not in taken][:20]}
+                            "url": c.url, "thumbnail_url": c.thumbnail_url, "reason": c.reason}
+                           for c in candidates if c.url not in taken][:20]}
 
 
 @router.get("/partners")

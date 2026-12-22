@@ -5,8 +5,8 @@ import { nameOf, useCatalog } from "../catalog";
 import { formatCompact, formatDate, formatDateTime, formatNumber, formatRatio } from "../format";
 import { useLoad } from "../useLoad";
 import type { Channel, ChannelTrend, VideoRow } from "../types";
+import { AccountAvatar } from "./AccountAvatar";
 import { Bar, Sparkline } from "./charts";
-import { PlatformMark } from "./PlatformMark";
 import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Hint, Loading } from "./ui";
 
 const STANDOUT = 3;
@@ -45,7 +45,8 @@ export function AccountDrawer({ brandId, channel, trend, canSync, onRefreshed, o
 
   return (
     <Drawer wide onClose={onClose} label={`Konto ${channel.title}`} title={channel.title || channel.external_id}
-      kicker={<><PlatformMark platform={channel.platform} /> {nameOf(platforms, channel.platform)}
+      avatar={<AccountAvatar brandId={brandId} kind="channel" account={channel} name={channel.title} />}
+      kicker={<>{nameOf(platforms, channel.platform)}
         {" · "}<a href={profileUrl(channel)} target="_blank" rel="noreferrer">{channel.handle || "Otwórz profil"}</a></>}
       footer={
         <>

@@ -4,7 +4,7 @@ import { formatCompact, formatDateTime } from "../format";
 import { useLoad } from "../useLoad";
 import type { Candidate, Channel, DiscoveryProfile } from "../types";
 import { countBy, PlatformFilter } from "./PlatformFilter";
-import { PlatformMark } from "./PlatformMark";
+import { AccountAvatar } from "./AccountAvatar";
 import { Badge, Button, ConfirmButton, ErrorNotice, IconButton, Loading } from "./ui";
 
 const REGIONS: [string, string][] = [
@@ -174,7 +174,7 @@ function Results({ brandId, candidates, lastRun, onObserved, onChange }: Results
           const open = opened === id;
           return (
             <li key={id} className="candidate">
-              <PlatformMark platform={candidate.platform} />
+              <AccountAvatar brandId={brandId} kind="candidate" account={candidate} name={candidate.title} />
               <div className="row-main">
                 <span>
                   <a href={candidate.url} target="_blank" rel="noreferrer">{candidate.title}</a>

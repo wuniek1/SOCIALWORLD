@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from studio import __version__
 from studio.api import (
     audience,
+    avatars,
     branding,
     brands,
     catalog,
@@ -55,7 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(Guard, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
-    routers = (audience, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
+    routers = (audience, avatars, catalog, brands, branding, team, memory, integrations, channels, discovery, reports, topics, costs, media, portable, skills, notifications, overview, production, publishing, welcome)
     for module in routers:
         app.include_router(module.router)
 

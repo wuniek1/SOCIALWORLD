@@ -4,7 +4,7 @@ import { nameOf, useCatalog } from "../catalog";
 import { formatCompact } from "../format";
 import { useLoad } from "../useLoad";
 import type { Brand, Partner, PartnerInput, PartnersOverview } from "../types";
-import { PlatformMark } from "./PlatformMark";
+import { AccountAvatar } from "./AccountAvatar";
 import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Field, Hint, Loading } from "./ui";
 
 const BOARD = ["idea", "contacted", "talks", "active", "done"];
@@ -13,7 +13,7 @@ const EMPTY: PartnerInput = {
   segment_ids: [], notes: "", last_contact: null,
 };
 
-const toInput = ({ id: _id, fit_score: _score, fit_reason: _reason, ideas: _ideas, ...rest }: Partner): PartnerInput => rest;
+const toInput = ({ id: _id, thumbnail_url: _picture, fit_score: _score, fit_reason: _reason, ideas: _ideas, ...rest }: Partner): PartnerInput => rest;
 
 export function PartnersPanel({ brand }: { brand: Brand }) {
   const { data, setData, error } = useLoad(() => api.partners(brand.id), [brand.id]);
@@ -69,7 +69,7 @@ export function PartnersPanel({ brand }: { brand: Brand }) {
       </div>
       {actionError && <ErrorNotice message={actionError} />}
       {notes.length > 0 && <div className="notice notice-info">{notes.map((note) => <p key={note}>{note}</p>)}</div>}
-      {picking && <Candidates data={data} onAdd={(ids) => run(async () => { const next = await api.partnersFromCandidates(brand.id, ids); setPicking(false); return next; })} />}
+      {picking && <Candidates brandId={brand.id} data={data} onAdd={(ids) => run(async () => { const next = await api.partnersFromCandidates(brand.id, ids); setPicking(false); return next; })} />}
       {adding && (
         <Drawer wide label="Nowy partner" title="Nowy partner" onClose={() => setAdding(false)}>
           <PartnerForm initial={EMPTY} data={data} segments={segments ?? []} onCancel={() => setAdding(false)}
@@ -84,7 +84,7 @@ export function PartnersPanel({ brand }: { brand: Brand }) {
             <section key={stage} className="board-column">
               <h3>{data.stages[stage]} <span className="muted">{column.length}</span></h3>
               {column.map((partner) => (
-                <PartnerCard key={partner.id} partner={partner} data={data} segments={segments ?? []} busy={busy === partner.id}
+                <PartnerCard key={partner.id} brandId={brand.id} partner={partner} data={data} segments={segments ?? []} busy={busy === partner.id}
                   segmentName={segmentName}
                   onSave={(value) => run(() => api.savePartner(brand.id, value, partner.id), partner.id)}
                   onAssess={() => run(() => api.assessPartner(brand.id, partner.id), partner.id)}
@@ -104,7 +104,7 @@ export function PartnersPanel({ brand }: { brand: Brand }) {
   );
 }
 
-function Candidates({ data, onAdd }: { data: PartnersOverview; onAdd: (ids: number[]) => void }) {
+function Candidates({ brandId, data, onAdd }: { brandId: string; data: PartnersOverview; onAdd: (ids: number[]) => void }) {
   const [chosen, setChosen] = useState<number[]>([]);
   return (
     <section className="card">
@@ -115,11 +115,13 @@ function Candidates({ data, onAdd }: { data: PartnersOverview; onAdd: (ids: numb
             <label className="checkbox">
               <input type="checkbox" checked={chosen.includes(candidate.id)} onChange={(e) =>
                 setChosen(e.target.checked ? [...chosen, candidate.id] : chosen.filter((id) => id !== candidate.id))} />
-              <PlatformMark platform={candidate.platform} />
-              <strong>{candidate.title}</strong>
-              {candidate.followers !== null && <span className="muted">{formatCompact(candidate.followers)} obserwujących</span>}
+              <AccountAvatar brandId={brandId} kind="candidate" account={candidate} name={candidate.title} />
+              <span className="row-main">
+                <span><strong>{candidate.title}</strong>
+                  {candidate.followers !== null && <span className="muted small"> {formatCompact(candidate.followers)} obserwujących</span>}</span>
+                {candidate.reason && <span className="muted small">{candidate.reason}</span>}
+              </span>
             </label>
-            {candidate.reason && <span className="muted">{candidate.reason}</span>}
           </li>
         ))}
       </ul>
@@ -128,18 +130,19 @@ function Candidates({ data, onAdd }: { data: PartnersOverview; onAdd: (ids: numb
   );
 }
 
-function PartnerCard({ partner, data, segments, busy, segmentName, onSave, onAssess, onDelete }: {
-  partner: Partner; data: PartnersOverview; segments: { id: number; name: string }[]; busy: boolean;
+function PartnerCard({ brandId, partner, data, segments, busy, segmentName, onSave, onAssess, onDelete }: {
+  brandId: string; partner: Partner; data: PartnersOverview; segments: { id: number; name: string }[]; busy: boolean;
   segmentName: (id: number) => string | undefined;
   onSave: (value: PartnerInput) => void; onAssess: () => void; onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
+  const avatar = <AccountAvatar brandId={brandId} kind="partner" account={partner} name={partner.name} />;
   const tone = partner.fit_score === null ? "neutral" : partner.fit_score >= 75 ? "ok" : partner.fit_score >= 50 ? "warn" : "error";
   return (
     <article className="tile partner-card">
       <button type="button" className="partner-open" onClick={() => setOpen(true)} aria-label={`${partner.name}: szczegóły partnera`}>
-        <PlatformMark platform={partner.platform} />
+        {avatar}
         <span className="row-main">
           <strong className="clamp-2">{partner.name}</strong>
           <span className="muted small">{data.kinds[partner.kind]}{partner.followers !== null && ` · ${formatCompact(partner.followers)}`}</span>
@@ -152,7 +155,8 @@ function PartnerCard({ partner, data, segments, busy, segmentName, onSave, onAss
       </select>
       {open && (
         <Drawer wide label={partner.name} title={partner.name} onClose={() => { setOpen(false); setEditing(false); }}
-          kicker={<><PlatformMark platform={partner.platform} /> {partner.niche || data.kinds[partner.kind]}
+          avatar={avatar}
+          kicker={<>{partner.niche || data.kinds[partner.kind]}
             {partner.url && <> · <a href={partner.url} target="_blank" rel="noreferrer">Otwórz profil</a></>}</>}
           footer={!editing && (
             <>

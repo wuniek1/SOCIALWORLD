@@ -153,6 +153,9 @@ export const api = {
     request<MediaLibrary>(`/api/brands/${id}/media?kind=${kind}&q=${encodeURIComponent(query)}`),
   uploadMedia: (id: string, file: File, onProgress: (share: number) => void) =>
     sendWithProgress<MediaAsset>(`/api/brands/${id}/media`, file, onProgress),
+  /** Adres zdjęcia u dostawcy służy tylko jako wersja: nowe zdjęcie omija pamięć przeglądarki. */
+  avatarUrl: (id: string, kind: "channel" | "candidate" | "partner", account: number, source: string) =>
+    `/api/brands/${id}/avatars/${kind}/${account}?v=${encodeURIComponent(source.split("?")[0])}`,
   updateMedia: (id: string, asset: number, data: { description: string; tags: string[] }) =>
     request<MediaAsset>(`/api/brands/${id}/media/${asset}`, json("PATCH", data)),
   deleteMedia: (id: string, asset: number) => request<void>(`/api/brands/${id}/media/${asset}`, json("DELETE")),

@@ -172,7 +172,8 @@ class ApifyClient:
                 continue
             profile = result[key]
             if profile.error:
-                result[key] = profile = ProfileData(title=item.get("pageName", ""))
+                result[key] = profile = ProfileData(title=item.get("pageName", ""),
+                                                    thumbnail_url=(item.get("user") or {}).get("profilePic") or "")
             profile.posts.append(PostInfo(
                 external_id=str(item.get("postId") or item["url"]), url=item["url"],
                 title=(item.get("text") or "").strip()[:200], published_at=published,

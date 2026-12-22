@@ -94,6 +94,7 @@ def run(session: Session, brand: Brand, profile: DiscoveryProfile,
 
     profile.last_run_at = now()
     session.add(profile)
+    session.flush()
     return result
 
 

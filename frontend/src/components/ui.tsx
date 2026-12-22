@@ -112,12 +112,12 @@ export function Hint({ children }: { children: ReactNode }) {
 }
 
 type DrawerProps = {
-  title: ReactNode; label: string; kicker?: ReactNode; onClose: () => void; wide?: boolean;
+  title: ReactNode; label: string; avatar?: ReactNode; kicker?: ReactNode; onClose: () => void; wide?: boolean;
   tools?: ReactNode; footer?: ReactNode; children: ReactNode;
 };
 
 /** Panel szczegółów z prawej strony: lista zostaje na miejscu, a Esc albo kliknięcie obok zamyka panel. */
-export function Drawer({ title, label, kicker, onClose, wide, tools, footer, children }: DrawerProps) {
+export function Drawer({ title, label, avatar, kicker, onClose, wide, tools, footer, children }: DrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -132,7 +132,8 @@ export function Drawer({ title, label, kicker, onClose, wide, tools, footer, chi
       onPointerDown={(event) => { if (event.target === dialog.current) dialog.current.close(); }}>
       <div className="drawer-body">
         <header className="drawer-head">
-          <div>
+          {avatar}
+          <div className="drawer-title">
             {kicker && <div className="drawer-kicker">{kicker}</div>}
             <h2>{title}</h2>
           </div>

@@ -5,11 +5,11 @@ import { APIFY_COST_HINT, canRefresh, refreshCost } from "../accounts";
 import { useCatalog } from "../catalog";
 import { formatCompact, formatDate, formatNumber, formatUsd } from "../format";
 import type { Channel, ChannelTrend, DataSources } from "../types";
+import { AccountAvatar } from "./AccountAvatar";
 import { AccountDrawer, Growth, historyLabel } from "./AccountDrawer";
 import { Sparkline } from "./charts";
 import { Icon } from "./Icon";
 import { countBy, PlatformFilter } from "./PlatformFilter";
-import { PlatformMark } from "./PlatformMark";
 import { Button, ConfirmButton, ErrorNotice, Field, IconButton, Popover } from "./ui";
 
 const PAGE = 50;
@@ -195,7 +195,7 @@ export function WatchedAccounts({ brandId, channels, trends, sources, onAdded, o
                   </td>
                   <td>
                     <span className="account-cell">
-                      <PlatformMark platform={row.platform} />
+                      <AccountAvatar brandId={brandId} kind="channel" account={row} name={row.title} />
                       <span>
                         <button type="button" className="row-open clamp-1" title={row.title}>{row.title || row.external_id}</button>
                         {row.error ? <span className="status-error small clamp-1" title={row.error}>! {row.error}</span>

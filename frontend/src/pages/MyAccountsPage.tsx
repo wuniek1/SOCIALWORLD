@@ -3,6 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../api";
 import { canRefresh } from "../accounts";
 import { useCatalog } from "../catalog";
+import { AccountAvatar } from "../components/AccountAvatar";
 import { AccountDrawer, Growth, historyLabel } from "../components/AccountDrawer";
 import { Sparkline } from "../components/charts";
 import type { BrandContext } from "../components/Layout";
@@ -45,7 +46,7 @@ export function MyAccountsPage() {
       )}
       <div className="account-grid">
         {accounts.map((item) => (
-          <AccountTile key={item.id} account={item} trend={trends[item.id]} onOpen={() => setOpened(item.id)} />
+          <AccountTile key={item.id} brandId={brand.id} account={item} trend={trends[item.id]} onOpen={() => setOpened(item.id)} />
         ))}
         {missing.map((platform) => (
           <AddTile key={platform.key} brandId={brand.id} platform={platform.key} name={platform.name} onAdded={reload} />
@@ -59,10 +60,10 @@ export function MyAccountsPage() {
   );
 }
 
-function AccountTile({ account, trend, onOpen }: { account: Channel; trend?: ChannelTrend; onOpen: () => void }) {
+function AccountTile({ brandId, account, trend, onOpen }: { brandId: string; account: Channel; trend?: ChannelTrend; onOpen: () => void }) {
   return (
     <button type="button" className="tile account-tile" onClick={onOpen} aria-label={`${account.title}: szczegóły konta`}>
-      <PlatformMark platform={account.platform} />
+      <AccountAvatar brandId={brandId} kind="channel" account={account} name={account.title} />
       <span className="row-main">
         <strong className="clamp-1">{account.title || account.external_id}</strong>
         <span className={`small ${account.error ? "status-error" : "muted"} clamp-1`}>{account.error || account.handle || account.external_id}</span>

@@ -1,6 +1,9 @@
 """Atrapa YouTube Data API do testów: dwa kanały i kilka filmów."""
 
+import io
+
 import httpx
+from PIL import Image
 
 CHANNELS = {
     "UCaaaaaaaaaaaaaaaaaaaaaa": {"handle": "@kawatestowa", "title": "Kawa Testowa", "subs": "1200"},
@@ -72,6 +75,8 @@ def handler(request: httpx.Request) -> httpx.Response:
 def route(request: httpx.Request) -> httpx.Response:
     from tests import fake_apify, fake_claude
 
+    if request.url.host in {"i", "ig", "fb"}:
+        return _picture()
     if request.url.host == "api.anthropic.com":
         return fake_claude.handler(request)
     if request.url.host == "api.apify.com":
@@ -89,6 +94,12 @@ def route(request: httpx.Request) -> httpx.Response:
 
         return fake_openai.handler(request)
     return handler(request)
+
+
+def _picture() -> httpx.Response:
+    buffer = io.BytesIO()
+    Image.new("RGBA", (300, 200), "#FFDB26").save(buffer, "PNG")
+    return httpx.Response(200, content=buffer.getvalue())
 
 
 def install(app) -> None:
