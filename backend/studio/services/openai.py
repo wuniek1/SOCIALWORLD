@@ -133,14 +133,15 @@ class OpenAIClient:
         raise StructuredError(f"GPT nie wypełnił poprawnie formularza: {problem}", completion)
 
     def image(self, prompt: str, size: str, quality: str = "medium",
-              references: list[bytes] | None = None) -> tuple[bytes, Completion]:
+              references: list[bytes] | None = None, hint: str = STYLE_HINT) -> tuple[bytes, Completion]:
         """Jeden obraz PNG z Image API i zużycie tokenów (koszt liczony z cennika). Z wzorcami stylu marki
-        obraz powstaje przez /images/edits: wzorce są wskazówką stylu, nie kadrem do przerobienia."""
+        obraz powstaje przez /images/edits: wzorce są wskazówką stylu, nie kadrem do przerobienia
+        (chyba że hint mówi inaczej)."""
         payload = {"model": IMAGE_MODEL, "prompt": prompt, "size": size, "quality": quality}
         headers = {"Authorization": f"Bearer {self._key}"}
         try:
             if references:
-                payload["prompt"] = STYLE_HINT + prompt
+                payload["prompt"] = hint + prompt
                 files = [("image[]", (f"wzorzec-{index}.jpg", content, "image/jpeg"))
                          for index, content in enumerate(references, 1)]
                 response = self._http.post(IMAGE_EDITS_API, data={**payload, "n": "1"}, files=files,

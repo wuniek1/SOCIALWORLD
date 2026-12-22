@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from studio.catalog.first_wave import NAME as FIRST_WAVE
 from studio.catalog.prices import PER_UNIT, PRICES, PRICES_BY_KEY
-from studio.models import Brand, BrandBudget, BrandDraft, PriceOverride, Usage
+from studio.models import Brand, BrandBudget, BrandDraft, LogoProject, PriceOverride, Usage
 
 WARN_AT = 0.8
 PURPOSES = {
@@ -29,6 +29,9 @@ PURPOSES = {
     "first_wave_directions": f"{FIRST_WAVE}: kierunki i nazwy",
     "first_wave_names": f"{FIRST_WAVE}: nowe nazwy",
     "first_wave_crew": f"{FIRST_WAVE}: Załoga i skille",
+    "logo_marks": "Logo: projekty znaków",
+    "logo_image": "Logo: obrazy znaków",
+    "logo_refine": "Logo: poprawki znaku",
     "design_proposal": "Branding: propozycja stylu",
     "publishing_insights": "Publikacja: wnioski z wyników",
     "audience_proposal": "Odbiorcy: propozycje segmentów",
@@ -43,7 +46,7 @@ PURPOSES = {
     "video_music": "Wideo: muzyka",
 }
 PROVIDERS = {"anthropic": "Claude", "openai": "OpenAI", "apify": "Apify", "youtube": "YouTube",
-             "higgsfield": "Higgsfield", "elevenlabs": "ElevenLabs"}
+             "higgsfield": "Higgsfield", "elevenlabs": "ElevenLabs", "recraft": "Recraft"}
 
 
 class BudgetExceeded(Exception):
@@ -89,11 +92,13 @@ def _usage(session: Session, month: str, brand_id: str | None = None) -> list[Us
 
 def _drafts(session: Session) -> list[Usage]:
     """Zużycie szkiców marek, które jeszcze nie powstały (albo zostały porzucone): koszt był, marki nie ma."""
-    return [row for draft in session.exec(select(BrandDraft)).all() for row in draft_usage(draft)]
+    return [row for draft in session.exec(select(BrandDraft)).all() for row in draft_usage(session, draft)]
 
 
-def draft_usage(draft: BrandDraft) -> list[Usage]:
-    return [Usage.model_validate(row) for row in draft.usage]
+def draft_usage(session: Session, draft: BrandDraft) -> list[Usage]:
+    """Zużycie szkicu razem z jego kreatorem logo."""
+    logos = session.exec(select(LogoProject).where(LogoProject.draft_id == draft.id)).all()
+    return [Usage.model_validate(row) for row in [*draft.usage, *(row for logo in logos for row in logo.usage)]]
 
 
 def spent(session: Session, brand_id: str, month: str | None = None) -> float:

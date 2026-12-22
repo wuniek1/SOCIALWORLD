@@ -82,7 +82,7 @@ export type Crew = {
   focus: string;
 };
 /** Wybór użytkownika w kreatorze; `step` i `direction` pamięta tylko ekran, żeby wrócić w to samo miejsce. */
-export type BrandChoice = Look & { brand: BrandInput; tagline: string; wordmark: boolean; direction: number; step: number };
+export type BrandChoice = Look & { brand: BrandInput; tagline: string; mark?: string; logo_layout?: string; direction: number; step: number };
 export type DraftStage = "directions" | "names" | "crew";
 export type BrandDraft = {
   id: string;
@@ -105,7 +105,9 @@ export type AccountInput = { platform: string; address: string };
 
 export type StepProgress = Step & { state: "done" | "todo" };
 
-export type Brand = BrandInput & { id: string; progress: StepProgress[] };
+/** Logo do pokazania przy nazwie; `whole` zawiera już nazwę i ją zastępuje. */
+export type BrandEmblem = { kind: LogoKind; whole: boolean; version: number };
+export type Brand = BrandInput & { id: string; progress: StepProgress[]; logo: BrandEmblem | null };
 
 /** Własny agent sprawdza każdy szkic albo pisze szkice, które mu zlecisz. */
 export type OwnTask = "check" | "author";
@@ -312,10 +314,29 @@ export type DesignProposal = {
 };
 export type StyleOption = { key: string; label: string; description: string };
 export type LogoKind = "main" | "dark" | "icon";
+/** whole: logotyp, w którym cała nazwa jest znakiem, więc nie ma układu do wyboru. */
+export type LogoMark = {
+  id: string; title: string; idea: string; source: string; whole: boolean;
+  /** Ocena jurora; weak: poniżej progu, aside: czeka w zwiniętej liście, past: z wcześniejszej rundy. Logo po poprawce nie ma oceny. */
+  score: number | null; reason: string; weak: boolean; aside: boolean; past: boolean;
+};
+/** Wybrany znak (pusty: sama nazwa) i jego ustawienie względem nazwy. */
+export type LogoChoice = { mark: string; layout: string };
+export type LogoProject = {
+  status: "working" | "ready";
+  error: string;
+  artist: "claude" | "openai" | "recraft";
+  marks: LogoMark[];
+  layouts: { key: string; name: string }[];
+  round_usd: number;
+  refine_usd: number;
+  /** Style do wyboru przed rundą; puste, gdy nie rysuje Recraft. */
+  styles: { key: string; name: string; hint: string }[];
+};
 export type FontRole = "heading" | "body";
 export type Branding = {
   colors: Record<string, string>;
-  logos: { kind: LogoKind; label: string; present: boolean }[];
+  logos: { kind: LogoKind; label: string; present: boolean; vector: boolean }[];
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
   voice: { id: string; name: string; settings: VoiceSettings; presets: VoicePreset[] };
@@ -627,7 +648,7 @@ export type PartnersOverview = {
 };
 
 export type WelcomeBrand = {
-  id: string; name: string; niche: string; color: string; wave: { name: string; state: WaveState }[];
+  id: string; name: string; niche: string; color: string; logo: BrandEmblem | null; wave: { name: string; state: WaveState }[];
   waiting: number; running: number;
 };
 export type Welcome = {

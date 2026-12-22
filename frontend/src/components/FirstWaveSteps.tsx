@@ -80,10 +80,6 @@ export function NameStep({ draft, choice, set, busy, onMore }: StepProps & { onM
         <Field label="Nazwa marki" value={brand.name} onChange={setName} maxLength={60}
           placeholder={names.length ? "Wybierz z listy albo wpisz własną" : "Wpisz nazwę"} />
         {brand.name.trim() && <p className="wordmark" style={{ fontFamily: fontFamily(choice.heading_font, "heading") }}>{brand.name}</p>}
-        <label className="checkbox">
-          <input type="checkbox" checked={choice.wordmark} onChange={(e) => set({ wordmark: e.target.checked })} />
-          Użyj tego napisu jako logo na start (bez kosztów, zmienisz je w Brandingu)
-        </label>
       </section>
       {names.length > 0 && (
         <div className="names" role="radiogroup" aria-label="Propozycje nazw">
