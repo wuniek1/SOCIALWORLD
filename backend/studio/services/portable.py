@@ -36,11 +36,11 @@ from studio.models import (
     TopicSettings,
 )
 from studio.schemas import COLOR_KEYS, HEX_COLOR
-from studio.services import audiences, branding, media, skills
+from studio.services import audiences, branding, media, people, samples, skills
 from studio.services.ai import first_json
 from studio.services.audiences import SegmentIn
 from studio.services.channels import add_profile
-from studio.services.memory import sync_brand_dna
+from studio.services.memory import memory_of, sync_brand_dna
 from studio.services.montage import CAPTION_STYLES
 from studio.services.motion import MOTION_STYLES
 from studio.services.social import ProfileError
@@ -100,9 +100,11 @@ class SkillData(BaseModel):
 
 
 class MemoryData(BaseModel):
-    text: str = Field(min_length=1, max_length=600)
+    text: str = Field(min_length=1, max_length=2000)
+    reason: str = Field(default="", max_length=300)
     kind: str = "rule"
     status: str = "active"
+    evidence: int | None = None
 
 
 class ChannelData(BaseModel):
@@ -243,7 +245,7 @@ def normalize(manifest: Manifest) -> tuple[Manifest, list[str]]:
     memory: dict[str, MemoryData] = {}
     for entry in manifest.memory:
         entry.text = entry.text.strip()
-        entry.kind = entry.kind if entry.kind in {"rule", "example", "insight"} else "rule"
+        entry.kind = entry.kind if entry.kind in {"rule", "example", "insight", "way", *samples.KINDS} else "rule"
         entry.status = entry.status if entry.status in {"active", "off"} else "active"
         memory.setdefault(entry.text.lower(), entry)
     manifest.memory = list(memory.values())
@@ -326,8 +328,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
     discovery = session.get(DiscoveryProfile, brand.id)
     budget = session.get(BrandBudget, brand.id)
     members = session.exec(select(TeamMember).where(TeamMember.brand_id == brand.id)).all()
-    memory = session.exec(select(MemoryEntry).where(
-        MemoryEntry.brand_id == brand.id, MemoryEntry.source != "brand_dna")).all()
+    memory = [entry for entry in memory_of(session, brand.id) if entry.source != "brand_dna"]
     channels = session.exec(select(Channel).where(Channel.brand_id == brand.id)).all()
     assets = media.assets_of(session, brand.id) if with_media else []
     brand_skills = session.exec(select(BrandSkill).where(BrandSkill.brand_id == brand.id)).all()
@@ -349,7 +350,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
                 for s in brand_skills],
         team=[AgentData(key=m.agent_key, name=m.name, duty=m.duty, task=m.task, enabled=m.enabled, model=m.model, collaboration=m.collaboration,
                         skills=list(m.skills), instructions=m.instructions) for m in members],
-        memory=[MemoryData(text=m.text, kind=m.kind, status=m.status) for m in memory],
+        memory=[MemoryData(text=m.text, reason=m.reason or "", kind=m.kind, status=m.status, evidence=m.evidence) for m in memory],
         channels=[ChannelData(platform=c.platform, role=c.role, address=_address(c),
                               name=c.title if c.platform == OTHER_PLATFORM else "") for c in channels],
         topics=TopicsData(weekly=topics.weekly, weekday=topics.weekday, time=topics.time, focus=topics.focus) if topics else None,
@@ -358,7 +359,7 @@ def build_manifest(session: Session, data_dir: Path, brand: Brand, with_media: b
         media=[MediaData(file=f"media/{a.stored}", filename=a.filename, description=a.description, tags=a.tags)
                for a in assets],
         segments=[SegmentIn.model_validate(s.model_dump())
-                  for s in audiences.segments_of(session, brand.id, include_proposed=False)],
+                  for s in people.segments_of(session, brand.id, include_proposed=False)],
     )
 
 
@@ -438,8 +439,8 @@ def create_brand(session: Session, data_dir: Path, manifest: Manifest,
         create_starter_team(session, brand)
     sync_brand_dna(session, brand)
     for entry in manifest.memory:
-        session.add(MemoryEntry(brand_id=brand.id, kind=entry.kind, text=entry.text, source=source,
-                                status=entry.status))
+        session.add(MemoryEntry(brand_id=brand.id, kind=entry.kind, text=entry.text, reason=entry.reason, source=source,
+                                status=entry.status, evidence=entry.evidence))
     for channel in manifest.channels:
         try:
             add_profile(session, brand, channel.platform, channel.address, channel.role, channel.name)

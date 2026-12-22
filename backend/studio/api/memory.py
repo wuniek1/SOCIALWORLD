@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, status
 from studio.api.deps import BrandDep, SessionDep
 from studio.models import ChangeLog, MemoryEntry
 from studio.schemas import MemoryIn, MemoryUpdate
-from studio.services.memory import memory_of
+from studio.services.memory import decide, memory_of
 
 router = APIRouter(prefix="/api/brands/{brand_id}/memory", tags=["memory"])
 
@@ -17,7 +17,8 @@ def list_memory(brand: BrandDep, session: SessionDep) -> list[MemoryEntry]:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def add_memory(data: MemoryIn, brand: BrandDep, session: SessionDep) -> MemoryEntry:
-    entry = MemoryEntry(brand_id=brand.id, kind=data.kind, text=data.text.strip(), source="user")
+    entry = MemoryEntry(brand_id=brand.id, kind=data.kind, text=data.text.strip(), reason=data.reason.strip(),
+                        source="user")
     session.add(entry)
     session.add(ChangeLog(brand_id=brand.id, area="memory", summary=f"Dodano do pamięci: {entry.text[:60]}"))
     session.commit()
@@ -30,8 +31,7 @@ def update_memory(entry_id: int, data: MemoryUpdate, brand: BrandDep, session: S
     entry = session.get(MemoryEntry, entry_id)
     if entry is None or entry.brand_id != brand.id:
         raise HTTPException(404, "Nie znaleziono wpisu.")
-    entry.status = data.status
-    session.add(entry)
+    decide(session, entry, data.status)
     session.commit()
     session.refresh(entry)
     return entry

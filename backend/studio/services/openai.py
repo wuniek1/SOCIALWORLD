@@ -10,16 +10,16 @@ import httpx
 from pydantic import ValidationError
 
 from studio.services.ai import MAX_FORM_ATTEMPTS, AIError, Completion, StructuredError, first_json, short_errors
+from studio.services.visual_prompts import References
 
 T = TypeVar("T")
 
 API = "https://api.openai.com/v1/responses"
 IMAGES_API = "https://api.openai.com/v1/images/generations"
 IMAGE_EDITS_API = "https://api.openai.com/v1/images/edits"
-STYLE_HINT = ("The attached images are brand style references only. Match their lighting, color grading, mood, "
-              "texture and photographic style; do not copy their subjects, layout, text or logos.\n\n")
 MODEL = "gpt-6.3-astra"
 IMAGE_MODEL = "gpt-image-2.5-flare"
+NO_REFERENCES = References()
 
 
 class OpenAIError(AIError):
@@ -47,6 +47,13 @@ def _cached_tokens(usage: dict) -> int:
     """OpenAI sam trzyma w pamięci podręcznej powtarzany początek zapytania (instrukcje agenta); te tokeny są
     wliczone w input_tokens, ale tańsze, więc liczymy je osobno."""
     return (usage.get("input_tokens_details") or {}).get("cached_tokens", 0) or 0
+
+
+def _picture(image: bytes | str) -> dict:
+    """Obraz JPEG albo podpis (tekst), który stoi przed obrazem."""
+    if isinstance(image, str):
+        return {"type": "input_text", "text": image}
+    return {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"}
 
 
 class OpenAIClient:
@@ -93,7 +100,7 @@ class OpenAIClient:
 
     def structured(self, system: str, prompt: str, tool_name: str, description: str, schema: dict,
                    parse: Callable[[dict], T], web_search: bool = False,
-                   images: list[bytes] | None = None) -> tuple[T, Completion]:
+                   images: list[bytes | str] | None = None) -> tuple[T, Completion]:
         """Formularz jako odpowiedź w schemacie JSON (Responses API). Błędny formularz wraca do GPT z opisem
         błędu, najwyżej MAX_FORM_ATTEMPTS razy, tak jak u Claude. Z web_search GPT sprawdza fakty w sieci,
         a z images ogląda obrazy JPEG (np. gotowe grafiki i klatki rolki) w podanej kolejności."""
@@ -103,9 +110,7 @@ class OpenAIClient:
             extra["tools"] = [{"type": "web_search"}]
         content: str | list[dict] = prompt
         if images:
-            content = [{"type": "input_text", "text": prompt}, *(
-                {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"}
-                for image in images)]
+            content = [{"type": "input_text", "text": prompt}, *map(_picture, images)]
         messages = [{"role": "user", "content": content}]
         input_tokens = output_tokens = searches = cached = 0
         raw = []
@@ -133,16 +138,16 @@ class OpenAIClient:
         raise StructuredError(f"GPT nie wypełnił poprawnie formularza: {problem}", completion)
 
     def image(self, prompt: str, size: str, quality: str = "medium",
-              references: list[bytes] | None = None) -> tuple[bytes, Completion]:
-        """Jeden obraz PNG z Image API i zużycie tokenów (koszt liczony z cennika). Z wzorcami stylu marki
-        obraz powstaje przez /images/edits: wzorce są wskazówką stylu, nie kadrem do przerobienia."""
+              references: References = NO_REFERENCES) -> tuple[bytes, Completion]:
+        """Jeden obraz PNG z Image API i zużycie tokenów (koszt liczony z cennika). Ze zdjęciami
+        do zachowania albo wzorcami stylu obraz powstaje przez /images/edits, a polecenie nazywa rolę każdego z nich."""
         payload = {"model": IMAGE_MODEL, "prompt": prompt, "size": size, "quality": quality}
         headers = {"Authorization": f"Bearer {self._key}"}
         try:
-            if references:
-                payload["prompt"] = STYLE_HINT + prompt
+            if references.images:
+                payload["prompt"] = references.hint() + prompt
                 files = [("image[]", (f"wzorzec-{index}.jpg", content, "image/jpeg"))
-                         for index, content in enumerate(references, 1)]
+                         for index, content in enumerate(references.images, 1)]
                 response = self._http.post(IMAGE_EDITS_API, data={**payload, "n": "1"}, files=files,
                                            timeout=httpx.Timeout(300.0), headers=headers)
             else:
@@ -151,7 +156,7 @@ class OpenAIClient:
         except httpx.HTTPError as error:
             raise OpenAIError("Brak połączenia z OpenAI. Sprawdź internet.") from error
         if not response.is_success:
-            raise OpenAIError(_explain(response), f"model: {IMAGE_MODEL}\nrozmiar: {size}\nwzorce: {len(references or [])}\n"
+            raise OpenAIError(_explain(response), f"model: {IMAGE_MODEL}\nrozmiar: {size}\nwzorce: {len(references.images)}\n"
                                                   f"status: {response.status_code}\nodpowiedź API: {response.text[:4000]}")
         body = response.json()
         try:

@@ -49,6 +49,35 @@ class BrandDraft(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now)
 
 
+class BrandGuide(SQLModel, table=True):
+    """Materiały nowej marki (brand guide, logo, fonty): wgrane pliki, to, co z nich odczytaliśmy, i wybór użytkownika."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    status: str = "working"  # working | new | ready | failed | created | discarded
+    stage: str = "check"  # check: darmowe sprawdzenie plików, read: płatny odczyt
+    error: str = ""
+    files: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    notes: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    findings: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    choice: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    usage: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # przechodzi na markę
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
+class LogoProject(SQLModel, table=True):
+    """Kreator logo marki albo szkicu marki: propozycje znaków (SVG w rolach z logo_art) i stan pracy Grafika."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    brand_id: str | None = Field(default=None, foreign_key="brand.id", unique=True)
+    draft_id: str | None = Field(default=None, foreign_key="branddraft.id", unique=True)
+    status: str = "ready"  # working | ready
+    error: str = ""
+    marks: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    usage: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # tylko szkic; przechodzi na markę
+    updated_at: datetime = Field(default_factory=now)
+
+
 class TeamMember(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("brand_id", "agent_key"),)
 
@@ -70,10 +99,13 @@ class TeamMember(SQLModel, table=True):
 class MemoryEntry(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     brand_id: str = Field(foreign_key="brand.id", index=True)
-    kind: str
+    kind: str  # rule | example | insight (wniosek z wyników) | way (jak marka opowiada) | liked, disliked (wzorce tekstów)
     text: str
+    reason: str = ""  # wzorzec tekstu: dlaczego właściciel go lubi albo nie
     source: str
-    status: str = "active"
+    status: str = "active"  # active | off | proposed (wniosek czeka na decyzję) | rejected
+    evidence: int | None = None  # na ilu publikacjach stoi wniosek z wyników
+    replaces: int | None = None  # wniosek, który ten nowszy zastąpi po zatwierdzeniu
     created_at: datetime = Field(default_factory=now)
 
 
@@ -112,6 +144,8 @@ class Channel(SQLModel, table=True):
     video_count: int = 0
     synced_at: datetime | None = None
     error: str = ""
+    zernio_id: str = ""  # konto w Zernio, przez które Studio publikuje; puste: publikujesz sam
+    zernio_name: str = ""
     created_at: datetime = Field(default_factory=now)
 
 
@@ -391,8 +425,11 @@ class ProductionItem(SQLModel, table=True):
     content: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     review: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     feedback: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    direction: dict = Field(default_factory=dict, sa_column=Column(JSON))  # pomysł na materiał i jego forma
     alternative: dict = Field(default_factory=dict, sa_column=Column(JSON))  # druga propozycja: content i review
     segment_id: int | None = Field(default=None, foreign_key="audiencesegment.id")  # dla kogo jest materiał
+    subjects: list = Field(default_factory=list, sa_column=Column(JSON))  # zdjęcia do zachowania (id materiałów)
+    recordings: dict = Field(default_factory=dict, sa_column=Column(JSON))  # własne nagrania w scenach rolki (services/recordings.py)
     edited: bool = False
     auto_approved: bool = False
     created_at: datetime = Field(default_factory=now)
@@ -469,7 +506,15 @@ class Publication(SQLModel, table=True):
     reminded: bool = False
     post_url: str = ""
     published_at: datetime | None = None
-    metrics: dict = Field(default_factory=dict, sa_column=Column(JSON))  # wpisane ręcznie, gdy serwis ich nie daje
+    metrics: dict = Field(default_factory=dict, sa_column=Column(JSON))  # z Zernio albo wpisane ręcznie
+    # Wysyłka przez Zernio: "" (publikujesz sam) | sending | waiting (czeka u Zernio) | draft (szkic w TikToku) | failed
+    delivery: str = ""
+    delivery_error: str = ""
+    delivery_options: dict = Field(default_factory=dict, sa_column=Column(JSON))  # zgoda: termin, widoczność, oznaczenia
+    sent_at: datetime | None = None
+    remote_key: str = ""  # znacznik wysyłki: po nim ponowienie rozpoznaje post, który już powstał
+    remote_id: str = ""  # post w Zernio
+    metrics_at: datetime | None = None
     created_at: datetime = Field(default_factory=now)
 
 

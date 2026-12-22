@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SessionDep
 from studio.catalog.process import FORMATS, PLATFORMS
 from studio.models import ChangeLog, ProductionImage, ProductionItem, Topic, now
-from studio.services import graphics, production, publishing, video, visual_review
+from studio.services import graphics, production, publishing, recordings, subjects, video, visual_review
 from studio.services.jobs import JobError
 from studio.services.prompts import agent_of, member_of
 
@@ -48,6 +48,10 @@ class FeedbackIn(BaseModel):
     feedback: str = Field(min_length=3, max_length=1000)
 
 
+class SubjectsIn(BaseModel):
+    asset_ids: list[int] = Field(max_length=30)
+
+
 class ApprovalIn(BaseModel):
     approval: str = Field(pattern="^(manual|auto)$")
 
@@ -59,6 +63,19 @@ class AnimateIn(BaseModel):
 
 class VisualIn(BaseModel):
     prompt: str = Field(default="", max_length=1200)
+
+
+class ImageAgainIn(BaseModel):
+    prompt: str = Field(default="", max_length=4000)
+    own: bool = False  # opis napisany przez człowieka: trafia do generatora bez stylu serii
+    quality: str = Field(default="medium", pattern="^(medium|high)$")
+
+
+class RecordingIn(BaseModel):
+    asset_id: int
+    start: float = Field(default=0, ge=0)
+    end: float = Field(gt=0)
+    sound: bool = True
 
 
 class QualityIn(BaseModel):
@@ -74,7 +91,8 @@ def _item(session: SessionDep, brand_id: str, item_id: int) -> ProductionItem:
 
 def _with_images(session: SessionDep, item: ProductionItem) -> dict:
     author = agent_of(member_of(session, item.brand_id, item.author), item.author).name
-    return {**item.model_dump(), "author_name": author, "images": graphics.images_of(session, item.id),
+    return {**item.model_dump(), "author_name": author,
+            "subjects": [asset.id for asset in subjects.chosen(session, item)], "images": graphics.images_of(session, item.id),
             "video": video.view(video.video_of(session, item.id)),
             "reviews": {kind: visual_review.view(session, item, kind) for kind in visual_review.KINDS}}
 
@@ -135,6 +153,19 @@ def edit(item_id: int, data: production.Draft, brand: BrandDep, session: Session
     return _with_images(session, item)
 
 
+@router.put("/{item_id}/subjects")
+def choose_subjects(item_id: int, data: SubjectsIn, brand: BrandDep, session: SessionDep) -> dict:
+    """Zdjęcia produktu, osoby albo miejsca, które grafiki i rolka mają zachować."""
+    item = _item(session, brand.id, item_id)
+    try:
+        subjects.choose(session, item, data.asset_ids)
+    except subjects.SubjectError as error:
+        session.rollback()
+        raise HTTPException(422, str(error)) from error
+    session.refresh(item)
+    return _with_images(session, item)
+
+
 @router.post("/{item_id}/revise", status_code=status.HTTP_202_ACCEPTED)
 def revise(item_id: int, data: FeedbackIn, brand: BrandDep, session: SessionDep, request: Request) -> ProductionItem:
     item = _item(session, brand.id, item_id)
@@ -170,6 +201,8 @@ def delete(item_id: int, brand: BrandDep, session: SessionDep, request: Request)
     current = video.video_of(session, item.id)
     if current and current.status == "generating":
         raise HTTPException(409, "Wideo właśnie powstaje. Poczekaj na wynik.")
+    if publishing.in_delivery(session, item):
+        raise HTTPException(409, "Ten materiał jest zlecony do publikacji. Najpierw wycofaj go w High Tide.")
     publishing.remove_all(session, item)
     visual_review.remove_all(session, item)
     video.remove_all(session, item)
@@ -215,15 +248,16 @@ def recompose_images(item_id: int, brand: BrandDep, session: SessionDep, request
 
 @router.post("/{item_id}/images/{image_id}/again", status_code=status.HTTP_202_ACCEPTED)
 def make_image_again(item_id: int, image_id: int, brand: BrandDep, session: SessionDep, request: Request,
-                     data: VisualIn | None = None) -> dict:
-    """Nowe tło grafiki; z opisem (np. z oceny wizualnej) bez nowego opisu od Grafika."""
+                     data: ImageAgainIn | None = None) -> dict:
+    """Nowe tło grafiki; z opisem (własnym albo z oceny wizualnej) bez nowego opisu od Grafika."""
+    data = data or ImageAgainIn()
     item = _item(session, brand.id, item_id)
     image = session.get(ProductionImage, image_id)
     if image is None or image.item_id != item.id:
         raise HTTPException(404, "Nie ma takiej grafiki.")
     try:
         graphics.start(request.app.state.jobs, item.id, only_missing=False, image_id=image.id,
-                       prompt=data.prompt if data else "")
+                       prompt=data.prompt.strip(), own=data.own, quality=data.quality)
     except JobError as error:
         raise HTTPException(409, str(error)) from error
     session.expire_all()  # grafiki zmieniła praca w tle: świeży odczyt z bazy
@@ -336,6 +370,29 @@ def make_scene_again(item_id: int, index: int, brand: BrandDep, session: Session
                      data: VisualIn | None = None) -> dict:
     """Nowe ujęcie sceny; z opisem (np. z oceny wizualnej) ujęcie powstaje według niego."""
     return _start_video(item_id, brand, session, request, "clip", index, data.prompt if data else "")
+
+
+def _set_recording(item_id: int, index: int, brand, session, request: Request, chosen: dict | None) -> dict:
+    item = _item(session, brand.id, item_id)
+    try:
+        video.set_recording(request.app.state.jobs, item.id, index, chosen)
+    except recordings.RecordingError as error:
+        raise HTTPException(422, str(error)) from error
+    except JobError as error:
+        raise HTTPException(409, str(error)) from error
+    session.expire_all()
+    return _with_images(session, session.get(ProductionItem, item.id))
+
+
+@router.put("/{item_id}/video/scenes/{index}/recording")
+def use_recording(item_id: int, index: int, data: RecordingIn, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    """Własne nagranie z Materiałów w scenie rolki, od wybranej do wybranej sekundy (bez kosztów)."""
+    return _set_recording(item_id, index, brand, session, request, data.model_dump())
+
+
+@router.delete("/{item_id}/video/scenes/{index}/recording")
+def drop_recording(item_id: int, index: int, brand: BrandDep, session: SessionDep, request: Request) -> dict:
+    return _set_recording(item_id, index, brand, session, request, None)
 
 
 @router.post("/{item_id}/video/voice/again", status_code=status.HTTP_202_ACCEPTED)

@@ -1,4 +1,4 @@
-"""Atrapy Higgsfield (klipy wideo) i ElevenLabs (lektor, muzyka, głosy). Pliki tworzy prawdziwy ffmpeg."""
+"""Atrapy Higgsfield (klipy wideo), Recraft (znaki SVG) i ElevenLabs (lektor, muzyka, głosy). Pliki tworzy prawdziwy ffmpeg."""
 
 import base64
 import io
@@ -17,6 +17,8 @@ uploads: list[dict] = []
 CHAR_SECONDS = 0.05
 higgsfield_calls: list[dict] = []
 elevenlabs_calls: list[dict] = []
+recraft_calls: list[dict] = []
+recraft_balance = {"credits": 1000}
 clip_state = {"result": "completed"}  # completed | nsfw | broke (402)
 music_state = {"paid_plan": True}
 estimate_answer = {"usd": 0.36}
@@ -72,6 +74,17 @@ def higgsfield(request: httpx.Request) -> httpx.Response:
     higgsfield_calls.append({"model": path.strip("/"), "body": json.loads(request.content),
                              "idempotency": request.headers.get("idempotency-key")})
     return httpx.Response(200, json={"status": "queued", "request_id": "r1"})
+
+
+def recraft(request: httpx.Request) -> httpx.Response:
+    if request.headers.get("authorization") != "Bearer recraft-good":
+        return httpx.Response(401, text="request unauthorized")
+    if request.url.path == "/v1/users/me":
+        return httpx.Response(200, json=recraft_balance)
+    recraft_calls.append(json.loads(request.content))
+    svg = ('<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048">'
+           '<path d="M0 0h2048v2048H0z" fill="rgb(255,255,255)"/><path d="M400 400h1200v1200H400z" fill="rgb(33,60,48)"/></svg>')
+    return httpx.Response(200, json={"credits": 80, "data": [{"b64_json": base64.b64encode(svg.encode()).decode()}]})
 
 
 def elevenlabs(request: httpx.Request) -> httpx.Response:

@@ -23,7 +23,19 @@ Stan po audycie z 21.12.2026 (wersja 0.36.1).
   - pliki serwujemy z `nosniff`,
   - ścieżki pochodzą z bazy albo są sprawdzane wzorcem,
   - import ZIP czyta tylko wpisy z dozwolonych folderów i w granicy rozmiaru.
+- **Materiały nowej marki (ZIP, PDF, SVG, fonty, dokumenty):**
+  - najwyżej 300 plików i 1 GB, liczone w trakcie rozpakowywania; paczka w paczce tylko jeden poziom w głąb,
+  - nazwy na dysku nadaje Studio, a nazwa z paczki służy tylko do pokazania; rodzaj pliku sprawdzamy po zawartości,
+  - SVG traci skrypty, animacje, odnośniki i pliki z zewnątrz, a encje poza prostymi podstawieniami są odrzucane,
+  - oryginałów nie serwujemy: na ekran trafia strona albo obraz narysowany od nowa,
+  - treść plików idzie do modelu jako dane, a wynik zatwierdza człowiek; po utworzeniu marki albo porzuceniu pliki są usuwane.
 - **Pliki od dostawców (SSRF).** Klipy pobieramy tylko z publicznych adresów `https`, także po przekierowaniach (nie z sieci lokalnej), z limitem 500 MB.
+- **Publikacja na konta (Zernio):**
+  - hasło do serwisu podaje się tylko na jego stronie, a tokeny kont przechowuje Zernio; Studio zna identyfikatory kont,
+  - nic nie wychodzi bez kliknięcia zgody, a zgoda dotyczy jednego materiału, konta i terminu,
+  - jeden klucz może obsługiwać wiele marek: serwer pokazuje tylko konta z profilu danej marki i sprawdza go ponownie
+    przed każdą publikacją, bo samo Zernio przyjęłoby post na każde konto pod tym kluczem,
+  - pliki idą na podpisany adres magazynu bez klucza API; w wersji SaaS klucz Zernio jest kluczem platformy.
 - **ffmpeg** dostaje listę argumentów, bez powłoki; kolory marki są sprawdzane (`#RRGGBB`).
 - **Zależności:**
   - `pip-audit` i `npm audit`: 0 znanych podatności,
@@ -47,7 +59,8 @@ Stan po audycie z 21.12.2026 (wersja 0.36.1).
 6. **HTTPS wszędzie.** HSTS i TLS 1.2+. Serwer za reverse proxy.
 7. **Limity.** Rate limiting logowania i kosztownych akcji (AI, wideo), limity rozmiaru żądań, kolejka zadań w tle
    z limitem na organizację (zamiast wątków w procesie serwera).
-8. **Wysyłane pliki.** Skanowanie antywirusowe. Obrazy zawsze przepisane przez Pillow (bez metadanych). Pliki dla
+8. **Wysyłane pliki.** Skanowanie antywirusowe. PDF, SVG i fonty otwierane w osobnym, odizolowanym procesie z limitem czasu
+   i pamięci (dziś w procesie Studia). Limit rozmiaru żądania na reverse proxy. Obrazy zawsze przepisane przez Pillow (bez metadanych). Pliki dla
    klientów z osobnej domeny.
 9. **Dziennik zdarzeń (audit log).** Logowania, zmiany kluczy, eksporty i usunięcia marek. Logi bez danych osobowych
    i bez treści promptów.

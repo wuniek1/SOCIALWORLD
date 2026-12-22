@@ -7,6 +7,7 @@ import { useLoad } from "../useLoad";
 import type { Channel, ChannelTrend, VideoRow } from "../types";
 import { AccountAvatar } from "./AccountAvatar";
 import { Bar, Sparkline } from "./charts";
+import { AccountConnection } from "./AccountConnection";
 import { Badge, Button, ConfirmButton, Drawer, ErrorNotice, Hint, Loading } from "./ui";
 
 const STANDOUT = 3;
@@ -19,13 +20,14 @@ type Props = {
   channel: Channel;
   trend?: ChannelTrend;
   canSync: boolean;
+  canPublish?: boolean;
   onRefreshed: () => Promise<void>;
   onRemoved: () => void;
   onClose: () => void;
 };
 
 /** Szczegóły jednego konta: liczby, przebieg i ostatnie materiały. */
-export function AccountDrawer({ brandId, channel, trend, canSync, onRefreshed, onRemoved, onClose }: Props) {
+export function AccountDrawer({ brandId, channel, trend, canSync, canPublish = false, onRefreshed, onRemoved, onClose }: Props) {
   const { platforms, platform_data } = useCatalog();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,12 +59,15 @@ export function AccountDrawer({ brandId, channel, trend, canSync, onRefreshed, o
             </Button>
           )}
           {canSync && refreshCost([channel]) > 0 && <Hint><p>{APIFY_COST_HINT}</p></Hint>}
-          <ConfirmButton label="Usuń konto" question="Usunąć konto i jego historię?" disabled={busy}
+          <ConfirmButton label="Usuń konto" question="Usunąć konto i jego historię?" disabled={busy || Boolean(channel.zernio_id)}
             onConfirm={() => run(async () => { await api.removeChannels(brandId, [channel.id]); onRemoved(); })} />
         </>
       }>
       {channel.error && <ErrorNotice message={channel.error} />}
       {error && <ErrorNotice message={error} />}
+      {channel.role === "own" && channel.platform !== OTHER.key && (
+        <AccountConnection brandId={brandId} channel={channel} canPublish={canPublish} onChanged={onRefreshed} />
+      )}
       {channel.synced_at ? (
         <>
           <dl className="stats">

@@ -1,4 +1,4 @@
-# DËNËGA 0.40.0
+# DËNËGA 0.51.0
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,130 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.40.0
+## Co działa w 0.51.0
+
+- **Marka z brand guide'u.** W „Przenoszę markę” wgrasz paczkę ZIP albo kilka plików naraz: PDF, obrazy, SVG, fonty i dokumenty.
+  Studio sprawdza je bez kosztów i podaje cenę odczytu. Po Twojej zgodzie Claude wypisuje nazwę, opis, głos, zakazy, kolory,
+  fonty i wersje logo, także wycięte ze stron PDF.
+- **Każda rzecz ma źródło.** Klikasz plik i stronę, żeby zobaczyć, skąd pochodzi. Studio sprawdza cytaty i kody kolorów w pliku:
+  niepotwierdzone czekają na Twoją decyzję, sprzeczne pokazuje obok siebie, a czego nie ma w materiałach, zostaje puste.
+- Przy pierwszym uruchomieniu `START.cmd` doinstaluje bibliotekę do PDF (pypdfium2), więc potrzebny jest internet.
+
+## Co działało w 0.50.0
+
+- **Własne nagranie w rolce.** Do każdej sceny możesz wstawić film z Materiałów, od wybranej do wybranej sekundy, z oryginalnym
+  dźwiękiem albo pod lektorem. Wybrane przed zleceniem oszczędza klip AI, a w gotowej rolce nic nie kosztuje. Napisy powstają
+  tylko ze słów lektora.
+
+## Co działało w 0.49.0
+
+- **Mniej „obrazu z AI”.** Wykończenie wynika z tego, co pokazujemy: rozmowa i praca wyglądają jak nagrane na miejscu, a filmowy
+  obraz zostaje dla tematów, które go potrzebują. Ludzie są czymś zajęci, zamiast pozować.
+- **Ocena wizualna** wyłapuje obrazy zbyt idealne i proponuje zwyczajniejszą wersję tej samej sceny.
+- **Materiał o faktach** zaczyna się od czegoś znanego, dzieli role między sceny i podaje liczby tylko ze źródłem. Studio nie
+  wymyśla ekspertów: pokazuje ich wyłącznie z nagrań marki.
+
+## Co działało w 0.48.0
+
+- Wersja testowa: łączenie kont i publikacja przez Zernio (0.41.0), kreator logo (0.42.0) i nowe prompty z pętlą nauki
+  (0.43.0–0.47.0) działają razem. Wyniki pobrane z Zernio trafiają też do pętli nauki.
+
+## Co działało w 0.47.0
+
+- **Prosty pomysł może wygrać.** Załoga ocenia pomysły po kolei: czy są jasne, prawdziwe i przydatne. Dopiero wśród takich
+  wybiera ten, który nie powtarza ostatnich materiałów. Zmyślony albo niejasny odpada, choćby był oryginalny.
+- **Naturalny język.** Autor pisze tak, jak człowiek z tej firmy powiedziałby to na głos. Strażnik marki wskazuje zdania,
+  które brzmią jak hasło albo automat, i nie wygładza tych osobistych.
+- **Wzorce tekstów.** W Pamięci marki dodajesz prawdziwe teksty z oceną „tak” albo „nie” i powodem. Załoga uczy się z nich sposobu
+  mówienia, bez przepisywania zdań. Uczą też opisy, które sam poprawisz i zatwierdzisz.
+
+## Co działało w 0.46.1
+
+- **Opis obrazu.** Pod każdą grafiką widać opis, z którego powstała. Możesz go poprawić albo wkleić własny: Studio go nie
+  przepisuje, dodaje tylko kadrowanie, zasady (bez napisów, naturalni ludzie) i rolę dołączonych zdjęć.
+- Przy takim obrazie wybierasz jakość: średnią albo wysoką.
+
+## Co działało w 0.46.0
+
+- **Zdjęcia do zachowania.** W projekcie wybierasz do 4 zdjęć z Materiałów: produkt, osobę albo miejsce, które mają wyglądać
+  jak naprawdę. To co innego niż wzorce stylu z Brandingu. Może to być sam trudny detal, a resztę zbuduje opis.
+- **Jedna sesja zamiast przypadkowych kadrów.** Przy takich zdjęciach kolejne grafiki i kadry rolki powstają w tym samym
+  miejscu i świetle, a ocena wizualna porównuje wynik ze zdjęciami.
+- Rolka ze zdjęciami do zachowania wymaga podłączonego OpenAI, bo to ono rysuje pierwszy kadr.
+
+## Co działało w 0.45.0
+
+- **Najpierw pomysł, potem prompt.** Do każdego materiału powstaje kilka pomysłów o różnej budowie. Studio odrzuca te, które po
+  wymianie rekwizytów podpisałaby inna marka, i te, które powtarzają budowę ostatnich materiałów. Wybrany pomysł decyduje
+  o formie tekstu, obrazu i ruchu. Widać go w projekcie w „Pomysł”.
+- **Każda marka opowiada po swojemu.** Przy pierwszym materiale Załoga znajduje sposób opowiadania, który wynika z jej pracy.
+  Zobaczysz go w Pamięci marki, w „Jak opowiadamy”, i możesz go wyłączyć.
+- Polecenia dla autora, Grafika i Reżysera nie narzucają już haka, kroków, puenty ani zbliżeń przedmiotów. Kontrola nie
+  poprawia nietypowej formy w stronę zwykłego posta.
+- **Rolka bez słów:** gdy pomysł obywa się bez lektora, powstaje sam obraz z muzyką.
+
+## Co działało w 0.44.0
+
+- **Wyniki uczą kolejną falę.** Raz w tygodniu Analityk wyników sam proponuje, co powtórzyć, a czego unikać. Działa, gdy włączony
+  jest cotygodniowy przegląd tematów, a przerwę w pracy Studia nadrabia po starcie. Nie rusza, gdy nie ma nowych wyników.
+- **Ty decydujesz.** Propozycje czekają w Przypływie i High Tide. Do pamięci marki trafiają dopiero zatwierdzone, a nowy
+  wniosek może zastąpić nieaktualny. Odrzucone nie wracają.
+- **Mała próba to nie reguła.** Wniosek z mniej niż 3 publikacji ma znak „Do sprawdzenia” i tak widzą go agenci. Publikacje
+  młodsze niż 3 dni i bez punktu odniesienia niczego nie potwierdzają.
+- **Prawdziwe wyniki trafiają do przeglądu tematów i do kierunku materiału,** czyli do tekstu, obrazu i ruchu. Przegląd tematów
+  dostaje też luki konkurencji z ostatniego raportu.
+- Przypływ przypomina o publikacjach bez wyników.
+
+## Co działało w 0.43.0
+
+- **Kierunek materiału:** zanim powstanie szkic, Studio ustala dla kogo on jest, w jakiej chwili trafia do odbiorcy, co ma
+  on poczuć i jak ma wyglądać ten jeden materiał. Ten sam kierunek dostają autor, Strażnik marki, Grafik i Reżyser wideo.
+  Uczy się na Twoich uwagach i hakach przyjętych bez poprawek, a wyglądu ostatnich materiałów nie powtarza.
+- **Kontrola promptów przed płatnym generowaniem:** słabe opisy obrazów i ujęć są pisane od nowa, zanim za nie zapłacisz.
+- **Opis marki pomaga ją zrozumieć, a nie narzuca wzoru.** Zawsze obowiązują prawda, zakazy, zasady z pamięci marki, jej nazwa
+  i logo. Zalecenia głosu, styl obrazów i kolory to punkt wyjścia.
+- **Cała Załoga ma wpływ na wynik:** wskazówki i własne skille Dyrektora kreatywnego, Fotografa, Storyboard Artist
+  i pozostałych doradców trafiają do tego, kto wykonuje zadanie. Wcześniej nie działały.
+- **Standardy promptów według zadania:** strategia i nazwy, teksty, analiza, ocena, obraz i wideo. Każdy agent dostaje
+  standard swojej pracy, także własny agent marki. Są w `backend/studio/catalog/standards.py`.
+- **Nazwy w First Wave** przechodzą przez sześć kryteriów, a przy każdej widać też jej słabą stronę. Załoga dostaje opis
+  właściciela: wyróżnik, odbiorców i charakter marki.
+- **Grafiki:** jeden styl na całą serię. Nowe tło pojedynczego slajdu pasuje do pozostałych.
+- **Wideo:** osobny opis wyglądu kadru i osobny opis ruchu dla Kling. Postacie są opisane tak samo w każdej scenie, a muzyka
+  ma tempo, tonację i przebieg.
+- **Autor szkicu** zna źródła tematu i ich weryfikację, a bez wybranego segmentu pisze do jednego z głównych odbiorców marki.
+- Oceny mają opisaną skalę: od 85 do publikacji, 70–84 drobne poprawki, poniżej 70 wymaga pracy.
+
+## Co działało w 0.42.0
+
+- **Kreator logo** w First Wave (krok przed Załogą) i w Brandingu istniejących marek. Najmocniejszy Claude zaczyna od jednej
+  prawdy o marce i projektuje różne rodzaje: logotyp z przerobioną literą, monogram, emblemat i symbol. Znak ma grubość liter
+  nazwy. Po podłączeniu OpenAI część logo maluje ChatGPT w wysokiej jakości, a Studio zamienia obraz na wektor z ostrymi rogami.
+- Juror ocenia każde logo: związek z marką, oryginalność, dojrzałość, wykonanie i czytelność na awatarze. Od razu
+  widać najwyżej cztery najlepsze, a słabsze czekają w zwiniętej liście, każde z oceną i powodem. W logotypie sprawdź
+  pisownię nazwy przed zapisem.
+- Opisujesz poprawkę własnymi słowami i widzisz logo na jasnym i ciemnym tle, na awatarze i grafice. Cena jest przy każdym
+  przycisku.
+- **Recraft** w Integracjach jest nieobowiązkowy. Z jego kluczem wybierasz styl, Claude pisze brief (charakter, problemy
+  odbiorców, konkretny motyw), a Recraft rysuje cztery znaki. Oceniasz je sam, ok. 0,60 USD za rundę. Bez środków na saldzie
+  Recraft runda nie startuje i nic nie kosztuje.
+- Nowa runda jest na górze listy, a wcześniejsze propozycje są zwinięte pod nią.
+- Wybrane logo zapisuje trzy wersje: PNG z przezroczystym tłem i SVG do druku. Studio nie sprawdza podobieństwa do cudzych znaków.
+- Logo widać przy nazwie marki w menu, na ekranie powitania, w przycisku powrotu i w Sterze. Poziome logo wgrane z pliku
+  zastępuje nazwę. Bez logo zostaje kropka w kolorze marki.
+
+## Co działało w 0.41.0
+
+- **Łączenie własnych kont** (Moje konta → konto → „Połącz konto”): Instagram, TikTok, YouTube, Facebook i LinkedIn.
+  Logujesz się na stronie serwisu, a Studio nie widzi hasła. Potrzebny jest klucz Zernio w Integracjach.
+- **Publikacja z High Tide:** podgląd materiału, opisu i konta, wybór „od razu” albo „w terminie”, oznaczenie treści AI
+  i ustawienia wymagane przez serwis. Bez Twojego kliknięcia nic nie wychodzi, a zlecenie można wycofać przed terminem.
+- Ponowienie po błędzie albo zerwanym połączeniu najpierw sprawdza, czy post już powstał, więc nie publikuje go dwa razy.
+- Grafiki oznaczone jako AI trafiają na TikToka jako szkic: TikTok pozwala je opublikować tylko w swojej aplikacji.
+- Adres posta i wyniki z Zernio wracają same do High Tide. Publikacja z pakietu (ZIP) działa jak dotąd.
+- Sprawdzone na atrapie Zernio, jeszcze nie na prawdziwym kluczu i kontach.
+
+## Co działało w 0.40.0
 
 - **First Wave: nowa marka z pomocą DËNËGA.** „Dodaj markę” ma trzy drogi: tworzysz z nami, wpisujesz własną albo przenosisz.
   Opisujesz pomysł, a Strateg sprawdza rynek i proponuje trzy kierunki (opis, głos, kolory, fonty, układ grafik) oraz nazwy.

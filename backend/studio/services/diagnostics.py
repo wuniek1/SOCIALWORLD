@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Druga linia obrony: gdyby odpowiedź dostawcy albo błąd zawierały klucz, w logu zostaje tylko jego koniec.
-SECRET = re.compile(r"(sk-ant-[\w-]{6,}|sk-[\w-]{16,}|AIza[\w-]{20,}|apify_api_\w{10,}|Bearer\s+[\w.\-]{12,}"
+SECRET = re.compile(r"(sk-ant-[\w-]{6,}|sk-[\w-]{16,}|sk_\w{16,}|AIza[\w-]{20,}|apify_api_\w{10,}|Bearer\s+[\w.\-]{12,}"
                     r"|(?:sig|signature|x-amz-signature|x-amz-credential)=[^&\s\"']+"
                     r"|(?:api[_-]?key|token|secret|password)[\"']?\s*[:=]\s*[\"']?[\w.\-:]{8,})", re.IGNORECASE)
 

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+LOCAL_URL = "http://127.0.0.1:8765"
 
 
 @dataclass(frozen=True)
@@ -12,6 +13,7 @@ class Settings:
     data_dir: Path
     frontend_dir: Path
     allowed_hosts: tuple[str, ...] = LOCAL_HOSTS
+    public_url: str = LOCAL_URL  # adres Studia w przeglądarce: tu wraca się z logowania w serwisie
     scheduler: bool = True
 
     @property
@@ -28,4 +30,5 @@ def load_settings() -> Settings:
     data_dir = Path(os.environ.get("STUDIO_DATA_DIR", root / "data"))
     frontend_dir = Path(os.environ.get("STUDIO_FRONTEND_DIR", root / "frontend" / "dist"))
     data_dir.mkdir(parents=True, exist_ok=True)
-    return Settings(data_dir=data_dir, frontend_dir=frontend_dir)
+    return Settings(data_dir=data_dir, frontend_dir=frontend_dir,
+                    public_url=os.environ.get("STUDIO_PUBLIC_URL", LOCAL_URL).rstrip("/"))

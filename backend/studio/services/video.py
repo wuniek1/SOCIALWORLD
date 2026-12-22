@@ -13,18 +13,24 @@ from pydantic import Field, field_validator
 from sqlmodel import Session, col, select
 
 from studio.catalog.design import uppercase
+from studio.catalog.prompt_examples import MOTION, PICTURE
 from studio.models import Brand, ProductionItem, ProductionVideo, now
 from studio.services import (
     branding,
     costs,
     diagnostics,
+    direction,
     graphics,
     llm,
     media,
     montage,
     notifications,
     production,
+    prompt_check,
+    recordings,
+    subjects,
     usage,
+    visual_prompts,
 )
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.credentials import connected_secret
@@ -38,15 +44,19 @@ VIDEO_FORMATS = {"short_video", "long_video"}
 # Z podłączonym OpenAI każda scena dostaje najpierw kadr w stylu marki (wzorce z Brandingu), który Kling ożywia:
 # ujęcia wyglądają spójnie i jak marka, a nie jak przypadkowe klipy z opisu.
 FRAME_TOKENS = {"input": 1200, "output": 1600}  # do wyceny kadru: wzorce stylu na wejściu, obraz 1024×1536
+SUBJECT_TOKENS = 1600  # do wyceny: jedno zdjęcie do zachowania na wejściu
 MIN_SCENE, MAX_CLIP = 1.5, 15
+SILENT_SCENE = 4.0  # długość sceny w rolce bez lektora
 SPEECH_CHARS_PER_SECOND = 14  # tempo lektora ElevenLabs po polsku: do wyceny, zanim powstanie nagranie
 END_PAUSE = 0.6
+CAPTION_SPACE = "the top quarter and the middle of the lower half stay free of key details"
 NO_MUSIC_PLAN = ("Rolka bez muzyki: muzyka przez API ElevenLabs wymaga płatnego planu. Po zmianie planu kliknij "
                  "„Dodaj muzykę”.")
 
 
 class Shot(Tolerant):
     visual: str = Field(max_length=1200)
+    motion: str = Field(default="", max_length=500)
     material_id: int | None = None
 
     @field_validator("material_id", mode="before")
@@ -56,6 +66,7 @@ class Shot(Tolerant):
 
 
 class VideoPlanForm(Tolerant):
+    style: str = Field(min_length=20, max_length=600)
     shots: list[Shot] = Field(min_length=1, max_length=20)
     music: str = Field(default="", max_length=600)
 
@@ -88,8 +99,8 @@ def folder(data_dir: Path, item: ProductionItem) -> Path:
 def view(video: ProductionVideo | None) -> dict | None:
     if video is None:
         return None
-    scenes = [{**{key: scene.get(key) for key in ("index", "voice", "visual", "source", "material_id", "duration",
-                                                    "status", "error")}, "frame": bool(scene.get("frame_file"))}
+    scenes = [{**{key: scene.get(key) for key in ("index", "voice", "visual", "source", "recording", "status", "error")},
+               "duration": recordings.length(scene), "frame": bool(scene.get("frame_file"))}
               for scene in video.plan.get("scenes", [])]
     return {"id": video.id, "status": video.status, "stage": video.stage, "error": video.error, "scenes": scenes,
             "duration": video.duration, "ready": bool(video.video_file), "updated_at": video.updated_at,
@@ -110,6 +121,8 @@ def start(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         costs.ensure_budget(session, item.brand_id)
         video = video or ProductionVideo(item_id=item_id)
         _reset(video, reset, scene, visual)
+        if reset == "clip":
+            recordings.forget(session, item, scene)  # klip AI zamiast własnego nagrania
         video.status, video.error, video.updated_at = "generating", "", now()
         session.add(video)
         session.commit()
@@ -127,6 +140,8 @@ def _require(session: Session, box, item: ProductionItem) -> None:
     for provider, name in (("elevenlabs", "ElevenLabs (lektor i muzyka)"), ("higgsfield", "Higgsfield (klipy AI)")):
         if not problem and connected_secret(session, box, provider) is None:
             problem = f"Podłącz {name} w Integracjach, żeby przygotować wideo."
+    if not problem and subjects.chosen(session, item) and connected_secret(session, box, "openai") is None:
+        problem = "Podłącz OpenAI w Integracjach: bez niego rolka nie zachowa produktu ani osoby ze zdjęć."
     if problem:
         raise JobError(problem)
     video = video_of(session, item.id)
@@ -147,8 +162,8 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         _reset(video, reset, scene)
         planned = bool(video.plan.get("scenes"))
         scenes = video.plan.get("scenes") or [
-            {"index": index, "voice": str(part.get("voice", "")).strip(), "source": "ai", "clip_file": "",
-             "duration": 0.0} for index, part in enumerate(item.content.get("script", []))]
+            {"index": index, "voice": str(part.get("voice", "")).strip(), "duration": 0.0, "clip_file": "",
+             **_recorded(recordings.of(item, index))} for index, part in enumerate(item.content.get("script", []))]
         if not scenes:
             raise JobError("Projekt nie ma scenariusza w scenach. Poproś agentów o poprawkę szkicu.")
         durations = [s["duration"] for s in scenes] if video.voice_file else _speech_durations(scenes)
@@ -156,20 +171,20 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
         lines = []
         if not planned:
             lines.append({"label": "Plan ujęć (Reżyser wideo)", "usd": None, "note": "kilka centów"})
-        if not video.voice_file:
-            chars = len(" ".join(s["voice"] for s in scenes if s["voice"]))
+        if not video.voice_file and (chars := len(_narration(scenes))):
             lines.append({"label": f"Lektor ElevenLabs ({chars} znaków)", "usd": chars * prices.get("elevenlabs:tts", 0)})
         quality = production.settings_for(session, item.brand_id).video_quality
         framed = connected_secret(session, context.box, "openai") is not None
         model = (IMAGE_TO_VIDEO if framed else TEXT_TO_VIDEO)[quality]
-        frame_usd = (FRAME_TOKENS["input"] * prices.get(f"{IMAGE_MODEL}:input", 0)
+        frame_input = FRAME_TOKENS["input"] + SUBJECT_TOKENS * len(subjects.chosen(session, item))
+        frame_usd = (frame_input * prices.get(f"{IMAGE_MODEL}:input", 0)
                      + FRAME_TOKENS["output"] * prices.get(f"{IMAGE_MODEL}:output", 0))
         clips = HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http)
         estimates: dict[int, float] = {}
         for part, duration in zip(scenes, durations, strict=True):
             if part["clip_file"] or part["source"] != "ai":
                 continue
-            body = _clip_body(item, part.get("visual") or "scene", duration,
+            body = _clip_body(item, part.get("visual") or "scene", "", duration,
                               "https://example.com/kadr.png" if framed else "")
             try:
                 estimates.setdefault(body["duration"], clips.estimate(model, body)[0])
@@ -181,21 +196,70 @@ def quote(context: JobContext, item_id: int, reset: str = "", scene: int | None 
             lines.append({"label": f"Klip AI, scena {part['index'] + 1} ({body['duration']} s)",
                           "usd": price or None, "note": "" if price else "Higgsfield nie podał ceny"})
         if not video.music_file and not video.plan.get("music_note") and (video.plan.get("music") or not planned):
-            seconds = round(sum(durations))
+            seconds = round(sum(recordings.length({**scene, "duration": duration})
+                                for scene, duration in zip(scenes, durations, strict=True)))
             lines.append({"label": f"Muzyka ElevenLabs ({seconds} s)", "usd": seconds * prices.get("elevenlabs:music", 0)})
         return {"lines": lines, "total": round(sum(line["usd"] or 0 for line in lines), 2),
                 "quality": production.settings_for(session, item.brand_id).video_quality, "all_ai": not planned}
 
 
+def _recorded(chosen: dict | None) -> dict:
+    """Pola sceny z własnym nagraniem albo, bez niego, sceny z klipem AI."""
+    if not chosen:
+        return {"source": "ai"}
+    return {"source": "material", "material_id": chosen["asset_id"], "recording": chosen}
+
+
+def set_recording(context: JobContext, item_id: int, scene: int, chosen: dict | None) -> None:
+    """Wstawia do sceny własne nagranie (asset_id, start, end, sound) albo je zdejmuje. Nic nie kosztuje: gotowa rolka od razu
+    montuje się na nowo, a zapłacony wcześniej klip AI czeka i wraca po zdjęciu nagrania."""
+    with Session(context.engine) as session:
+        item = session.get(ProductionItem, item_id)
+        video = video_of(session, item_id)
+        if video and video.status == "generating":
+            raise JobError("Wideo właśnie powstaje. Poczekaj na wynik.")
+        ready = bool(video and video.video_file)
+        if ready:
+            costs.ensure_budget(session, item.brand_id)  # bez tego gotowa rolka zostałaby bez nowego montażu
+        if chosen is not None:
+            recordings.choose(session, context.data_dir, item, scene, **chosen)
+        else:
+            recordings.forget(session, item, scene)
+        if video and scene < len(video.plan.get("scenes", [])):
+            current = video.plan["scenes"][scene]
+            before = current.get("before")
+            if before is None:  # nagranie wybrane przed zleceniem nie ma poprzednika: pod nim czeka klip AI do zlecenia
+                before = ({"source": "ai", "material_id": None, "clip_file": ""} if current.get("recording")
+                          else {key: current.get(key) for key in ("source", "material_id", "clip_file")})
+            if picked := recordings.of(item, scene):
+                fields = {**_recorded(picked), "before": before, "clip_file": f"material:{picked['asset_id']}", "status": "done"}
+            else:  # wraca to, co było w scenie przed nagraniem, albo klip AI do zlecenia
+                fields = {**before, "before": None, "recording": None, "status": "done" if before["clip_file"] else "pending"}
+            video.video_file = ""
+            _update_scene(session, video, scene, error="", **fields)
+        session.commit()
+        ready = ready and all(s["clip_file"] for s in video.plan["scenes"])
+    if ready:
+        start(context, item_id, "montage")
+
+
+def _narration(scenes: list[dict]) -> str:
+    return " ".join(scene["voice"] for scene in scenes if scene.get("voice"))
+
+
 def _speech_durations(scenes: list[dict]) -> list[float]:
+    if not _narration(scenes):
+        return [SILENT_SCENE] * len(scenes)
     durations = [max(len(s["voice"]) / SPEECH_CHARS_PER_SECOND, MIN_SCENE) for s in scenes]
     durations[-1] += END_PAUSE
     return durations
 
 
-def _clip_body(item: ProductionItem, visual: str, duration: float, frame_url: str = "") -> dict:
-    """Klip z opisu albo, z kadrem, ożywienie kadru: proporcje wynikają wtedy z samego kadru."""
-    body = {"prompt": visual, "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "sound": "off"}
+def _clip_body(item: ProductionItem, visual: str, movement: str, duration: float, frame_url: str = "",
+               faithful: bool = False) -> dict:
+    """Klip z opisu albo, z kadrem, ożywienie kadru: proporcje i wygląd wynikają wtedy z samego kadru."""
+    body = {"prompt": visual_prompts.clip(visual, movement, bool(frame_url), faithful),
+            "duration": max(3, min(MAX_CLIP, math.ceil(duration))), "sound": "off"}
     if frame_url:
         return {**body, "image_url": frame_url}
     return {**body, "aspect_ratio": size_of(item)[1]}
@@ -208,7 +272,9 @@ def _reset(video: ProductionVideo, reset: str, scene: int | None, visual: str = 
         plan.pop("captions", None)
         plan.pop("words", None)
     if reset == "clip" and scene is not None:
-        plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai", "visual": visual or s["visual"]}
+        # Poprawiony opis obejmuje już ruch: poprzedni mógłby do niego nie pasować.
+        changed = {"visual": visual, "motion": ""} if visual else {}
+        plan["scenes"] = [{**s, "clip_file": "", "status": "pending", "source": "ai", "recording": None, "before": None, **changed}
                           if s["index"] == scene else s for s in plan.get("scenes", [])]
     if reset == "music":
         video.music_file = ""
@@ -230,7 +296,7 @@ def produce(context: JobContext, video_id: int) -> None:
             if not video.plan.get("scenes"):
                 _stage(session, video, "Reżyser wideo planuje ujęcia")
                 director, _ = llm.brain_for(session, context.box, http, brand.id, "video_director")
-                video.plan = plan_video(session, brand, item, director)
+                video.plan = plan_video(session, context.data_dir, brand, item, director)
                 _save(session, video)
             voices = ElevenLabsClient(connected_secret(session, context.box, "elevenlabs"), http)
             if not video.voice_file:
@@ -239,7 +305,8 @@ def produce(context: JobContext, video_id: int) -> None:
             pending = [s["index"] for s in video.plan["scenes"] if not s.get("clip_file")]
             if pending:
                 tools = Tools(HiggsfieldClient(connected_secret(session, context.box, "higgsfield"), http),
-                              _painter(session, context, http), branding.style_references(context.data_dir, brand.id))
+                              _painter(session, context, http), branding.style_references(context.data_dir, brand.id),
+                              subjects.photos(context.data_dir, subjects.chosen(session, item), subjects.GENERATOR_SIDE))
                 for index in pending:
                     _stage(session, video, f"Ujęcie {index + 1} z {len(video.plan['scenes'])}")
                     _clip(session, context, brand, item, video, index, tools, base)
@@ -282,28 +349,56 @@ def _save(session: Session, video: ProductionVideo) -> None:
 # --- etapy ---------------------------------------------------------------------------------------------------
 
 
-def plan_prompt(session: Session, item: ProductionItem) -> str:
+def _room(scenes: list[dict]) -> str:
+    """Pod lektorem muzyka zostawia miejsce na głos, a w rolce bez słów niesie całość."""
+    return "leaves space for a voice-over" if _narration(scenes) else "carries the film on its own, no voice-over"
+
+
+def plan_prompt(session: Session, item: ProductionItem, keep: str = "") -> str:
     scenes = item.content.get("script", [])
-    lines = [f"{i}. [{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')}"
-             for i, s in enumerate(scenes, 1)]
+    lines = [f"{i}. [{s.get('time', '')}] Obraz: {s.get('visual', '')} | Głos: {s.get('voice', '')} | "
+             f"Napis: {s.get('on_screen', '')}" for i, s in enumerate(scenes, 1)]
     assets = [a for a in media.assets_of(session, item.brand_id) if a.kind in {"video", "image"}][:30]
     library = "\n".join(f"- id {a.id}: {media.KINDS[a.kind]}, {a.filename}"
                         f"{' – ' + a.description if a.description else ''}" for a in assets) or "brak"
     _, ratio = size_of(item)
     return f"""Zaplanuj ujęcia rolki ({ratio}) do scenariusza poniżej: dokładnie jedno ujęcie na scenę ({len(scenes)}).
+Każde ujęcie powstaje w dwóch krokach: generator obrazów rysuje pierwszy kadr (style i visual), a Kling go ożywia
+(motion). Dlatego wygląd i ruch opisujesz osobno, po angielsku.
+
+{direction.text(item)}
+
+style: wspólny styl rolki, wynikający z pomysłu: technika i narzędzie, światło, paleta nazwana słowami, faktura
+i wykończenie, takie, jakie miałoby prawdziwe nagranie tej sytuacji. Do 50 słów.
+
+{keep}
+
 Dla każdej sceny:
-- visual: opis ujęcia po angielsku dla generatora wideo AI: co widać, ruch kamery, światło, styl spójny dla całej rolki;
-  bez napisów, liter i logo w kadrze; bez rozpoznawalnych osób publicznych; bez twarzy dzieci;
+- visual: pierwszy kadr, chwila tuż przed ruchem, bez powtarzania stylu. Tak długi, jak potrzebuje pomysł (od dwóch zdań do
+  150 słów), i tak dokładny, żeby dwóch ilustratorów narysowało to samo: rodzaj, liczba, skala, układ, skąd patrzymy. Osoba albo
+  przedmiot, który wraca, ma w każdej scenie te same cechy, opisane tymi samymi słowami (wiek, włosy,
+  ubranie, kolor), bo generator nie pamięta poprzedniej sceny;
+- motion: tylko to, co się zmienia, 10–40 słów, z nazwaną wprost pracą kamery (slow push-in, tracking left, static). Tempo
+  wynika z pomysłu: czasem przez całe ujęcie rusza się jedna rzecz. Tyle, ile zmieści się w czasie sceny. Bez opisu wyglądu i bez cięć;
 - material_id: id nagrania albo zdjęcia z biblioteki marki, jeśli naprawdę pasuje do sceny (wtedy Studio użyje go
   zamiast klipu AI); w innym razie puste.
 Rytm i hak:
-- scena 1 zatrzymuje kciuk: najmocniejszy, najbardziej zaskakujący kadr rolki, zbliżenie albo wyraźny ruch od
-  pierwszej klatki (bez spokojnego wprowadzenia, bez pustego tła);
-- kolejne ujęcia zmieniają plan (zbliżenie, plan średni, detal) i kierunek ruchu kamery, żeby rolka miała tempo;
+- scena 1 daje powód, żeby zostać: zaczyna się w środku czynności albo od czegoś, co odbiorca zna, i od razu widać, o czym to;
+- gdy materiał stoi na faktach, sceny mają podzielone role, na przykład kto mówi, co to pokazuje i co z tego wynika. Zmiana ujęcia
+  wnosi nową informację, a nie tylko nowy obrazek;
+- eksperta i świadka pokazujesz wyłącznie z nagrania w bibliotece marki. Nie twórz postaci, która go udaje;
+- kolejne ujęcia prowadzą pomysł. Zwykle zmieniają plan i kierunek ruchu, ale pomysł może wymagać jednego uporczywego kadru;
+- obraz dodaje coś, czego lektor nie mówi: skutek, reakcję, szczegół;
 - górna część kadru (ok. 25%) i środek dolnej połowy bez kluczowych elementów: tam Studio stawia tekst na ekranie
-  i napisy.
-music: krótki opis instrumentalnej muzyki po angielsku (nastrój, tempo, instrumenty) pasującej do marki i rolki.
+  i napisy. Zakaz napisów, logo, osób publicznych i twarzy dzieci dopisuje Studio.
+{PICTURE}
+{MOTION}
+music: podkład po angielsku, 25–45 słów: gatunek, który pasuje do marki, nastrój, który niesie
+pomysł, 2–3 instrumenty, tempo w BPM, tonacja i przebieg (jak się zaczyna, gdzie
+narasta, jak się kończy). Zakończ „instrumental only, {_room(scenes)}”. Bez nazw artystów i utworów.
 
+Temat: {item.title}. Hak: {item.content.get('hook', '')}
+Wskazówki realizacyjne autora: {item.content.get('notes', '') or 'brak'}
 Scenariusz:
 {chr(10).join(lines)}
 
@@ -311,41 +406,56 @@ Biblioteka marki:
 {library}"""
 
 
-def plan_video(session: Session, brand: Brand, item: ProductionItem, director: llm.Brain) -> dict:
+def plan_video(session: Session, data_dir: Path, brand: Brand, item: ProductionItem, director: llm.Brain) -> dict:
     script = item.content.get("script", [])
     if not script:
         raise AIError("Projekt nie ma scenariusza w scenach. Poproś agentów o poprawkę szkicu.")
+    direction.of(session, brand, item, "video_director", director)
+    kept = subjects.chosen(session, item)
+    keep = subjects.brief(kept)
     try:
         form, completion = director.structured(system_prompt(session, brand, "video_director"),
-                                               plan_prompt(session, item), "zapisz_plan_wideo",
-                                               "Zapisuje plan ujęć rolki.", PLAN_SCHEMA, VideoPlanForm.model_validate)
+                                               plan_prompt(session, item, keep), "zapisz_plan_wideo",
+                                               "Zapisuje plan ujęć rolki.", PLAN_SCHEMA, VideoPlanForm.model_validate,
+                                               images=subjects.photos(data_dir, kept, subjects.READER_SIDE))
     except StructuredError as error:
         usage.record(session, brand.id, "video_director", "video_plan", error.completion)
         raise
     usage.record(session, brand.id, "video_director", "video_plan", completion)
     known = {a.id: a for a in media.assets_of(session, brand.id) if a.kind in {"video", "image"}}
     scenes = []
-    for index, part in enumerate(script):
-        shot = form.shots[index] if index < len(form.shots) else form.shots[-1]
+    planned = [form.shots[min(index, len(form.shots) - 1)] for index in range(len(script))]
+    checked = prompt_check.improve(session, brand, "video_director", director, f"{direction.text(item)}\n\n{keep}", form.style,
+                                   [prompt_check.Shot(shot.visual, shot.motion) for shot in planned],
+                                   [str(part.get("voice", "")) for part in script], CAPTION_SPACE)
+    for index, (part, shot, final) in enumerate(zip(script, planned, checked, strict=True)):
         material = shot.material_id if shot.material_id in known else None
-        scenes.append({"index": index, "voice": str(part.get("voice", "")).strip(), "visual": shot.visual,
+        recorded = recordings.of(item, index)
+        scenes.append({"index": index, "voice": str(part.get("voice", "")).strip(), "visual": final.visual,
+                       "motion": final.motion,
                        "on_screen": str(part.get("on_screen", "")).strip(),
                        "source": "material" if material else "ai", "material_id": material,
-                       "duration": 0.0, "clip_file": "", "status": "pending", "error": ""})
-    return {"scenes": scenes, "music": form.music}
+                       "duration": 0.0, "clip_file": "", "status": "pending", "error": "",
+                       **(_recorded(recorded) if recorded else {})})
+    return {"scenes": scenes, "style": form.style, "music": form.music}
 
 
 def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: ElevenLabsClient, base: Path) -> None:
     kit = branding.kit_of(session, brand.id)
-    voice_id = kit.voice_id or _first_voice(voices)
     scenes = video.plan["scenes"]
-    narration = " ".join(s["voice"] for s in scenes if s["voice"])
-    if not narration:
-        raise AIError("Scenariusz nie ma tekstu dla lektora.")
+    narration = _narration(scenes)
+    video.voice_file = "lektor.mp3"
+    if not narration:  # rolka bez słów: cisza w miejscu lektora, a obraz i muzyka niosą całość
+        for scene in scenes:
+            scene["duration"] = SILENT_SCENE
+        montage.silence(base / video.voice_file, SILENT_SCENE * len(scenes))
+        video.plan = {**video.plan, "scenes": scenes, "words": []}
+        _save(session, video)
+        return
+    voice_id = kit.voice_id or _first_voice(voices)
     costs.ensure_budget(session, brand.id)
     audio, alignment = voices.speak(narration, voice_id, branding.voice_settings_of(kit).model_dump())
     usage.record_units(session, brand.id, "elevenlabs", "video_voice", len(narration), model="tts")
-    video.voice_file = "lektor.mp3"
     (base / video.voice_file).write_bytes(audio)
     timings, words = timeline(scenes, alignment)
     for scene, duration in zip(scenes, timings, strict=True):
@@ -356,7 +466,7 @@ def _voice(session: Session, brand: Brand, video: ProductionVideo, voices: Eleve
 
 def _music(session: Session, brand: Brand, video: ProductionVideo, voices: ElevenLabsClient, base: Path) -> None:
     """Muzyka pod lektorem. Bez płatnego planu ElevenLabs rolka powstaje bez niej, z uwagą na ekranie."""
-    seconds = sum(s["duration"] for s in video.plan["scenes"])
+    seconds = sum(map(recordings.length, video.plan["scenes"]))
     costs.ensure_budget(session, brand.id)
     try:
         audio = voices.music(video.plan["music"], seconds)
@@ -441,7 +551,8 @@ def _update_scene(session: Session, video: ProductionVideo, index: int, **fields
 class Tools:
     clips: HiggsfieldClient
     painter: OpenAIClient | None  # bez OpenAI klipy powstają z samego opisu
-    references: list[bytes]
+    style: list[bytes]
+    subjects: list[bytes]  # zdjęcia do zachowania w każdym kadrze
 
 
 def _painter(session: Session, context: JobContext, http) -> OpenAIClient | None:
@@ -449,13 +560,15 @@ def _painter(session: Session, context: JobContext, http) -> OpenAIClient | None
     return OpenAIClient(key, http) if key else None
 
 
-def _frame(session: Session, brand: Brand, item: ProductionItem, index: int, visual: str, tools: Tools,
-           base: Path) -> tuple[str, str]:
+def _frame(session: Session, brand: Brand, item: ProductionItem, video: ProductionVideo, index: int, visual: str,
+           tools: Tools, base: Path) -> tuple[str, str]:
     """Pierwszy kadr sceny w stylu marki: nazwa pliku i publiczny adres kadru w Higgsfield."""
     size, _ = size_of(item)
-    picture, completion = tools.painter.image(f"First frame of a video shot. {visual}",
+    ready = [s["frame_file"] for s in video.plan["scenes"] if s["index"] != index and s.get("frame_file")]
+    series = [(base / ready[0]).read_bytes()] if tools.subjects and ready else []
+    picture, completion = tools.painter.image(visual_prompts.first_frame(visual, size, bool(tools.subjects)),
                                               "1536x1024" if size[0] > size[1] else "1024x1536",
-                                              references=tools.references)
+                                              references=visual_prompts.References(tools.subjects, series, tools.style))
     usage.record(session, brand.id, "video_director", "video_frame", completion)
     name = f"kadr-{index + 1}-{now():%Y%m%d%H%M%S}.png"
     (base / name).write_bytes(picture)
@@ -479,8 +592,9 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
     clips = tools.clips
     try:
         costs.ensure_budget(session, brand.id)
-        frame, frame_url = _frame(session, brand, item, index, scene["visual"], tools, base) if tools.painter else ("", "")
-        body = _clip_body(item, scene["visual"], scene["duration"], frame_url)
+        visual = visual_prompts.in_style(scene["visual"], video.plan.get("style", ""))
+        frame, frame_url = _frame(session, brand, item, video, index, visual, tools, base) if tools.painter else ("", "")
+        body = _clip_body(item, visual, scene.get("motion", ""), scene["duration"], frame_url, bool(tools.subjects))
         price, answer = clips.estimate(model, body)
         if price <= 0:  # bez ceny klip nie trafiłby do Kosztów: zapisujemy odpowiedź, żeby poprawić odczyt
             diagnostics.save(context.log_dir, "wycena-higgsfield", f"model: {model}\nodpowiedź /estimate: {answer}")
@@ -491,7 +605,7 @@ def _clip(session: Session, context: JobContext, brand: Brand, item: ProductionI
         for old in base.glob(f"ujecie-{index + 1}-*.mp4"):
             if old.name != name:
                 old.unlink()
-        _update_scene(session, video, index, source="ai", clip_file=name, frame_file=frame, status="done", error="")
+        _update_scene(session, video, index, source="ai", recording=None, clip_file=name, frame_file=frame, status="done", error="")
     except (AIError, costs.BudgetExceeded) as error:
         if isinstance(error, AIError) and error.diagnostics:
             diagnostics.save(context.log_dir, "wideo", error.diagnostics)
@@ -508,32 +622,63 @@ def _montage(session: Session, data_dir: Path, brand: Brand, video: ProductionVi
             asset = assets.get(int(clip.split(":")[1]))
             if asset is None:
                 raise AIError(f"Materiał ujęcia {scene['index'] + 1} usunięto z biblioteki. Zrób nowe ujęcie.")
-            shots.append(montage.Shot(media.path_of(data_dir, asset), asset.kind == "image", scene["duration"]))
+            chosen = scene.get("recording") or {}
+            shots.append(montage.Shot(media.path_of(data_dir, asset), asset.kind == "image", recordings.length(scene),
+                                      chosen.get("start", 0.0), steady=recordings.speaks(scene)))
         else:
             shots.append(montage.Shot(base / clip, False, scene["duration"]))
     kit = branding.kit_of(session, brand.id)
     tuning = branding.tuning_of(kit)
     style = montage.caption_style(kit.caption_style, tuning)
-    captions = montage.chunk_words(words_of(video.plan), style)
     titles = _titles(item, video.plan["scenes"]) if tuning.screen_text else []
     font = branding.font_path(data_dir, kit, "heading")
     logo = branding.logo_path(data_dir, brand.id, "dark") or branding.logo_path(data_dir, brand.id, "main")
     work = base / "montaz"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
+    voice, words = base / video.voice_file, words_of(video.plan)
+    if any(map(recordings.speaks, video.plan["scenes"])):
+        parts, words = _speech(video.plan["scenes"], words, voice, [shot.path for shot in shots])
+        voice = work / "mowa.wav"
+        montage.soundtrack(parts, voice)
+    captions = montage.chunk_words(words, style)
     name = f"rolka-{now():%Y%m%d%H%M%S}.mp4"
     size, _ = size_of(item)
-    video.duration = montage.assemble(shots, size, base / video.voice_file,
+    video.duration = montage.assemble(shots, size, voice,
                                       base / video.music_file if video.music_file else None, captions, font, logo,
                                       work, base / name, accent=brand.colors.get("accent", ""),
                                       panel=brand.colors.get("primary", ""), style=style, titles=titles,
-                                      cuts=tuning.punch_cuts, title_upper=uppercase(tuning.headline_case, False))
+                                      cuts=tuning.punch_cuts and bool(_narration(video.plan["scenes"])),
+                                      title_upper=uppercase(tuning.headline_case, False))
     for old in base.glob("rolka-*.mp4"):
         if old.name != name:
             old.unlink()
     video.video_file = name
     shutil.rmtree(work, ignore_errors=True)
     _save(session, video)
+
+
+def _speech(scenes: list[dict], words: list[dict], voice: Path,
+            files: list[Path]) -> tuple[list[montage.Sound], list[dict]]:
+    """Ścieżka mowy i czasy słów rolki, w której część scen mówi własnym nagraniem. Zdanie lektora z takiej sceny wypada,
+    a dalsze przesuwają się w czasie. files: plik obrazu każdej sceny."""
+    parts, kept, position, taken = [], [], 0.0, 0
+    for scene, path in zip(scenes, files, strict=True):
+        spoken = words[taken:taken + len(scene["voice"].split())]
+        taken += len(spoken)
+        length = recordings.length(scene)
+        if recordings.speaks(scene):
+            chosen = scene["recording"]
+            parts.append(montage.Sound(path, chosen["start"], chosen["end"], length))
+        elif spoken:
+            start = spoken[0]["start"]
+            end = words[taken]["start"] if taken < len(words) else spoken[-1]["end"] + END_PAUSE
+            parts.append(montage.Sound(voice, start, min(end, start + length), length))
+            kept += [{**word, "start": word["start"] - start + position, "end": word["end"] - start + position} for word in spoken]
+        else:
+            parts.append(montage.Sound(None, 0.0, 0.0, length))
+        position += length
+    return parts, kept
 
 
 def _titles(item: ProductionItem, scenes: list[dict]) -> list[montage.Title]:
@@ -544,8 +689,8 @@ def _titles(item: ProductionItem, scenes: list[dict]) -> list[montage.Title]:
         index = scene["index"]
         text = scene.get("on_screen") or (str(script[index].get("on_screen", "")) if index < len(script) else "")
         if text.strip():
-            titles.append(montage.Title(text.strip(), position, position + scene["duration"], hook=index == 0))
-        position += scene["duration"]
+            titles.append(montage.Title(text.strip(), position, position + recordings.length(scene), hook=index == 0))
+        position += recordings.length(scene)
     return titles
 
 

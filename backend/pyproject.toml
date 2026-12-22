@@ -14,6 +14,12 @@ dependencies = [
     "httpx>=0.28",
     "reportlab>=4.2",
     "pillow>=11.3",
+    # Logo: rysowanie SVG, nazwa jako krzywe, obrys obrazu.
+    "resvg-py>=0.5",
+    "uharfbuzz>=0.57",
+    "vtracer>=1.0",
+    # Brand guide w PDF: tekst, obraz strony i logo.
+    "pypdfium2>=5.16",
     "python-multipart>=0.0.20",
     "imageio-ffmpeg>=0.5",
 ]

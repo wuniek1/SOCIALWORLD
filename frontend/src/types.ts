@@ -82,7 +82,7 @@ export type Crew = {
   focus: string;
 };
 /** Wybór użytkownika w kreatorze; `step` i `direction` pamięta tylko ekran, żeby wrócić w to samo miejsce. */
-export type BrandChoice = Look & { brand: BrandInput; tagline: string; wordmark: boolean; direction: number; step: number };
+export type BrandChoice = Look & { brand: BrandInput; tagline: string; mark?: string; logo_layout?: string; direction: number; step: number };
 export type DraftStage = "directions" | "names" | "crew";
 export type BrandDraft = {
   id: string;
@@ -99,13 +99,44 @@ export type BrandDraft = {
   researched: boolean;
   cost_usd: number;
 };
-export type DraftEntry = { id: string; status: BrandDraft["status"]; title: string; updated_at: string };
+/** Skąd pochodzi znalezisko i czy Studio potwierdziło je w pliku: text (cytat), image (sam obraz), none (nie potwierdzone). */
+export type GuideSource = { file: number | null; page: number; quote: string; proof: "text" | "image" | "none" };
+export type GuideText = GuideSource & { value: string };
+export type GuideColor = GuideSource & { hex: string; name: string; role: string; use: string };
+export type GuideLogo = {
+  id: number; kind: LogoKind; label: string; file: number; page: number; cut: boolean; transparent: boolean; light: boolean;
+};
+export type GuideFile = {
+  id: number; name: string; kind: "pdf" | "image" | "svg" | "font" | "text"; size: number;
+  pages?: number; look?: boolean; family?: string; style?: string;
+};
+export type GuideTextKey = "name" | "tagline" | "niche" | "audience" | "market" | "voice_do" | "voice_avoid" | "rules" | "style";
+export type GuideFindings = Record<GuideTextKey, GuideText[]> & {
+  colors: GuideColor[]; fonts: (GuideSource & { name: string; role: string; use: string })[]; logos: GuideLogo[];
+  conflicts: { topic: string; note: string }[]; language: string; tone: string; style_images: number[];
+};
+export type FontChoice = { name: string; file: number | null };
+export type GuideChoice = {
+  brand: BrandInput; tagline: string; style_note: string; heading: FontChoice; body: FontChoice;
+  logos: Partial<Record<LogoKind, number>>; rules: { text: string; source: string }[]; style_images: number[];
+  extra_colors: { hex: string; name: string; use: string }[];
+};
+export type BrandGuide = {
+  id: string; status: "working" | "new" | "ready" | "failed"; stage: "check" | "read"; error: string;
+  files: GuideFile[]; notes: string[]; findings: GuideFindings | null; choice: GuideChoice | null; cost_usd: number;
+  estimate: {
+    low_usd: number; high_usd: number; pages: number; seen: number; pictures: number; all_pictures: number; cut_text: boolean;
+  } | null;
+};
+export type DraftEntry = { id: string; status: BrandDraft["status"] | "new"; title: string; updated_at: string };
 
 export type AccountInput = { platform: string; address: string };
 
 export type StepProgress = Step & { state: "done" | "todo" };
 
-export type Brand = BrandInput & { id: string; progress: StepProgress[] };
+/** Logo do pokazania przy nazwie; `whole` zawiera już nazwę i ją zastępuje. */
+export type BrandEmblem = { kind: LogoKind; whole: boolean; version: number };
+export type Brand = BrandInput & { id: string; progress: StepProgress[]; logo: BrandEmblem | null };
 
 /** Własny agent sprawdza każdy szkic albo pisze szkice, które mu zlecisz. */
 export type OwnTask = "check" | "author";
@@ -128,10 +159,12 @@ export type TeamMember = {
 
 export type MemoryEntry = {
   id: number;
-  kind: "rule" | "example" | "insight";
+  kind: "rule" | "example" | "insight" | "way" | "liked" | "disliked";
   text: string;
+  reason: string | null;
   source: string;
-  status: "active" | "off";
+  status: "active" | "off" | "proposed" | "rejected";
+  evidence: number | null;
 };
 
 export type IntegrationStatus = {
@@ -155,6 +188,17 @@ export type Channel = {
   video_count: number;
   synced_at: string | null;
   error: string;
+  /** Konto połączone do publikacji przez Zernio; puste, gdy publikujesz sam. */
+  zernio_id: string;
+  zernio_name: string;
+};
+
+/** Konto do wyboru: połączone wcześniej w Zernio. */
+export type RemoteAccount = { id: string; name: string; username: string };
+export type LoginState = {
+  status: "awaiting_authorization" | "awaiting_selection" | "connected" | "failed" | "expired";
+  error: string;
+  options: { id: string; name: string; kind: string }[];
 };
 
 /** Przebieg liczby obserwujących (90 dni), zmiana w procentach (30 dni) i liczba materiałów (30 dni). */
@@ -312,10 +356,29 @@ export type DesignProposal = {
 };
 export type StyleOption = { key: string; label: string; description: string };
 export type LogoKind = "main" | "dark" | "icon";
+/** whole: logotyp, w którym cała nazwa jest znakiem, więc nie ma układu do wyboru. */
+export type LogoMark = {
+  id: string; title: string; idea: string; source: string; whole: boolean;
+  /** Ocena jurora; weak: poniżej progu, aside: czeka w zwiniętej liście, past: z wcześniejszej rundy. Logo po poprawce nie ma oceny. */
+  score: number | null; reason: string; weak: boolean; aside: boolean; past: boolean;
+};
+/** Wybrany znak (pusty: sama nazwa) i jego ustawienie względem nazwy. */
+export type LogoChoice = { mark: string; layout: string };
+export type LogoProject = {
+  status: "working" | "ready";
+  error: string;
+  artist: "claude" | "openai" | "recraft";
+  marks: LogoMark[];
+  layouts: { key: string; name: string }[];
+  round_usd: number;
+  refine_usd: number;
+  /** Style do wyboru przed rundą; puste, gdy nie rysuje Recraft. */
+  styles: { key: string; name: string; hint: string }[];
+};
 export type FontRole = "heading" | "body";
 export type Branding = {
   colors: Record<string, string>;
-  logos: { kind: LogoKind; label: string; present: boolean }[];
+  logos: { kind: LogoKind; label: string; present: boolean; vector: boolean }[];
   fonts: { role: FontRole; label: string; name: string; own_file: boolean }[];
   font_choices: string[];
   voice: { id: string; name: string; settings: VoiceSettings; presets: VoicePreset[] };
@@ -384,7 +447,7 @@ export type AppNotification = {
   id: number;
   brand_id: string;
   brand: string;
-  kind: "report" | "topics" | "refresh" | "production" | "publishing";
+  kind: "report" | "topics" | "refresh" | "production" | "publishing" | "lessons";
   tone: "ok" | "error";
   title: string;
   body: string;
@@ -483,13 +546,17 @@ export type ProductionItem = {
   review: DraftReview;
   alternative: { content?: Draft; review?: DraftReview } | null;
   feedback: string[];
+  direction: { idea?: string; form?: string };
+  subjects: number[];
   edited: boolean;
   auto_approved: boolean;
   updated_at: string;
   images: ProductionImage[];
   video: ProductionVideo | null;
+  recordings: Record<string, Recording> | null;
   reviews: Record<ReviewKind, VisualReview | null>;
 };
+export type ImageQuality = "medium" | "high";
 export type ReviewKind = "graphics" | "video";
 export type VisualReview = {
   status: "generating" | "done" | "failed";
@@ -500,11 +567,14 @@ export type VisualReview = {
   outdated: boolean;
   updated_at: string;
 };
+/** Fragment własnego nagrania w scenie rolki (sekundy). sound: słychać nagranie zamiast lektora. */
+export type Recording = { asset_id: number; start: number; end: number; sound: boolean };
 export type VideoScene = {
   index: number;
   voice: string;
   visual: string;
   source: "ai" | "material";
+  recording: Recording | null;
   frame: boolean;
   duration: number;
   status: "pending" | "done" | "failed";
@@ -576,6 +646,32 @@ export type Publication = {
   post_url: string;
   published_at: string | null;
   caption: string;
+  /** Wysyłka przez Zernio: pusta, gdy publikujesz sam. */
+  delivery: "" | "sending" | "waiting" | "draft" | "failed";
+  delivery_error: string;
+  delivery_when: "now" | "scheduled" | null;
+  /** Jest połączone konto, na które Studio może opublikować ten materiał. */
+  connected: boolean;
+};
+export type DeliveryPreview = {
+  account: string;
+  username: string;
+  caption: string;
+  kind: "photo" | "video";
+  media: string[];
+  tiktok_privacy: Option[];
+  can_schedule: boolean;
+};
+export type DeliveryConsent = {
+  when: "now" | "scheduled";
+  ai_label: boolean;
+  visibility: "public" | "unlisted" | "private";
+  made_for_kids: boolean;
+  privacy: string;
+  comments: boolean;
+  duet: boolean;
+  stitch: boolean;
+  commercial: "none" | "brand_organic" | "brand_content";
 };
 export type PublishingOverview = {
   items: Publication[];
@@ -593,7 +689,7 @@ export type PublicationResult = {
   place: string;
   post_url: string;
   published_at: string | null;
-  source: "account" | "manual";
+  source: "account" | "zernio" | "manual";
   metrics: PublicationMetrics;
   vs_median: number | null;
   engagement: number | null;
@@ -627,7 +723,7 @@ export type PartnersOverview = {
 };
 
 export type WelcomeBrand = {
-  id: string; name: string; niche: string; color: string; wave: { name: string; state: WaveState }[];
+  id: string; name: string; niche: string; color: string; logo: BrandEmblem | null; wave: { name: string; state: WaveState }[];
   waiting: number; running: number;
 };
 export type Welcome = {
