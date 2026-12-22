@@ -170,7 +170,7 @@ export const api = {
   deleteLogo: (id: string, kind: LogoKind) => request<Branding>(`/api/brands/${id}/branding/logos/${kind}`, json("DELETE")),
   logoUrl: (id: string, kind: LogoKind, version: number) => `/api/brands/${id}/branding/logos/${kind}?v=${version}`,
   logoProject: (owner: LogoOwner) => request<LogoProject>(`${owner}/logo`),
-  proposeLogos: (owner: LogoOwner) => request<LogoProject>(`${owner}/logo`, json("POST")),
+  proposeLogos: (owner: LogoOwner, style?: string) => request<LogoProject>(`${owner}/logo`, json("POST", { style })),
   refineLogo: (owner: LogoOwner, mark: string, note: string) =>
     request<LogoProject>(`${owner}/logo/refine`, json("POST", { mark, note })),
   logoPreviewUrl: (owner: LogoOwner, kind: LogoKind | "graphic", choice: LogoChoice) =>

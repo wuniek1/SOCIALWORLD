@@ -330,6 +330,8 @@ export type LogoProject = {
   layouts: { key: string; name: string }[];
   round_usd: number;
   refine_usd: number;
+  /** Style do wyboru przed rundą; puste, gdy nie rysuje Recraft. */
+  styles: { key: string; name: string; hint: string }[];
 };
 export type FontRole = "heading" | "body";
 export type Branding = {

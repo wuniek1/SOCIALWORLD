@@ -1,4 +1,4 @@
-"""Klient Recraft: znaki od razu jako wektory SVG w podanych kolorach."""
+"""Klient Recraft: znak od razu jako wektor SVG w podanych kolorach."""
 
 import base64
 import binascii
@@ -40,17 +40,17 @@ class RecraftClient:
         body = self._answer("GET", "/users/me")
         return body.get("credits", 0) / CREDITS_PER_USD
 
-    def vectors(self, prompt: str, colors: list[str], count: int) -> tuple[list[str], float]:
-        """Kilka wersji rysunku SVG z jednego opisu i ich łączny koszt w USD."""
-        payload = {"model": MODEL, "prompt": prompt, "size": "1:1", "n": count, "response_format": "b64_json",
+    def vector(self, prompt: str, colors: list[str]) -> tuple[str, float]:
+        """Rysunek SVG i jego koszt w USD."""
+        payload = {"model": MODEL, "prompt": prompt, "size": "1:1", "n": 1, "response_format": "b64_json",
                    "controls": {"colors": [{"rgb": list(rgb(color))} for color in dict.fromkeys(colors)],
                                 "background_color": {"rgb": list(rgb(WHITE))}}}
         body = self._answer("POST", "/images/generations", payload)
         try:
-            drawings = [base64.b64decode(item["b64_json"], validate=True).decode() for item in body["data"]]
-        except (ValueError, KeyError, TypeError, binascii.Error) as error:
+            svg = base64.b64decode(body["data"][0]["b64_json"], validate=True).decode()
+        except (ValueError, KeyError, IndexError, TypeError, binascii.Error) as error:
             raise RecraftError("Recraft nie zwrócił rysunku. Spróbuj ponownie.", str(body)[:2000]) from error
-        return drawings, body.get("credits", 0) / CREDITS_PER_USD
+        return svg, body.get("credits", 0) / CREDITS_PER_USD
 
     def _answer(self, method: str, path: str, payload: dict | None = None) -> dict:
         try:

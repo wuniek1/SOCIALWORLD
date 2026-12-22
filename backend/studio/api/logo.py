@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from studio.api.deps import BrandDep, SecretBoxDep, SessionDep, get_brand
 from studio.api.first_wave import get_draft
 from studio.catalog.layouts import DEFAULT_LAYOUT
+from studio.catalog.logo import STYLE_PROMPTS, STYLES
 from studio.models import Brand, BrandDraft
 from studio.services import branding, graphics, logo, logo_art
 from studio.services.colors import INK, WHITE
@@ -33,6 +34,17 @@ class NoteIn(BaseModel):
         return value.strip()
 
 
+class RoundIn(BaseModel):
+    style: str = STYLES[0].key
+
+    @field_validator("style")
+    @classmethod
+    def _style(cls, value: str) -> str:
+        if value not in STYLE_PROMPTS:
+            raise ValueError("Nie ma takiego stylu logo.")
+        return value
+
+
 class LogoIn(BaseModel):
     mark: str = Field(default="", max_length=40)
     layout: str = "beside"
@@ -49,10 +61,10 @@ def _router(prefix: str, owner_dependency) -> APIRouter:
     router = APIRouter(prefix=prefix, tags=["logo"])
     owner_type = Annotated[Brand | BrandDraft, Depends(owner_dependency)]
 
-    def _begin(request: Request, session: SessionDep, owner, *work: str) -> dict:
+    def _begin(request: Request, session: SessionDep, owner, **work: str) -> dict:
         context = request.app.state.jobs
         try:
-            return logo.view(session, context.box, logo.begin(context, session, owner, *work))
+            return logo.view(session, context.box, logo.begin(context, session, owner, **work))
         except JobError as error:
             raise HTTPException(409, str(error)) from error
 
@@ -61,12 +73,12 @@ def _router(prefix: str, owner_dependency) -> APIRouter:
         return logo.view(session, box, logo.project_of(session, owner))
 
     @router.post("", status_code=status.HTTP_202_ACCEPTED)
-    def propose(owner: owner_type, session: SessionDep, request: Request) -> dict:
-        return _begin(request, session, owner)
+    def propose(owner: owner_type, session: SessionDep, request: Request, data: RoundIn | None = None) -> dict:
+        return _begin(request, session, owner, style=(data or RoundIn()).style)
 
     @router.post("/refine", status_code=status.HTTP_202_ACCEPTED)
     def refine(data: NoteIn, owner: owner_type, session: SessionDep, request: Request) -> dict:
-        return _begin(request, session, owner, data.mark, data.note)
+        return _begin(request, session, owner, mark_id=data.mark, note=data.note)
 
     @router.get("/preview/{kind}")
     def preview(kind: str, owner: owner_type, session: SessionDep, request: Request,

@@ -23,8 +23,9 @@ Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowa
   pisownię nazwy przed zapisem.
 - Opisujesz poprawkę własnymi słowami i widzisz logo na jasnym i ciemnym tle, na awatarze i grafice. Cena jest przy każdym
   przycisku.
-- **Recraft** w Integracjach jest nieobowiązkowy. Z jego kluczem wszystkie znaki rundy rysuje Recraft, a Claude pisze brief i ocenia: sześć pomysłów (monogramy, emblematy,
-  symbole), każdy w dwóch wersjach, ok. 1,30 USD za rundę. Bez środków na saldzie Recraft runda nie startuje i nic nie kosztuje.
+- **Recraft** w Integracjach jest nieobowiązkowy. Z jego kluczem wybierasz styl, Claude pisze brief (charakter, problemy
+  odbiorców, konkretny motyw), a Recraft rysuje cztery znaki. Oceniasz je sam, ok. 0,60 USD za rundę. Bez środków na saldzie
+  Recraft runda nie startuje i nic nie kosztuje.
 - Nowa runda jest na górze listy, a wcześniejsze propozycje są zwinięte pod nią.
 - Wybrane logo zapisuje trzy wersje: PNG z przezroczystym tłem i SVG do druku. Studio nie sprawdza podobieństwa do cudzych znaków.
 - Logo widać przy nazwie marki w menu, na ekranie powitania, w przycisku powrotu i w Sterze. Poziome logo wgrane z pliku

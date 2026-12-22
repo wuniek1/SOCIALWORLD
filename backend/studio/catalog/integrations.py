@@ -39,7 +39,7 @@ PROVIDERS: tuple[Provider, ...] = (
              "Klucz API z ustawień ElevenLabs (uprawnienia: Text to Speech, Voices, Music).",
              "https://elevenlabs.io/app/settings/api-keys"),
     Provider("recraft", "Recraft", "media",
-             "Rysuje wszystkie znaki w kreatorze logo, od razu jako wektor. Nieobowiązkowe. Ok. 1 USD za rundę 12 znaków z salda API.",
+             "Rysuje wszystkie znaki w kreatorze logo, od razu jako wektor. Nieobowiązkowe. Ok. 0,32 USD za rundę czterech znaków z salda API.",
              "Klucz z portalu API Recraft (API tokens). Wymaga doładowania salda API, osobnego od planu Recraft Studio.",
              "https://www.recraft.ai/app/api/api-keys"),
     Provider("youtube", "YouTube", "data",

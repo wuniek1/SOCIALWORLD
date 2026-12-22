@@ -100,9 +100,11 @@ MARKS = {"promise": "Dobra kawa w domu bez żargonu i bez drogiego sprzętu.", "
                    {"kind": "monogram", "title": "Znak 2", "idea": "K jak kubek.", "svg": CUP, "upper": True, "tracking": 80},
                    {"kind": "symbol", "title": "Znak 3", "idea": "Kubek i słońce.", "svg": CUP}],
          "painted": [{"kind": kind, "title": f"Postać {kind}", "idea": "Ptak z ziarnem.", "prompt": "A bird holding a coffee bean"}
-                     for kind in ("wordmark", "emblem", "symbol")]
-         + [{"kind": kind, "title": f"Drugi {kind}", "idea": "Ptak w locie.", "prompt": "A bird in flight, seen from below"}
-            for kind in ("monogram", "emblem", "symbol")]}
+                     for kind in ("wordmark", "emblem", "symbol")]}
+BRIEF = {"character": ["ciepła, ale bez ckliwości", "ekspercka, ale bez żargonu"], "problems": ["kwaśna kawa", "za dużo sprzętu"],
+         "rejected": ["filiżanka: ma ją każdy"],
+         "painted": [{"kind": kind, "title": title, "idea": "Dudek z ziarnem.", "prompt": f"A {title} hoopoe with a raised crest"}
+                     for kind, title in (("symbol", "Dudek"), ("symbol", "Skrzydło"), ("emblem", "Gniazdo"), ("monogram", "Litera K"))]}
 
 
 PLAN_DATE = "2099-01-02T18:00"
@@ -163,6 +165,8 @@ def handler(request: httpx.Request) -> httpx.Response:
             report = CREW
         elif tool == "zapisz_znaki":
             report = MARKS
+        elif tool == "zapisz_brief":
+            report = BRIEF
         elif tool == "ocen_znaki":
             count = sum(part["type"] == "image" for part in body["messages"][0]["content"])
             report = {"verdicts": [{"number": n, **dict.fromkeys(("brand", "original", "mature", "craft", "small"), scores.get(n, 80)),

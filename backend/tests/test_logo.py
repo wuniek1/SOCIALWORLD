@@ -33,20 +33,32 @@ def test_round_offers_different_kinds_judged_as_finished_logos(brand, connect):
     assert {"Logo: projekty znaków", "Logo: obrazy znaków"} <= set(purposes)
 
 
-def test_with_recraft_only_recraft_draws(brand, connect):
+def test_with_recraft_claude_writes_the_brief_and_recraft_draws(brand, connect):
     client, url = connect("anthropic", "openai", "recraft"), f"/api/brands/{brand['id']}/logo"
-    paid = (len(fake_openai.image_calls), len(fake_media.recraft_calls))
-    client.post(url)
+    client.post(f"/api/brands/{brand['id']}/audience", json={"name": "Początkujący", "pains": ["kawa wychodzi kwaśna"]})
+    paid = (len(fake_openai.image_calls), len(fake_media.recraft_calls), len(fake_claude.requests))
+    assert client.post(url, json={"style": "nie-ma"}).status_code == 422
+    client.post(url, json={"style": "hand"})
     data = client.get(url).json()
-    assert (data["artist"], data["error"]) == ("recraft", "")
-    assert {mark["source"] for mark in data["marks"]} == {"Monogram · Recraft", "Emblemat · Recraft", "Symbol · Recraft"}
-    first = [mark["title"] for mark in data["marks"] if not mark["aside"]]
-    assert len(data["marks"]) == 10 and len(first) == len(set(first)) == 4  # druga wersja pomysłu czeka na liście
-    assert (len(fake_openai.image_calls), len(fake_media.recraft_calls)) == (paid[0], paid[1] + 5)
-    order = fake_media.recraft_calls[-1]
-    assert (order["model"], order["n"]) == ("recraftv4_1_vector", 2)
+    assert (data["artist"], data["error"], len(data["styles"])) == ("recraft", "", 4)
+    assert [mark["source"] for mark in data["marks"]] == ["Symbol · Recraft"] * 2 + ["Emblemat · Recraft", "Monogram · Recraft"]
+    assert all(mark["score"] is None and not mark["aside"] for mark in data["marks"])  # ocenia użytkownik, bez płatnego jurora
+    assert (len(fake_openai.image_calls), len(fake_media.recraft_calls), len(fake_claude.requests)) == (
+        paid[0], paid[1] + 4, paid[2] + 1)
+    assert "Problemy odbiorców: kawa wychodzi kwaśna" in fake_claude.requests[-1]["messages"][0]["content"]
+    order = next(call for call in fake_media.recraft_calls[-4:] if "Dudek" in call["prompt"])
+    assert (order["model"], order["n"]) == ("recraftv4_1_vector", 1) and "hand-drawn" in order["prompt"]
     assert order["controls"]["colors"] == [{"rgb": [0x1F, 0x3A, 0x2E]}, {"rgb": [0xE0, 0xA8, 0x4B]}]
-    assert {"key": "recraft", "name": "Recraft", "spent": 0.8} in client.get("/api/costs").json()["providers"]
+    assert {"key": "recraft", "name": "Recraft", "spent": 0.32} in client.get("/api/costs").json()["providers"]
+
+
+def test_brief_in_first_wave_knows_the_character_chosen_by_the_owner(connect):
+    client = connect("anthropic", "recraft")
+    draft = client.get(f"{DRAFTS}/{client.post(DRAFTS, json=BRIEF).json()['id']}").json()
+    client.put(f"{DRAFTS}/{draft['id']}/choice", json={"choice": choice_of(draft)})
+    client.post(f"{DRAFTS}/{draft['id']}/logo")
+    asked = fake_claude.requests[-1]["messages"][0]["content"]
+    assert BRIEF["idea"] in asked and "Charakter: " in asked and "Co wyróżnia: " in asked
 
 
 def test_recraft_marks_can_be_refined_without_openai(brand, connect):
@@ -59,11 +71,11 @@ def test_recraft_marks_can_be_refined_without_openai(brand, connect):
 
 def test_round_is_not_started_without_money_for_its_marks(brand, connect, monkeypatch):
     client, url = connect("anthropic", "recraft"), f"/api/brands/{brand['id']}/logo"
-    monkeypatch.setitem(fake_media.recraft_balance, "credits", 500)
+    monkeypatch.setitem(fake_media.recraft_balance, "credits", 300)
     asked = len(fake_claude.requests)
     client.post(url)
     data = client.get(url).json()
-    assert data["marks"] == [] and data["error"].startswith("Na saldzie API Recraft jest mniej niż 0,96 USD")
+    assert data["marks"] == [] and data["error"].startswith("Na saldzie API Recraft jest mniej niż 0,32 USD")
     assert len(fake_claude.requests) == asked  # Claude też jeszcze nic nie kosztował
 
 

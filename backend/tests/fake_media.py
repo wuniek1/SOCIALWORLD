@@ -81,11 +81,10 @@ def recraft(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, text="request unauthorized")
     if request.url.path == "/v1/users/me":
         return httpx.Response(200, json=recraft_balance)
-    recraft_calls.append(order := json.loads(request.content))
+    recraft_calls.append(json.loads(request.content))
     svg = ('<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048">'
            '<path d="M0 0h2048v2048H0z" fill="rgb(255,255,255)"/><path d="M400 400h1200v1200H400z" fill="rgb(33,60,48)"/></svg>')
-    return httpx.Response(200, json={"credits": 80 * order["n"],
-                                     "data": [{"b64_json": base64.b64encode(svg.encode()).decode()}] * order["n"]})
+    return httpx.Response(200, json={"credits": 80, "data": [{"b64_json": base64.b64encode(svg.encode()).decode()}]})
 
 
 def elevenlabs(request: httpx.Request) -> httpx.Response:

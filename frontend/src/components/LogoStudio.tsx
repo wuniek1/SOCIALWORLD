@@ -7,7 +7,7 @@ import { Button, ErrorNotice, Field, Loading } from "./ui";
 
 const POLL_MS = 2500;
 const ARTISTS: Record<LogoProject["artist"], string> = {
-  recraft: "Znaki rysuje Recraft, a Claude pisze brief i ocenia. Nazwa jest złożona fontem marki.",
+  recraft: "Claude pisze brief, a cztery znaki rysuje Recraft. Wybierasz sam, bez jurora. Nazwa jest złożona fontem marki.",
   openai: "Rysują Claude i ChatGPT. Z kluczem Recraft w Integracjach wszystkie znaki narysuje Recraft.",
   claude: "Rysuje sam Claude. Po podłączeniu OpenAI w Integracjach dojdą znaki z ChatGPT, a z kluczem Recraft wszystkie narysuje Recraft.",
 };
@@ -26,6 +26,7 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
 }) {
   const { data, setData, error: loadError, reload } = useLoad(() => api.logoProject(owner), [owner]);
   const [note, setNote] = useState("");
+  const [style, setStyle] = useState("");
   const [error, setError] = useState("");
   const working = data?.status === "working";
   const wasWorking = useRef(false);
@@ -105,16 +106,27 @@ export function LogoStudio({ owner, choice, onChange, onWorked, nameByDefault = 
           <p className="notice notice-info">W tej rundzie juror nie ma faworyta. Najlepsze propozycje są pierwsze na liście, a powód oceny
             jest pod każdą. Możesz wybrać, poprawić albo zamówić nowe, które uwzględnią te uwagi.</p>
         )}
-        {working && <p className="notice notice-info" role="status">Grafik projektuje różne rodzaje logo, a potem juror je ocenia. Trwa to kilka minut, a propozycje pojawią się tutaj razem, od najlepszej.</p>}
+        {working && <p className="notice notice-info" role="status">Grafik projektuje logo. Trwa to kilka minut, a propozycje pojawią się tutaj razem.</p>}
         {(error || (!working && data.error)) && <ErrorNotice message={error || data.error} />}
-        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj logo.</strong> Powstaną różne rodzaje, od logotypu po symbol, a juror ułoży je od najlepszego.</p>}
+        {!data.marks.length && !working && <p><strong>Następny krok: zaprojektuj logo.</strong> Powstaną różne rodzaje, a Ty wybierzesz jeden albo zostaniesz przy samej nazwie.</p>}
         {picked && <p className="muted small">Kliknij wybrane logo jeszcze raz, żeby cofnąć wybór.</p>}
+        {data.styles.length > 0 && (
+          <div className="logo-styles" role="group" aria-label="Styl znaków">
+            {data.styles.map(({ key, name, hint }) => (
+              <button key={key} type="button" aria-pressed={key === style} disabled={working}
+                className={`style-choice${key === style ? " style-choice-on" : ""}`} onClick={() => setStyle(key)}>
+                <strong>{name}{key === style && " ✓"}</strong>
+                <span className="muted small">{hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="row">
-          <Button type="button" variant={data.marks.length ? "secondary" : "primary"} disabled={working}
-            onClick={() => run(() => api.proposeLogos(owner))}>
+          <Button type="button" variant={data.marks.length ? "secondary" : "primary"} disabled={working || (data.styles.length > 0 && !style)}
+            onClick={() => run(() => api.proposeLogos(owner, style || undefined))}>
             {working ? "Projektuję…" : data.marks.length ? "Pokaż inne" : "Zaprojektuj logo"}
           </Button>
-          <span className="muted small">Około {formatUsd(data.round_usd)} za rundę.</span>
+          <span className="muted small">{data.styles.length > 0 && !style && "Najpierw wybierz styl. "}Około {formatUsd(data.round_usd)} za rundę.</span>
         </div>
         <p className="muted small">{ARTISTS[data.artist]}</p>
         {picked && (

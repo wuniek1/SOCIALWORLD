@@ -1,8 +1,8 @@
 """Kreator logo: propozycje znaku, poprawki i zapis trzech wersji w Brandingu.
 
-Grafik zaczyna od jednej prawdy o marce i projektuje różne rodzaje logo. Z kluczem Recraft pisze tylko opisy, a wszystkie znaki
-rysuje Recraft. Bez niego część rysuje sam jako SVG, a część maluje ChatGPT i Studio zamienia obraz na wektor.
-Potem juror ocenia gotowe logo i układa je od najlepszego.
+Grafik zaczyna od jednej prawdy o marce i projektuje różne rodzaje logo. Z kluczem Recraft pisze tylko krótkie
+briefy, znaki rysuje Recraft w wybranym stylu, a ocenia je użytkownik. Bez niego część rysuje sam jako SVG, część maluje
+ChatGPT (Studio zamienia obraz na wektor), a juror układa gotowe logo od najlepszego.
 Nazwę obok znaku składa Studio z fontu; w logotypie jej litery są przerobione, więc pisownię sprawdza juror.
 Kreator działa na marce (Branding) i na szkicu marki (First Wave), dlatego projekt logo ma jednego z dwóch właścicieli.
 """
@@ -10,15 +10,16 @@ Kreator działa na marce (Branding) i na szkicu marki (First Wave), dlatego proj
 import io
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal, TypeVar
 
 import httpx
 from PIL import Image, ImageOps
 from pydantic import Field
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
+from studio.catalog.first_wave import FEELING_NAMES
 from studio.catalog.first_wave import NAME as FIRST_WAVE
 from studio.catalog.fonts import FONTS, font_file
 from studio.catalog.logo import (
@@ -33,10 +34,11 @@ from studio.catalog.logo import (
     REFINE_USD,
     ROUND_USD,
     SOURCES,
+    STYLE_PROMPTS,
+    STYLES,
     VECTORS,
-    VERSIONS,
 )
-from studio.models import Brand, BrandDraft, LogoProject, Usage, new_id, now
+from studio.models import AudienceSegment, Brand, BrandDraft, LogoProject, Usage, new_id, now
 from studio.services import branding, costs, diagnostics, llm, logo_art, notifications, usage
 from studio.services.ai import AIError, StructuredError, Tolerant, tool_schema
 from studio.services.colors import INK, WHITE
@@ -50,6 +52,7 @@ from studio.services.recraft import VECTOR_USD, RecraftClient, RecraftError
 T = TypeVar("T")
 AGENT = "graphic_designer"
 WIDE = (1536, 1024)  # obraz całego logotypu
+MAX_PAINS = 10
 ORDERS_AT_ONCE = 4  # Recraft przyjmuje do 5 zapytań na sekundę
 CRAFT = """Jesteś dyrektorem artystycznym studia identyfikacji wizualnej. Projektujesz logo, które marka może nosić dwadzieścia lat.
 
@@ -85,22 +88,25 @@ margin. Exactly two solid flat colors: {primary} (main) and {accent} (one small 
 and precise: consistent radii, even spacing, deliberate negative space, perfectly crisp edges, uniform fills. No scene, no
 collection of objects, no extra text, no gradients, no shading, no shadows, no texture, no mockup, no frame around the artwork,
 a single version only. Original design that does not resemble any existing company logo."""
-VECTOR_TASK = {
-    "monogram": "Graphic type: a flat vector monogram logo mark, built from the letterform itself.",
-    "emblem": "Graphic type: a flat vector emblem logo mark, one compact closed shape with a single motif inside, no lettering.",
-    "symbol": "Graphic type: a flat vector symbol logo mark, one single shape with a clear silhouette, no lettering.",
+VECTOR_CRAFT = """Jesteś dyrektorem artystycznym. Piszesz krótkie briefy dla grafika, który rysuje znaki firmowe.
+
+Jak pracujesz:
+- Zaczynasz od ludzi, do których mówi marka, i od jej charakteru. Dopiero potem szukasz motywu.
+- Motyw to jedna konkretna rzecz, którą każdy rozpozna w sekundę bez podpisu: zwierzę, roślina, przedmiot, gest, litera.
+  Znaczenie wynika z wyboru motywu i z jego postawy. Nie układasz rebusu i nie tłumaczysz symboli.
+- Znak wyróżnia ujęcie: poza, kadr, proporcje i jeden charakterystyczny szczegół. Dzięki temu nie wygląda jak ikona z biblioteki.
+- Kwestionujesz własne pomysły. Odpada motyw, który pasuje do każdej firmy z branży, wymaga wyjaśnienia, przeczy charakterowi
+  marki, budzi niefortunne skojarzenia albo przypomina znak istniejącej firmy."""
+VECTOR_KINDS = {
+    "symbol": ("symbol: sam motyw jako jedna wyrazista sylwetka, bez liter",
+               "Flat vector logo mark: a single bold silhouette, no lettering."),
+    "emblem": ("emblemat: motyw w prostej, zamkniętej formie, np. w kole albo tarczy, bez liter",
+               "Flat vector emblem logo: one motif inside a simple solid shape, no lettering."),
+    "monogram": ("monogram: pierwsza litera nazwy albo inicjały, z motywem w samej literze; litera ma zostać czytelna",
+                 "Flat vector monogram logo: one bold, clearly readable letterform, no other text."),
 }
-VECTOR_RULES = """Color system: strictly two flat colors on a plain white background. {primary} fills the whole mark, {accent} appears
-only as one small accent, inner cutouts are white.
-Layout: one mark, centered, front view, generous empty margin, legible at 16 pixels.
-Constraints: solid fills only, no gradients, no shadows, no outlines around the mark, no texture, no mockup, no extra text, no
-additional objects, no resemblance to existing company logos."""
-VECTOR_BRIEF = """prompt: po angielsku, opis kształtu dla grafika, który nie zna marki, w tej kolejności:
-- Shape logic: co dokładnie przedstawia sylwetka, z jakich brył i łuków się składa, gdzie spotykają się oba znaczenia i co
-  rysuje światło w środku. Litery monogramu podaj w cudzysłowie.
-- Line discipline: grubość form (jak litery nazwy na obrazie), promienie, zakończenia, kąty, odstępy.
-- Accent: jedno miejsce, w którym leży akcent.
-Pisz o geometrii, bez kolorów, materiałów, faktur, nastroju i ogólnych pochwał."""
+VECTOR_RULES = """Colors: the mark is {primary}, with one small {accent} accent, on a plain white background.
+Centered, generous margin. Solid flat fills only, no gradients, no shadows, no texture, no mockup."""
 MARK_TASK = "A professional logo mark: one compact, memorable symbol whose silhouette reads at 16 pixels. No letters.\n"
 WORDMARK_TASK = """Redesign the attached wordmark into a finished custom logotype. It must read exactly "{name}", with every letter
 present, correctly spelled and easy to read, on one line. Keep the style and weight of the attached letters and change only
@@ -126,14 +132,21 @@ class PaintedMark(Tolerant):
     kind: Literal["wordmark", "monogram", "emblem", "symbol"]
     title: str = Field(min_length=2, max_length=60)
     idea: str = Field(default="", max_length=240)
-    prompt: str = Field(min_length=20, max_length=3000)
+    prompt: str = Field(min_length=20, max_length=1500)
 
 
 class MarksForm(Tolerant):
     promise: str = Field(min_length=10, max_length=300)
     rejected: list[str] = Field(default_factory=list)
-    drawn: list[DrawnMark] = Field(default_factory=list)
+    drawn: list[DrawnMark]
     painted: list[PaintedMark] = Field(default_factory=list)
+
+
+class BriefForm(Tolerant):
+    character: list[str] = Field(min_length=2)
+    problems: list[str] = Field(min_length=2)
+    rejected: list[str] = Field(default_factory=list)
+    painted: list[PaintedMark]
 
 
 class Verdict(Tolerant):
@@ -193,13 +206,21 @@ def subject_of(session: Session, data_dir: Path, owner: Brand | BrandDraft) -> S
         kit = branding.kit_of(session, owner.id)
         font = branding.font_path(data_dir, kit, "heading")
         brand, tagline, style = owner.model_dump(), "", kit.style_note
+        segments = session.exec(select(AudienceSegment).where(AudienceSegment.brand_id == owner.id)
+                                .order_by(col(AudienceSegment.priority))).all()
+        pains = dict.fromkeys(pain for segment in segments for pain in segment.pains)
+        more = f"Problemy odbiorców: {'; '.join(list(pains)[:MAX_PAINS])}" if pains else ""
     else:
         brand, tagline, style = (owner.choice.get(key) or "" for key in ("brand", "tagline", "style_note"))
         font = font_file(owner.choice.get("heading_font", ""), "heading")
         if not brand or not brand.get("name", "").strip():
             raise JobError("Najpierw wybierz nazwę marki.")
+        feelings = ", ".join(FEELING_NAMES[key] for key in owner.brief.get("feelings", []))
+        more = (f"Pomysł właściciela: {owner.brief['idea']}\nCo wyróżnia: {owner.brief.get('edge') or 'brak'}\n"
+                f"Charakter: {feelings or 'brak'}")
     about = (f"Nazwa: {brand['name']}\nCo robi: {brand.get('niche', '')}\nOdbiorcy: {brand.get('audience', '')}\n"
-             f"Głos marki: {brand.get('voice_do', '') or 'brak'}\nHasło: {tagline or 'brak'}\nStyl obrazów: {style or 'brak'}")
+             f"Głos marki: {brand.get('voice_do', '') or 'brak'}\n"
+             f"Czego marka unika: {brand.get('voice_avoid', '') or 'brak'}\nHasło: {tagline or 'brak'}\nStyl obrazów: {style or 'brak'}\n{more}")
     return Subject(brand["name"], about, brand.get("colors") or {}, font or font_file(FONTS[0], "heading"))
 
 
@@ -211,7 +232,8 @@ def view(session: Session, box, project: LogoProject) -> dict:
                        "past": mark.get("round", 0) < _last_round(project),
                        "source": f"{KINDS[mark.get('kind', 'symbol')]} · {SOURCES[mark['source']]}"} for mark in project.marks],
             "layouts": [{"key": key, "name": name} for key, name in logo_art.LAYOUTS.items()],
-            "round_usd": ROUND_USD[artist], "refine_usd": REFINE_USD}
+            "round_usd": ROUND_USD[artist], "refine_usd": REFINE_USD,
+            "styles": [asdict(style) for style in STYLES] if artist == "recraft" else []}
 
 
 UNJUDGED = {"score": None, "reason": "", "weak": False, "aside": False}  # np. logo po poprawce użytkownika
@@ -248,8 +270,9 @@ def _add(session: Session, project: LogoProject, *marks: dict) -> None:
     _save(session, project)
 
 
-def begin(context: JobContext, session: Session, owner: Brand | BrandDraft, mark_id: str = "", note: str = "") -> LogoProject:
-    """Zleca nową rundę znaków albo, z mark_id, poprawkę jednego z nich."""
+def begin(context: JobContext, session: Session, owner: Brand | BrandDraft, mark_id: str = "", note: str = "",
+          style: str = "") -> LogoProject:
+    """Zleca nową rundę znaków (style: klucz z STYLES dla Recraft) albo, z mark_id, poprawkę jednego z nich."""
     problem = llm.missing(session, context.box, owner.id, [AGENT])
     if problem:
         raise JobError(problem)
@@ -262,18 +285,18 @@ def begin(context: JobContext, session: Session, owner: Brand | BrandDraft, mark
         costs.ensure_budget(session, project.brand_id)
     project.status, project.error = "working", ""
     _save(session, project)
-    launch(context, execute, project.id, mark_id, note)
+    launch(context, execute, project.id, mark_id, note, style)
     session.refresh(project)
     return project
 
 
-def execute(context: JobContext, project_id: str, mark_id: str, note: str) -> None:
+def execute(context: JobContext, project_id: str, mark_id: str, note: str, style: str) -> None:
     with Session(context.engine) as session, context.http() as http:
         project = session.get(LogoProject, project_id)
         try:
             owner = session.get(Brand, project.brand_id) if project.brand_id else session.get(BrandDraft, project.draft_id)
             subject = subject_of(session, context.data_dir, owner)
-            studio = Studio(context, session, http, project, subject, owner.id)
+            studio = Studio(context, session, http, project, subject, owner.id, style)
             project.error = studio.refine(mark_id, note) if mark_id else studio.propose()
         except (AIError, LogoArtError, JobError) as error:
             if getattr(error, "diagnostics", ""):
@@ -302,7 +325,7 @@ def _framed(picture: Image.Image, size: tuple[int, int], ground: str = WHITE) ->
 
 
 def _kinds(kinds: tuple[str, ...]) -> str:
-    return "\n".join(f"- {kind}: {KIND_RULES[kind]}" for kind in dict.fromkeys(kinds))
+    return "\n".join(f"- {kind}: {KIND_RULES[kind]}" for kind in kinds)
 
 
 def _jpeg(picture: Image.Image) -> bytes:
@@ -321,6 +344,7 @@ class Studio:
     project: LogoProject
     subject: Subject
     owner_id: str
+    style: str = ""
 
     def __post_init__(self) -> None:
         colors = self.subject.colors
@@ -334,45 +358,75 @@ class Studio:
         openai, recraft = (connected_secret(self.session, self.context.box, provider) for provider in ("openai", "recraft"))
         self.painter = OpenAIClient(openai, self.http) if openai else None
         self.recraft = RecraftClient(recraft, self.http) if recraft else None
-        if self.recraft:
-            self.drawn, self.painted, self.order = (), VECTORS, self._vectors
-        else:
-            self.drawn, self.painted, self.order = DRAWN, PAINTED if openai else (), self._images
+        self.painted = PAINTED if openai else ()
 
     def propose(self) -> str:
-        if self.recraft and self.recraft.balance() < (needed := len(VECTORS) * VERSIONS * VECTOR_USD):
-            amount = f"{needed:.2f}".replace(".", ",")
-            raise RecraftError(f"Na saldzie API Recraft jest mniej niż {amount} USD, a tyle kosztują znaki jednej rundy. "
-                               "Doładuj saldo i spróbuj ponownie.")
-        drawn, ideas = self._ideas()
-        marks, failed = self._illustrated(ideas)
-        if not drawn and not marks:
-            raise LogoArtError(f"Nie powstało żadne logo. {failed[0]}")
-        shown, note = self._judged(drawn + marks)
+        if self.recraft:
+            ideas = self._brief()
+            shown, failed = self._illustrated(ideas, self._vector)
+            if not shown:
+                raise LogoArtError(f"Nie powstało żadne logo. {failed[0]}")
+            note = ""  # tych znaków juror nie ocenia: wybiera użytkownik
+        else:
+            drawn, ideas = self._ideas()
+            marks, failed = self._illustrated(ideas, self._image)
+            shown, note = self._judged(drawn + marks)
         current = _last_round(self.project) + 1
         _add(self.session, self.project, *({**mark, "round": current} for mark in shown))
         if failed:
             return f"Nie powstały {len(failed)} z {len(ideas)} pomysłów na logo. {failed[0]}"
         return note
 
+    def _known(self) -> str:
+        return "\n".join(f"- {mark['title']}" + (f": {mark['reason']}" if mark.get("reason") else "")
+                         for mark in self.project.marks) or "brak"
+
+    def _brief(self) -> list[PaintedMark]:
+        """Opisy znaków dla Recraft. Najpierw bezpłatne sprawdzenie salda, żeby opisy nie powstały na darmo."""
+        if self.recraft.balance() < (needed := len(VECTORS) * VECTOR_USD):
+            amount = f"{needed:.2f}".replace(".", ",")
+            raise RecraftError(f"Na saldzie API Recraft jest mniej niż {amount} USD, a tyle kosztują znaki jednej rundy. "
+                               "Doładuj saldo i spróbuj ponownie.")
+        style = next(style for style in STYLES if style.key == self.style)
+
+        def parse(data: dict) -> list[PaintedMark]:
+            form = BriefForm.model_validate(data)
+            if (kinds := sorted(item.kind for item in form.painted)) != sorted(VECTORS):
+                raise ValueError(f"painted: podaj dokładnie {', '.join(VECTORS)}, a nie {', '.join(kinds)}")
+            return form.painted
+
+        return self._form("logo_marks", f"""Napisz briefy {len(VECTORS)} znaków dla marki. Nazwa stanie obok znaku, złożona fontem marki.
+
+{self.subject.about}
+
+character: 3 pary „cecha, ale bez jej złej strony”, np. „siła, ale bez agresji”. Wynikają z opisu marki.
+problems: 3 konkretne sytuacje, z którymi przychodzą ci ludzie, ich językiem.
+rejected: motywy, które odrzucasz, każdy z krótkim powodem.
+painted: {len(VECTORS)} różne motywy, w kolejności: {', '.join(VECTORS)}.
+{chr(10).join(f"- {rule}" for rule, _ in VECTOR_KINDS.values())}
+title: 2–3 słowa. idea: jedno zdanie po polsku: co widać i dlaczego pasuje do tych ludzi. Bez pochwał.
+prompt: po angielsku, 30–60 słów, tylko to, co widać: motyw, poza albo ujęcie, główne kształty, jeden charakterystyczny
+szczegół i miejsce akcentu. Zwykłe słowa zamiast metafor i nazw uczuć. Litery monogramu w cudzysłowie. Studio samo dopisze
+kolory, tło i styl „{style.name}” ({style.hint}), więc dobierz motywy, które dobrze w nim wyjdą.
+
+Pomysły, które już padły (podaj inne):
+{self._known()}""", ("zapisz_brief", "Zapisuje briefy znaków."), BriefForm, parse, system=VECTOR_CRAFT)
+
     def _ideas(self) -> tuple[list[dict], list[PaintedMark]]:
         """Logo narysowane przez dyrektora artystycznego i opisy tych, które narysuje model graficzny."""
         subject = self.subject
-        known = "\n".join(f"- {mark['title']}" + (f": {mark['reason']}" if mark.get("reason") else "")
-                          for mark in self.project.marks)
 
         def parse(data: dict) -> tuple[list[dict], list[PaintedMark]]:
             form = MarksForm.model_validate(data)
             drawn, problem = [], ""
-            for item in form.drawn[:len(self.drawn)]:
+            for item in form.drawn[:len(DRAWN)]:
                 try:
                     drawn.append(self._drawn(item))
                 except LogoArtError as error:
                     problem = f"drawn, „{item.title}”: {error}"
-            ideas = [item for item in form.painted if item.kind in self.painted][:len(self.painted)]
-            if len(drawn) + len(ideas) < 2:
-                raise ValueError(problem or f"drawn: podaj {len(self.drawn)} logo, painted: podaj {len(self.painted)}")
-            return drawn, ideas
+            if len(drawn) < 2:
+                raise ValueError(problem or f"drawn: podaj {len(DRAWN)} logo")
+            return drawn, [item for item in form.painted if item.kind in self.painted][:len(PAINTED)]
 
         name, _ = logo_art.lettering(subject.name, subject.font)
         return self._form("logo_marks", f"""Zaprojektuj logo marki. Obraz pokazuje nazwę złożoną fontem marki.
@@ -388,15 +442,13 @@ title: 2–3 słowa. idea: jedno zdanie po polsku: co widać i co to mówi o tej
 {self._painted_task()}
 
 Pomysły, które już padły, z uwagami jurora (podaj inne i nie powtarzaj tych błędów):
-{known or 'brak'}""", ("zapisz_znaki", "Zapisuje propozycje logo."), MarksForm, parse,
+{self._known()}""", ("zapisz_znaki", "Zapisuje propozycje logo."), MarksForm, parse,
                           [_jpeg(_framed(logo_art.picture(name, self.paint, 1000), (1200, 400)))])
 
     def _drawn_task(self) -> str:
-        if not self.drawn:
-            return "drawn: zostaw pustą listę."
         weight = round(1000 * logo_art.stem(self.subject.font) / 1.9)  # znak obok nazwy ma wysokość 1,9 wersalika
         return f"""drawn: po jednym logo z każdego rodzaju, narysowane przez Ciebie:
-{_kinds(self.drawn)}
+{_kinds(DRAWN)}
 svg: znak, a w wordmark sama przerobiona litera jako awatar. Pionowa kreska liter nazwy ma w skali znaku ok. {weight} jednostek:
 trzymaj się tej grubości albo jej wielokrotności, a zakończenia i łuki dopasuj do kroju.
 {SVG_RULES.format(**self.palette)}
@@ -409,11 +461,6 @@ pola, y rośnie w dół, linia pisma to y=0), a hidden to numery liter, które t
     def _painted_task(self) -> str:
         if not self.painted:
             return "painted: zostaw pustą listę."
-        if self.recraft:
-            return f"""painted: {len(VECTORS)} logo, po {len(VECTORS) // len(set(VECTORS))} różne pomysły z każdego rodzaju. Narysuje je grafik wektorowy, a nazwa
-stanie obok fontem marki:
-{_kinds(self.painted)}
-{VECTOR_BRIEF}"""
         return f"""painted: po jednym logo z każdego rodzaju, inne pomysły niż w drawn. Namaluje je model graficzny:
 {_kinds(self.painted)}
 prompt: po angielsku, 3–6 zdań dla ilustratora, który nie zna marki: co dokładnie przedstawia sylwetka, z jakich brył i łuków
@@ -435,17 +482,16 @@ litery nazwy). W wordmark: która litera się zmienia i jak. Bez kolorów i ogó
                                               font_file(item.font, "heading") or subject.font, item.tracking)
         return {**mark, "name": letters.svg(), "capital": capital}
 
-    def _illustrated(self, ideas: list[PaintedMark]) -> tuple[list[dict], list[str]]:
+    def _illustrated(self, ideas: list[PaintedMark], order: Callable[[PaintedMark], dict]) -> tuple[list[dict], list[str]]:
         """Logo z modelu graficznego, zamawiane równolegle; druga lista to powody, dla których któreś nie powstało."""
         marks, failed = [], []
         with ThreadPoolExecutor(ORDERS_AT_ONCE) as pool:
-            orders = [pool.submit(self.order, idea) for idea in ideas]
+            orders = [pool.submit(order, idea) for idea in ideas]
         self._pay()
-        for idea, order in zip(ideas, orders, strict=True):
+        for idea, drawing in zip(ideas, orders, strict=True):
             try:
-                for drawing in order.result():
-                    marks.append({"kind": idea.kind, "title": idea.title, "idea": idea.idea, "text": self.subject.name,
-                                  "source": "recraft" if self.recraft else "image", **self._traced(drawing)})
+                marks.append({"kind": idea.kind, "title": idea.title, "idea": idea.idea, "text": self.subject.name,
+                              "source": "recraft" if self.recraft else "image", **self._traced(drawing.result())})
             except (AIError, LogoArtError) as error:
                 if getattr(error, "diagnostics", ""):
                     diagnostics.save(self.context.log_dir, "logo", error.diagnostics)
@@ -454,19 +500,19 @@ litery nazwy). W wordmark: która litera się zmienia i jak. Bez kolorów i ogó
 
     # Zlecenia u dostawców działają w osobnym wątku, więc nie dotykają bazy, a rachunki czekają na _pay.
 
-    def _vectors(self, idea: PaintedMark) -> list[dict[str, str]]:
-        prompt = f"{VECTOR_TASK[idea.kind]}\n{idea.prompt}\n{VECTOR_RULES.format(**self.palette)}"
-        drawings, usd = self.recraft.vectors(prompt, list(self.palette.values()), VERSIONS)
+    def _vector(self, idea: PaintedMark) -> dict[str, str]:
+        prompt = "\n".join((VECTOR_KINDS[idea.kind][1], idea.prompt, STYLE_PROMPTS[self.style], VECTOR_RULES.format(**self.palette)))
+        svg, usd = self.recraft.vector(prompt, list(self.palette.values()))
         self.bills.append(Usage(brand_id=self.brand_id, agent_key=AGENT, provider="recraft", model=RECRAFT_MODEL,
                                 purpose="logo_image", usd=usd))
-        return [{"svg": svg} for svg in drawings]
+        return {"svg": svg}
 
-    def _images(self, idea: PaintedMark) -> list[dict[str, bytes]]:
+    def _image(self, idea: PaintedMark) -> dict[str, bytes]:
         if idea.kind != "wordmark":
-            return [{"svg": self._painted(MARK_TASK + idea.prompt)}]
+            return {"svg": self._painted(MARK_TASK + idea.prompt)}
         name, _ = logo_art.lettering(self.subject.name, self.subject.font)
         plain = _framed(logo_art.picture(name, self.paint, 1200), WIDE)
-        return [self._logotype(WORDMARK_TASK.format(name=self.subject.name) + idea.prompt, plain)]
+        return self._logotype(WORDMARK_TASK.format(name=self.subject.name) + idea.prompt, plain)
 
     def _logotype(self, task: str, picture: Image.Image) -> dict[str, bytes]:
         """Cały logotyp, a po nim jego litera na awatar."""
@@ -530,16 +576,10 @@ po poprawce. W pozostałych zostaw puste.
             diagnostics.save(self.context.log_dir, "logo", f"ocena logo: {error}\n{error.diagnostics}")
             return marks, "Nie udało się ocenić tych logo, więc widzisz wszystkie."
         scored.sort(key=lambda item: (item[0].unusable, -item[0].score))
-        marks, strong = [], 0
-        for verdict, mark in scored:
-            weak = verdict.unusable or verdict.score < KEEP_SCORE
-            first = mark["title"] not in {item["title"] for item in marks}  # druga wersja pomysłu czeka na liście
-            strong += first and not weak
-            marks.append({**mark, "score": round(verdict.score), "reason": verdict.reason, "weak": weak, "aside": not first})
-        leaders = [mark for mark in marks if not mark["aside"]]
-        for mark in leaders[min(strong, MAX_SHOWN) or MIN_SHOWN:]:
-            mark["aside"] = True
-        return marks, ""
+        strong = sum(not verdict.unusable and verdict.score >= KEEP_SCORE for verdict, _ in scored)
+        shown = min(strong, MAX_SHOWN) or MIN_SHOWN
+        return [{**mark, "score": round(verdict.score), "reason": verdict.reason, "weak": place >= strong, "aside": place >= shown}
+                for place, (verdict, mark) in enumerate(scored)], ""
 
     def _board(self, mark: dict) -> Image.Image:
         """Plansza dla jurora: logo na jasnym i ciemnym tle oraz awatar duży i mały."""

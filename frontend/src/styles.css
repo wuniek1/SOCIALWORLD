@@ -712,6 +712,7 @@ span.row-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
 .logo-name { display: grid; gap: 0.2rem; align-content: start; justify-items: start; padding: 0.5rem; border: 1px dashed var(--line); border-radius: 10px; line-height: 1.35; }
 .logo-name .logo-option-picture { width: 100%; box-sizing: border-box; }
 .logo-name-on { border: 1px solid var(--ink); background: var(--glow); }
+.logo-styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.6rem; margin-bottom: 0.85rem; }
 .logo-others { margin-bottom: 0.85rem; }
 .logo-others summary { cursor: pointer; font-weight: 700; margin-bottom: 0.6rem; }
 .logo-refine { margin-top: 0.85rem; }
