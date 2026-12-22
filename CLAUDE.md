@@ -28,12 +28,13 @@ cd ../frontend && npx tsc --noEmit --noUnusedLocals --noUnusedParameters -p . &&
 pip-audit; npm audit   # przy zmianie zależności
 ```
 
-Wersja w 4 miejscach: `backend/studio/__init__.py`, `backend/pyproject.toml`, `frontend/package.json`,
+Wersja w 3 miejscach: `backend/studio/__init__.py` (stąd czyta ją `pyproject.toml`), `frontend/package.json`,
 `frontend/package-lock.json`; opis zmian na górze `README.md`. Commit `X.Y.Z: opis po polsku`, push do `main`.
 
 ## Uruchomienie
 
-- Windows: `START.cmd` (venv, `pip install -e backend`, `python -m studio` na 127.0.0.1:8765, potem przeglądarka).
+- Windows: `START.cmd` (venv, `pip install -e backend` tylko po zmianie `backend/pyproject.toml`, `python -m studio`
+  na 127.0.0.1:8765, potem przeglądarka).
 - Ręcznie: `cd backend && python -m uvicorn studio.main:create_app --factory --host 127.0.0.1 --port 8765`.
 - Interfejs w trybie deweloperskim: `cd frontend && npm run dev` (proxy `/api` na 8765).
 - Dane: folder `data` (SQLite w trybie WAL, pliki marek, logi w `data/logs`). Przy aktualizacji zostaje.

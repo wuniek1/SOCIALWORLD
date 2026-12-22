@@ -1,4 +1,4 @@
-# DËNËGA 0.38.2
+# DËNËGA 0.38.3
 
 Studio kreatywne AI (dawniej AI Brand Studio). Prowadzi markę przez pięć modułów fali:
 **Brand Compass → Virtual Hunter → Amber Finder → Wave Studio → High Tide** (marka, analiza, tematy, produkcja, publikacja).
@@ -13,7 +13,12 @@ Każda marka ma własny zespół agentów AI, skille, pamięć oraz wspólne cen
 
 Dane (baza i klucz szyfrujący) są w folderze `data`. Przy aktualizacji zachowaj ten folder.
 
-## Co działa w 0.38.2
+## Co działa w 0.38.3
+
+- **Szybszy start:** `START.cmd` instaluje biblioteki tylko wtedy, gdy zmieni się ich lista (`backend/pyproject.toml`),
+  a nie przy każdym uruchomieniu. Kolejne starty działają też bez internetu. Pomiar na Windows w GitHub Actions: 5,3 s → 1,2 s.
+
+## Co działało w 0.38.2
 
 - **Koszty, Integracje i Przenieś markę** otwarte z marki zostają w jej menu, więc wracasz do pracy jednym kliknięciem.
   Poza marką (także po wejściu prosto z adresu) na pasku jest przycisk powrotu do ostatnio otwartej marki.
