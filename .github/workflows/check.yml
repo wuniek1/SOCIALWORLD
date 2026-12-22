@@ -15,19 +15,35 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Porządek kodu i testy backendu
-        run: |
-          pip install -e "backend[dev]"
-          ruff check backend
-          pytest backend
+      - name: Instalacja backendu
+        run: pip install -e "backend[dev]"
+
+      - name: Porządek kodu (ruff)
+        working-directory: backend
+        run: ruff check .
+
+      - name: Nieużywany kod (vulture)
+        working-directory: backend
+        run: vulture studio tests --min-confidence 70
+
+      - name: Testy backendu (pytest)
+        working-directory: backend
+        run: python -m pytest -q
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Interfejs w repozytorium jest aktualny
+      - name: Instalacja interfejsu
+        working-directory: frontend
+        run: npm ci
+
+      - name: Typy i nieużywany kod interfejsu (tsc)
+        working-directory: frontend
+        run: npx tsc --noEmit --noUnusedLocals --noUnusedParameters -p .
+
+      - name: Interfejs w repozytorium jest aktualny (build)
         working-directory: frontend
         run: |
-          npm ci
           npm run build
           git diff --exit-code -- dist || (echo "Uruchom npm run build i dodaj frontend/dist do commita." && exit 1)
