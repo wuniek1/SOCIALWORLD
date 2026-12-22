@@ -4,7 +4,7 @@ from datetime import timedelta
 import pytest
 from sqlmodel import Session
 
-from studio.models import ProductionItem, Topic, TopicRun, now
+from studio.models import ProductionItem, Topic, TopicRun
 from studio.services.jobs import STARTED_AT
 from tests import fake_claude
 

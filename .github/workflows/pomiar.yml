@@ -36,7 +36,7 @@ jobs:
               folder = os.path.abspath(name); log = os.path.join(folder, "out.log")
               p = subprocess.Popen(f'cmd /c START.cmd > "{log}" 2>&1', cwd=folder, creationflags=subprocess.CREATE_NEW_CONSOLE)
               while not up(): time.sleep(0.3)
-              data = {"name": "Kawa", "niche": "kawa rzemieslnicza w domu"}
+              data = {"name": "Kawa", "niche": "kawa rzemieslnicza w domu", "platforms": ["instagram"], "formats": ["graphics"]}
               r = urllib.request.Request(U + "/api/brands", json.dumps(data).encode(), {"Content-Type": "application/json", "Origin": U})
               try: b = json.load(urllib.request.urlopen(r))["id"]
               except urllib.error.HTTPError as e: print(e.read()); raise
